@@ -8,12 +8,14 @@ import { cacambas, compradoras, locais, materiais, movimentacoes, subcontratadas
 import { CacambasService } from '../cacambas/cacambas.service';
 import { CorrecaoNfDto } from './dto/correcao-nf.dto';
 import { LIMITE_PADRAO, ListarMovimentacoesQuery } from './dto/listar-movimentacoes.query';
+import { MovimentacaoInternaDto } from './dto/movimentacao-interna.dto';
 import { RetornoCheiaDto } from './dto/retorno-cheia.dto';
 import { RetornoCompradoraDto } from './dto/retorno-compradora.dto';
 import { SaidaVaziaDto } from './dto/saida-vazia.dto';
 import { VendaColetaDto } from './dto/venda-coleta.dto';
 import { excecaoDaViolacao, naoEncontrado, referenciaInvalida } from './erros';
 import { avaliarCorrecaoNf } from './regras/correcao-nf.regras';
+import { validarMovimentacaoInterna } from './regras/movimentacao-interna.regras';
 import { avaliarRetornoCheia } from './regras/retorno-cheia.regras';
 import {
   avaliarCacambaQueChega,
@@ -495,6 +497,58 @@ export class MovimentacoesService {
       troca ? this.carregarResultado(troca.movimentacaoId, troca.cacambaId) : null,
     ]);
     return { movimentacao, cacamba, avisos, substituida };
+  }
+
+  async registrarMovimentacaoInterna(dto: MovimentacaoInternaDto, usuarioId: number, agora = new Date()) {
+    const dataHora = this.resolverDataHora(dto.dataHora, agora);
+
+    const movimentacaoId = await this.db.transaction(async (tx) => {
+      const cacamba = await this.buscarCacambaComTrava(tx, dto.cacambaId);
+      const localDestino = (await this.buscarLocalInformado(tx, dto.localDestinoId))!;
+      const subcontratadaAtual = await this.buscarSubcontratadaAtual(tx, cacamba.subcontratadaId);
+      const ultima = await this.buscarUltimaMovimentacao(tx, cacamba.id);
+
+      const violacao = validarMovimentacaoInterna({
+        cacamba: {
+          numero: cacamba.numero,
+          statusCarga: cacamba.statusCarga,
+          localAtualId: cacamba.localId,
+          subcontratadaAtual,
+        },
+        localDestino: {
+          id: localDestino.id,
+          nome: localDestino.nome,
+          funcao: localDestino.funcao,
+          ativo: localDestino.ativo,
+        },
+        agora,
+        dataHora,
+        dataUltimaMovimentacao: ultima,
+      });
+      if (violacao) throw excecaoDaViolacao(violacao);
+
+      const [criada] = await tx
+        .insert(movimentacoes)
+        .values({
+          tipoOperacao: 'MOVIMENTACAO_INTERNA',
+          dataHora,
+          cacambaId: cacamba.id,
+          localOrigemId: cacamba.localId,
+          localDestinoId: localDestino.id,
+          materialId: cacamba.materialAtualId,
+          usuarioId,
+          motorista: dto.motorista ?? null,
+          taraKg: cacamba.taraPadraoKg,
+          observacao: dto.observacao ?? null,
+        })
+        .returning({ id: movimentacoes.id });
+
+      await this.atualizarCacamba(tx, cacamba.id, dataHora, { localId: localDestino.id });
+
+      return criada.id;
+    });
+
+    return this.carregarResultado(movimentacaoId, dto.cacambaId);
   }
 
   async listarFixasSubstituiveis(cacambaId: number) {

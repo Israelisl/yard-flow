@@ -16,8 +16,10 @@ import { CacambaResponseDto } from '../cacambas/dto/cacamba-response.dto';
 import { CorrecaoNfDto } from './dto/correcao-nf.dto';
 import { FixasSubstituiveisQuery } from './dto/fixas-substituiveis.query';
 import { ListarMovimentacoesQuery } from './dto/listar-movimentacoes.query';
+import { MovimentacaoInternaDto } from './dto/movimentacao-interna.dto';
 import {
   CorrecaoNfResponseDto,
+  MovimentacaoInternaResponseDto,
   MovimentacaoResponseDto,
   RetornoCheiaResponseDto,
   RetornoCompradoraResponseDto,
@@ -184,6 +186,31 @@ export class MovimentacoesController {
   })
   retornoCompradora(@Body() dto: RetornoCompradoraDto, @CurrentUser() usuario: UsuarioAutenticado) {
     return this.service.registrarRetornoCompradora(dto, usuario.id);
+  }
+
+  @Post('interna')
+  @Perfis('ADMIN', 'BALANCA', 'CAMPO')
+  @ApiOperation({
+    summary: 'Transfere uma caçamba no pátio de um local para outro',
+    description:
+      'Vale apenas para caçambas que estão no pátio (não em subcontratada nem coletadas). O local de destino ' +
+      'deve estar ativo, ser diferente do atual e ser compatível com a situação da caçamba (vazia → vazias/misto; ' +
+      'cheia → cheias/misto; em enchimento → fixas/misto). Não altera peso, material nem bloqueio. ' +
+      'Os erros de regra trazem o campo `codigo` (ex.: LOCAL_INADEQUADO).',
+  })
+  @ApiCreatedResponse({ type: MovimentacaoInternaResponseDto })
+  @ApiBadRequestResponse({ description: 'Dados inválidos (campo ausente, tipo errado ou campo desconhecido)' })
+  @ApiNotFoundResponse({ description: 'Caçamba não encontrada (CACAMBA_NAO_ENCONTRADA)' })
+  @ApiConflictResponse({
+    description: 'A caçamba não está no pátio (CACAMBA_NA_SUBCONTRATADA, CACAMBA_COLETADA, CACAMBA_SEM_LOCAL)',
+  })
+  @ApiUnprocessableEntityResponse({
+    description:
+      'O pedido contraria uma regra: local inexistente, inativo, igual ao atual, incompatível com a situação ' +
+      'da caçamba ou data inválida',
+  })
+  interna(@Body() dto: MovimentacaoInternaDto, @CurrentUser() usuario: UsuarioAutenticado) {
+    return this.service.registrarMovimentacaoInterna(dto, usuario.id);
   }
 
   @Get('retorno-compradora/fixas-substituiveis')
