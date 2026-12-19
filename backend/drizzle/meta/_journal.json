@@ -64,6 +64,13 @@
       "when": 1797657938587,
       "tag": "0008_nf_venda_auditoria",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797702989137,
+      "tag": "0009_estorno_movimentacao",
+      "breakpoints": true
     }
   ]
 }
