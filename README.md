@@ -20,8 +20,7 @@ Algumas caçambas ficam **fixas** em baias do pátio e são trocadas quando ench
 | Banco de dados: schema, migrações, seed e importação de caçambas | Pronto |
 | Autenticação (JWT) | Pronto |
 | Consultas: caçambas, cadastros, painel e estoque por subcontratada | Pronto |
-| Movimentações: saída vazia, retorno cheia, correção de NF, venda/coleta, preenchimento da NF da venda, retorno da compradora, troca de fixas, movimentação interna e histórico | Pronto |
-| Movimentações: estorno | Em desenvolvimento |
+| Movimentações: saída vazia, retorno cheia, correção de NF, venda/coleta, preenchimento da NF da venda, retorno da compradora, troca de fixas, movimentação interna, estorno e histórico | Pronto |
 | Frontend web (Next.js, PWA) | Planejado |
 | Programação diária de coletas | Planejado |
 | Espelho no Google Sheets e exportação para Excel | Planejado |

@@ -47,6 +47,7 @@ Exceto `login` e `health`, todas exigem o cabeçalho `Authorization: Bearer <acc
 | `PATCH /api/movimentacoes/:id/nf-venda` | Preenche o número da NF da venda em uma `VENDA_COLETA` criada com NF pendente (`ADMIN` e `BALANCA`) |
 | `POST /api/movimentacoes/retorno-compradora` | Registra a volta vazia de uma caçamba coletada (para área de vazias ou troca de fixa em baia) |
 | `POST /api/movimentacoes/interna` | Transfere uma caçamba no pátio de um local para outro compatível com sua situação |
+| `POST /api/movimentacoes/:id/estorno` | Desfaz a última movimentação válida de uma caçamba (ou par de troca de fixas) sem apagar o histórico (`ADMIN`) |
 | `GET /api/locais`, `/materiais`, `/compradoras`, `/subcontratadas`, `/transportadoras` | Listam os cadastros (e `/:id` busca um) |
 
 Filtros de `GET /api/cacambas`: `statusCarga`, `perfilUso`, `tipoRecipiente`, `proprietarioId`, `localId`, `subcontratadaId`, `materialId`, `semMaterial` e `busca` (parte do número). Os dois endpoints do painel aceitam `proprietarioId`. As listas de cadastros aceitam `ativo`, e `/materiais` também `compradoraId`.
