@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiConflictResponse,
@@ -21,11 +21,13 @@ import {
   CorrecaoNfResponseDto,
   MovimentacaoInternaResponseDto,
   MovimentacaoResponseDto,
+  PreencherNfVendaResponseDto,
   RetornoCheiaResponseDto,
   RetornoCompradoraResponseDto,
   SaidaVaziaResponseDto,
   VendaColetaResponseDto,
 } from './dto/movimentacao-response.dto';
+import { MovimentacaoIdParamDto, PreencherNfVendaDto } from './dto/preencher-nf-venda.dto';
 import { RetornoCheiaDto } from './dto/retorno-cheia.dto';
 import { RetornoCompradoraDto } from './dto/retorno-compradora.dto';
 import { SaidaVaziaDto } from './dto/saida-vazia.dto';
@@ -211,6 +213,31 @@ export class MovimentacoesController {
   })
   interna(@Body() dto: MovimentacaoInternaDto, @CurrentUser() usuario: UsuarioAutenticado) {
     return this.service.registrarMovimentacaoInterna(dto, usuario.id);
+  }
+
+  @Patch(':id/nf-venda')
+  @Perfis('ADMIN', 'BALANCA')
+  @ApiOperation({
+    summary: 'Preenche o número da NF da venda em uma VENDA_COLETA criada com NF pendente',
+    description:
+      'Aceita apenas movimentações do tipo VENDA_COLETA com numeroNf nulo. Registra quem preencheu e quando, ' +
+      'sem alterar peso, material, compradora nem o estado atual da caçamba. ' +
+      'Os erros trazem o campo `codigo` (ex.: NF_VENDA_JA_PREENCHIDA).',
+  })
+  @ApiOkResponse({ type: PreencherNfVendaResponseDto })
+  @ApiBadRequestResponse({ description: 'UUID inválido, numeroNf ausente/inválido ou campo desconhecido' })
+  @ApiNotFoundResponse({ description: 'Movimentação não encontrada (MOVIMENTACAO_NAO_ENCONTRADA)' })
+  @ApiConflictResponse({
+    description:
+      'A movimentação não é uma venda/coleta (MOVIMENTACAO_NAO_E_VENDA) ou já tem NF preenchida ' +
+      '(NF_VENDA_JA_PREENCHIDA)',
+  })
+  preencherNfVenda(
+    @Param() { id }: MovimentacaoIdParamDto,
+    @Body() dto: PreencherNfVendaDto,
+    @CurrentUser() usuario: UsuarioAutenticado,
+  ) {
+    return this.service.preencherNfVenda(id, dto, usuario.id);
   }
 
   @Get('retorno-compradora/fixas-substituiveis')

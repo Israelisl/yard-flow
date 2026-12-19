@@ -64,6 +64,16 @@ export class MovimentacaoResponseDto {
   @ApiProperty({ example: null, nullable: true })
   numeroNf: string | null;
 
+  @ApiProperty({ type: ItemResumoDto, nullable: true, description: 'Quem preencheu a NF da venda pendente' })
+  nfPreenchidaPor: ItemResumoDto | null;
+
+  @ApiProperty({
+    example: null,
+    nullable: true,
+    description: 'Quando a NF da venda pendente foi preenchida',
+  })
+  nfPreenchidaEm: Date | null;
+
   @ApiProperty({ example: null, nullable: true })
   pesoNfKg: string | null;
 
@@ -172,6 +182,14 @@ class TrocaDaFixaDto {
     description: 'Como a fixa substituída ficou: cheia para venda, no mesmo local, com o mesmo material',
   })
   cacamba: CacambaResponseDto;
+}
+
+export class PreencherNfVendaResponseDto {
+  @ApiProperty({
+    type: MovimentacaoResponseDto,
+    description: 'A venda atualizada com o número da NF, quem preencheu e quando',
+  })
+  movimentacao: MovimentacaoResponseDto;
 }
 
 export class RetornoCompradoraResponseDto {

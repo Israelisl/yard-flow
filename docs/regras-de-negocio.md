@@ -275,7 +275,11 @@ Dados malformados (campo ausente, tipo errado, mais de 2 casas decimais, peso fo
 
 ### Preenchimento da NF da venda
 
-**Definida.** O número da NF de uma venda registrada como NF pendente será informado depois, por uma operação própria, e não editando a venda registrada.
+**Em vigor.** `PATCH /api/movimentacoes/:id/nf-venda`. Perfis permitidos: `ADMIN` e `BALANCA` (`CAMPO` recebe `403`).
+
+- Alvo deve ser uma movimentação existente (`404` `MOVIMENTACAO_NAO_ENCONTRADA`) do tipo `VENDA_COLETA` (`409` `MOVIMENTACAO_NAO_E_VENDA`) com `numeroNf IS NULL` (`409` `NF_VENDA_JA_PREENCHIDA`).
+- Preenche `numeroNf` e grava quem preencheu (`nfPreenchidaPorId`) e quando (`nfPreenchidaEm`), sem alterar peso, material, compradora, `usuarioId` original nem o estado atual da caçamba.
+- Executa sob trava `for('update')` na movimentação para impedir preenchimento duplo concorrente (`409` na segunda tentativa).
 
 ### Retorno da compradora
 
