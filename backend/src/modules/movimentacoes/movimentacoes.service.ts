@@ -92,13 +92,10 @@ export class MovimentacoesService {
   }
 
   async registrarSaidaVazia(dto: SaidaVaziaDto, usuarioId: number, agora = new Date()) {
-    const dataHora = dto.dataHora ? new Date(dto.dataHora) : agora;
+    const dataHora = this.resolverDataHora(dto.dataHora, agora);
 
     const movimentacaoId = await this.db.transaction(async (tx) => {
-      const [cacamba] = await tx.select().from(cacambas).where(eq(cacambas.id, dto.cacambaId)).for('update');
-      if (!cacamba) {
-        throw naoEncontrado('CACAMBA_NAO_ENCONTRADA', `Caçamba ${dto.cacambaId} não encontrada.`);
-      }
+      const cacamba = await this.buscarCacambaComTrava(tx, dto.cacambaId);
 
       const [subcontratada] = await tx.select().from(subcontratadas).where(eq(subcontratadas.id, dto.subcontratadaId));
       if (!subcontratada) {
@@ -108,27 +105,13 @@ export class MovimentacoesService {
         );
       }
 
-      const [achado] = await tx
-        .select({ material: materiais, compradora: compradoras })
-        .from(materiais)
-        .innerJoin(compradoras, eq(materiais.compradoraId, compradoras.id))
-        .where(eq(materiais.id, dto.materialId));
-      if (!achado) {
+      const material = await this.buscarMaterial(tx, dto.materialId);
+      if (!material) {
         throw referenciaInvalida('MATERIAL_NAO_ENCONTRADO', `Material ${dto.materialId} não encontrado.`);
       }
 
-      const [atual] =
-        cacamba.subcontratadaId === null
-          ? []
-          : await tx
-              .select({ nome: subcontratadas.nome })
-              .from(subcontratadas)
-              .where(eq(subcontratadas.id, cacamba.subcontratadaId));
-
-      const [{ ultima }] = await tx
-        .select({ ultima: max(movimentacoes.dataHora) })
-        .from(movimentacoes)
-        .where(eq(movimentacoes.cacambaId, cacamba.id));
+      const subcontratadaAtual = await this.buscarSubcontratadaAtual(tx, cacamba.subcontratadaId);
+      const ultima = await this.buscarUltimaMovimentacao(tx, cacamba.id);
 
       const violacao = validarSaidaVazia({
         cacamba: {
@@ -137,19 +120,10 @@ export class MovimentacoesService {
           perfilUso: cacamba.perfilUso,
           statusCarga: cacamba.statusCarga,
           proprietarioId: cacamba.proprietarioId,
-          subcontratadaAtual: atual ?? null,
+          subcontratadaAtual,
         },
         subcontratada: { nome: subcontratada.nome, ativo: subcontratada.ativo },
-        material: {
-          nome: achado.material.nome,
-          ativo: achado.material.ativo,
-          permitePoli: achado.material.permitePoli,
-          compradora: {
-            nome: achado.compradora.nome,
-            ativo: achado.compradora.ativo,
-            transportadoraId: achado.compradora.transportadoraId,
-          },
-        },
+        material,
         agora,
         dataHora,
         dataUltimaMovimentacao: ultima,
@@ -164,46 +138,34 @@ export class MovimentacoesService {
           cacambaId: cacamba.id,
           localOrigemId: cacamba.localId,
           subcontratadaId: subcontratada.id,
-          materialId: achado.material.id,
+          materialId: material.id,
           usuarioId,
           motorista: dto.motorista ?? null,
-          taraKg: dto.taraKg == null ? cacamba.taraPadraoKg : dto.taraKg.toFixed(2),
+          taraKg: this.resolverTara(dto.taraKg, cacamba.taraPadraoKg),
           observacao: dto.observacao ?? null,
         })
         .returning({ id: movimentacoes.id });
 
-      await tx
-        .update(cacambas)
-        .set({
-          localId: null,
-          subcontratadaId: subcontratada.id,
-          statusCarga: 'EM_ENCHIMENTO',
-          materialAtualId: achado.material.id,
-          dataAtualizacao: dataHora,
-          versaoBackend: sql`${cacambas.versaoBackend} + 1`,
-        })
-        .where(eq(cacambas.id, cacamba.id));
+      await this.atualizarCacamba(tx, cacamba.id, dataHora, {
+        localId: null,
+        subcontratadaId: subcontratada.id,
+        statusCarga: 'EM_ENCHIMENTO',
+        materialAtualId: material.id,
+      });
 
       return criada.id;
     });
 
-    const [movimentacao, cacamba] = await Promise.all([
-      this.buscarPorId(movimentacaoId),
-      this.cacambasService.buscarPorId(dto.cacambaId),
-    ]);
-    return { movimentacao, cacamba };
+    return this.carregarResultado(movimentacaoId, dto.cacambaId);
   }
 
   async registrarRetornoCheia(dto: RetornoCheiaDto, usuarioId: number, agora = new Date()) {
-    const dataHora = dto.dataHora ? new Date(dto.dataHora) : agora;
+    const dataHora = this.resolverDataHora(dto.dataHora, agora);
     const toleranciaPercent = Number(this.config.getOrThrow('TOLERANCIA_PESO_PERCENT'));
 
     const { movimentacaoId, avisos } = await this.db.transaction(async (tx) => {
       // Mesma trava da saída: lançamentos simultâneos para a mesma caçamba esperam um ao outro.
-      const [cacamba] = await tx.select().from(cacambas).where(eq(cacambas.id, dto.cacambaId)).for('update');
-      if (!cacamba) {
-        throw naoEncontrado('CACAMBA_NAO_ENCONTRADA', `Caçamba ${dto.cacambaId} não encontrada.`);
-      }
+      const cacamba = await this.buscarCacambaComTrava(tx, dto.cacambaId);
 
       // o material do retorno é o informado ou, sem ele, o da saída (`??` cobre undefined e null)
       const materialId = dto.materialId ?? cacamba.materialAtualId;
@@ -212,45 +174,15 @@ export class MovimentacoesService {
         throw referenciaInvalida('MATERIAL_NAO_ENCONTRADO', `Material ${materialId} não encontrado.`);
       }
 
-      const [materialAtual] =
-        cacamba.materialAtualId === null
-          ? []
-          : await tx
-              .select({ id: materiais.id, nome: materiais.nome })
-              .from(materiais)
-              .where(eq(materiais.id, cacamba.materialAtualId));
-
-      const [subcontratadaAtual] =
-        cacamba.subcontratadaId === null
-          ? []
-          : await tx
-              .select({ nome: subcontratadas.nome })
-              .from(subcontratadas)
-              .where(eq(subcontratadas.id, cacamba.subcontratadaId));
-
-      let informado: typeof locais.$inferSelect | null = null;
-      if (dto.localDestinoId != null) {
-        [informado = null] = await tx.select().from(locais).where(eq(locais.id, dto.localDestinoId));
-        if (!informado) {
-          throw referenciaInvalida('LOCAL_NAO_ENCONTRADO', `Local ${dto.localDestinoId} não encontrado.`);
-        }
-      }
+      const materialAtual = await this.buscarMaterialAtual(tx, cacamba.materialAtualId);
+      const subcontratadaAtual = await this.buscarSubcontratadaAtual(tx, cacamba.subcontratadaId);
+      const informado = await this.buscarLocalInformado(tx, dto.localDestinoId);
       // só serve de destino padrão quando nenhum local foi escolhido
-      const mistosAtivos =
-        dto.localDestinoId != null
-          ? []
-          : await tx
-              .select()
-              .from(locais)
-              .where(and(eq(locais.funcao, 'MISTO'), eq(locais.ativo, true)));
-
-      const [{ ultima }] = await tx
-        .select({ ultima: max(movimentacoes.dataHora) })
-        .from(movimentacoes)
-        .where(eq(movimentacoes.cacambaId, cacamba.id));
+      const mistosAtivos = dto.localDestinoId != null ? [] : await this.listarLocaisAtivosPorFuncao(tx, 'MISTO');
+      const ultima = await this.buscarUltimaMovimentacao(tx, cacamba.id);
 
       // a tara fica gravada na movimentação: mudar o cadastro depois não altera o histórico
-      const taraKg = dto.taraKg == null ? cacamba.taraPadraoKg : dto.taraKg.toFixed(2);
+      const taraKg = this.resolverTara(dto.taraKg, cacamba.taraPadraoKg);
 
       const avaliacao = avaliarRetornoCheia({
         cacamba: {
@@ -258,8 +190,8 @@ export class MovimentacoesService {
           tipoRecipiente: cacamba.tipoRecipiente,
           statusCarga: cacamba.statusCarga,
           proprietarioId: cacamba.proprietarioId,
-          subcontratadaAtual: subcontratadaAtual ?? null,
-          materialAtual: materialAtual ?? null,
+          subcontratadaAtual,
+          materialAtual,
         },
         material,
         pesagem: { pesoBrutoKg: dto.pesoBrutoKg, taraKg: Number(taraKg), pesoNfKg: dto.pesoNfKg },
@@ -296,66 +228,28 @@ export class MovimentacoesService {
         })
         .returning({ id: movimentacoes.id });
 
-      await tx
-        .update(cacambas)
-        .set({
-          localId: r.localDestinoId,
-          subcontratadaId: null,
-          statusCarga: 'CHEIA_P_VENDA',
-          materialAtualId: r.materialId,
-          bloqueada: r.bloqueada,
-          dataAtualizacao: dataHora,
-          versaoBackend: sql`${cacambas.versaoBackend} + 1`,
-        })
-        .where(eq(cacambas.id, cacamba.id));
+      await this.atualizarCacamba(tx, cacamba.id, dataHora, {
+        localId: r.localDestinoId,
+        subcontratadaId: null,
+        statusCarga: 'CHEIA_P_VENDA',
+        materialAtualId: r.materialId,
+        bloqueada: r.bloqueada,
+      });
 
       return { movimentacaoId: criada.id, avisos: r.avisos };
     });
 
-    const [movimentacao, cacamba] = await Promise.all([
-      this.buscarPorId(movimentacaoId),
-      this.cacambasService.buscarPorId(dto.cacambaId),
-    ]);
-    return { movimentacao, cacamba, avisos };
-  }
-
-  private async buscarMaterial(tx: Transacao, id: number) {
-    const [achado] = await tx
-      .select({ material: materiais, compradora: compradoras })
-      .from(materiais)
-      .innerJoin(compradoras, eq(materiais.compradoraId, compradoras.id))
-      .where(eq(materiais.id, id));
-    return achado
-      ? {
-          id: achado.material.id,
-          nome: achado.material.nome,
-          ativo: achado.material.ativo,
-          permitePoli: achado.material.permitePoli,
-          compradora: {
-            nome: achado.compradora.nome,
-            ativo: achado.compradora.ativo,
-            transportadoraId: achado.compradora.transportadoraId,
-          },
-        }
-      : null;
+    return { ...(await this.carregarResultado(movimentacaoId, dto.cacambaId)), avisos };
   }
 
   async registrarCorrecaoNf(dto: CorrecaoNfDto, usuarioId: number, agora = new Date()) {
-    const dataHora = dto.dataHora ? new Date(dto.dataHora) : agora;
+    const dataHora = this.resolverDataHora(dto.dataHora, agora);
     const toleranciaPercent = Number(this.config.getOrThrow('TOLERANCIA_PESO_PERCENT'));
 
     const { movimentacaoId, avisos } = await this.db.transaction(async (tx) => {
-      const [cacamba] = await tx.select().from(cacambas).where(eq(cacambas.id, dto.cacambaId)).for('update');
-      if (!cacamba) {
-        throw naoEncontrado('CACAMBA_NAO_ENCONTRADA', `Caçamba ${dto.cacambaId} não encontrada.`);
-      }
-
+      const cacamba = await this.buscarCacambaComTrava(tx, dto.cacambaId);
       const origem = cacamba.bloqueada ? await this.buscarOrigemDaNf(tx, cacamba.id) : null;
-
-      const [{ ultima }] = await tx
-        .select({ ultima: max(movimentacoes.dataHora) })
-        .from(movimentacoes)
-        .where(eq(movimentacoes.cacambaId, cacamba.id));
+      const ultima = await this.buscarUltimaMovimentacao(tx, cacamba.id);
 
       const avaliacao = avaliarCorrecaoNf({
         cacamba: {
@@ -393,63 +287,19 @@ export class MovimentacoesService {
         })
         .returning({ id: movimentacoes.id });
 
-      await tx
-        .update(cacambas)
-        .set({
-          bloqueada: r.bloqueada,
-          dataAtualizacao: dataHora,
-          versaoBackend: sql`${cacambas.versaoBackend} + 1`,
-        })
-        .where(eq(cacambas.id, cacamba.id));
+      await this.atualizarCacamba(tx, cacamba.id, dataHora, { bloqueada: r.bloqueada });
 
       return { movimentacaoId: criada.id, avisos: r.avisos };
     });
 
-    const [movimentacao, cacamba] = await Promise.all([
-      this.buscarPorId(movimentacaoId),
-      this.cacambasService.buscarPorId(dto.cacambaId),
-    ]);
-    return { movimentacao, cacamba, avisos };
-  }
-
-  private async buscarOrigemDaNf(tx: Transacao, cacambaId: number) {
-    const ultimaDoTipo = async (tipos: (typeof movimentacoes.$inferSelect.tipoOperacao)[]) => {
-      const [achada] = await tx
-        .select()
-        .from(movimentacoes)
-        .where(and(eq(movimentacoes.cacambaId, cacambaId), inArray(movimentacoes.tipoOperacao, tipos)))
-        .orderBy(desc(movimentacoes.dataHora), desc(movimentacoes.criadoEm), desc(movimentacoes.id))
-        .limit(1);
-      return achada;
-    };
-    const retorno = await ultimaDoTipo(['RETORNO_CHEIA']);
-    const vigente = await ultimaDoTipo(['RETORNO_CHEIA', 'CORRECAO_NF']);
-    if (
-      !retorno ||
-      !vigente ||
-      retorno.pesoBrutoKg === null ||
-      vigente.numeroNf === null ||
-      vigente.pesoNfKg === null
-    ) {
-      return null;
-    }
-    return {
-      subcontratadaId: retorno.subcontratadaId,
-      pesoBrutoKg: Number(retorno.pesoBrutoKg),
-      taraKg: Number(retorno.taraKg),
-      numeroNf: vigente.numeroNf,
-      pesoNfKg: Number(vigente.pesoNfKg),
-    };
+    return { ...(await this.carregarResultado(movimentacaoId, dto.cacambaId)), avisos };
   }
 
   async registrarVendaColeta(dto: VendaColetaDto, usuarioId: number, agora = new Date()) {
-    const dataHora = dto.dataHora ? new Date(dto.dataHora) : agora;
+    const dataHora = this.resolverDataHora(dto.dataHora, agora);
 
     const { movimentacaoId, avisos } = await this.db.transaction(async (tx) => {
-      const [cacamba] = await tx.select().from(cacambas).where(eq(cacambas.id, dto.cacambaId)).for('update');
-      if (!cacamba) {
-        throw naoEncontrado('CACAMBA_NAO_ENCONTRADA', `Caçamba ${dto.cacambaId} não encontrada.`);
-      }
+      const cacamba = await this.buscarCacambaComTrava(tx, dto.cacambaId);
 
       const material = await this.buscarMaterial(tx, dto.materialId);
       if (!material) {
@@ -462,43 +312,14 @@ export class MovimentacoesService {
         .innerJoin(materialNaColeta, eq(materiais.materialNaColetaId, materialNaColeta.id))
         .where(eq(materiais.id, material.id));
 
-      const [materialAtual] =
-        cacamba.materialAtualId === null
-          ? []
-          : await tx
-              .select({ id: materiais.id, nome: materiais.nome })
-              .from(materiais)
-              .where(eq(materiais.id, cacamba.materialAtualId));
-
-      const [subcontratadaAtual] =
-        cacamba.subcontratadaId === null
-          ? []
-          : await tx
-              .select({ nome: subcontratadas.nome })
-              .from(subcontratadas)
-              .where(eq(subcontratadas.id, cacamba.subcontratadaId));
-
-      let informado: typeof locais.$inferSelect | null = null;
-      if (dto.localDestinoId != null) {
-        [informado = null] = await tx.select().from(locais).where(eq(locais.id, dto.localDestinoId));
-        if (!informado) {
-          throw referenciaInvalida('LOCAL_NAO_ENCONTRADO', `Local ${dto.localDestinoId} não encontrado.`);
-        }
-      }
+      const materialAtual = await this.buscarMaterialAtual(tx, cacamba.materialAtualId);
+      const subcontratadaAtual = await this.buscarSubcontratadaAtual(tx, cacamba.subcontratadaId);
+      const informado = await this.buscarLocalInformado(tx, dto.localDestinoId);
       const foraDeOperacaoAtivos =
-        dto.localDestinoId != null
-          ? []
-          : await tx
-              .select()
-              .from(locais)
-              .where(and(eq(locais.funcao, 'FORA_OPERACAO'), eq(locais.ativo, true)));
+        dto.localDestinoId != null ? [] : await this.listarLocaisAtivosPorFuncao(tx, 'FORA_OPERACAO');
+      const ultima = await this.buscarUltimaMovimentacao(tx, cacamba.id);
 
-      const [{ ultima }] = await tx
-        .select({ ultima: max(movimentacoes.dataHora) })
-        .from(movimentacoes)
-        .where(eq(movimentacoes.cacambaId, cacamba.id));
-
-      const taraKg = dto.taraKg == null ? cacamba.taraPadraoKg : dto.taraKg.toFixed(2);
+      const taraKg = this.resolverTara(dto.taraKg, cacamba.taraPadraoKg);
 
       const avaliacao = avaliarVendaColeta({
         cacamba: {
@@ -508,8 +329,8 @@ export class MovimentacoesService {
           statusCarga: cacamba.statusCarga,
           bloqueada: cacamba.bloqueada,
           proprietarioId: cacamba.proprietarioId,
-          subcontratadaAtual: subcontratadaAtual ?? null,
-          materialAtual: materialAtual ?? null,
+          subcontratadaAtual,
+          materialAtual,
         },
         material,
         materialNaColeta: naColeta,
@@ -542,35 +363,23 @@ export class MovimentacoesService {
         })
         .returning({ id: movimentacoes.id });
 
-      await tx
-        .update(cacambas)
-        .set({
-          localId: r.localDestinoId,
-          statusCarga: 'COLETADA',
-          materialAtualId: null, // a caçamba só fica sem material quando é coletada
-          dataAtualizacao: dataHora,
-          versaoBackend: sql`${cacambas.versaoBackend} + 1`,
-        })
-        .where(eq(cacambas.id, cacamba.id));
+      await this.atualizarCacamba(tx, cacamba.id, dataHora, {
+        localId: r.localDestinoId,
+        statusCarga: 'COLETADA',
+        materialAtualId: null, // a caçamba só fica sem material quando é coletada
+      });
 
       return { movimentacaoId: criada.id, avisos: r.avisos };
     });
 
-    const [movimentacao, cacamba] = await Promise.all([
-      this.buscarPorId(movimentacaoId),
-      this.cacambasService.buscarPorId(dto.cacambaId),
-    ]);
-    return { movimentacao, cacamba, avisos };
+    return { ...(await this.carregarResultado(movimentacaoId, dto.cacambaId)), avisos };
   }
 
   async registrarRetornoCompradora(dto: RetornoCompradoraDto, usuarioId: number, agora = new Date()) {
-    const dataHora = dto.dataHora ? new Date(dto.dataHora) : agora;
+    const dataHora = this.resolverDataHora(dto.dataHora, agora);
 
     const { movimentacaoId, troca, avisos } = await this.db.transaction(async (tx) => {
-      const [previa] = await tx.select().from(cacambas).where(eq(cacambas.id, dto.cacambaId));
-      if (!previa) {
-        throw naoEncontrado('CACAMBA_NAO_ENCONTRADA', `Caçamba ${dto.cacambaId} não encontrada.`);
-      }
+      const previa = await this.buscarCacamba(tx, dto.cacambaId);
 
       // a somente-fixa sem substituída nem local informados: o sistema escolhe se houver uma única fixa possível
       let substituidaId = dto.cacambaSubstituidaId ?? null;
@@ -597,10 +406,7 @@ export class MovimentacoesService {
         .orderBy(asc(cacambas.id))
         .for('update');
 
-      const [cacamba] = await tx.select().from(cacambas).where(eq(cacambas.id, dto.cacambaId));
-      if (!cacamba) {
-        throw naoEncontrado('CACAMBA_NAO_ENCONTRADA', `Caçamba ${dto.cacambaId} não encontrada.`);
-      }
+      const cacamba = await this.buscarCacamba(tx, dto.cacambaId);
 
       const [fixa = null] = substituidaId === null ? [] : await this.carregarFixas(tx, eq(cacambas.id, substituidaId));
       if (substituidaId !== null && !fixa) {
@@ -610,28 +416,9 @@ export class MovimentacoesService {
         );
       }
 
-      let informado: typeof locais.$inferSelect | null = null;
-      if (dto.localDestinoId != null) {
-        [informado = null] = await tx.select().from(locais).where(eq(locais.id, dto.localDestinoId));
-        if (!informado) {
-          throw referenciaInvalida('LOCAL_NAO_ENCONTRADO', `Local ${dto.localDestinoId} não encontrado.`);
-        }
-      }
+      const informado = await this.buscarLocalInformado(tx, dto.localDestinoId);
       const vaziasAtivos =
-        dto.localDestinoId != null || fixa
-          ? []
-          : await tx
-              .select()
-              .from(locais)
-              .where(and(eq(locais.funcao, 'VAZIAS_GIRO'), eq(locais.ativo, true)));
-
-      const ultimaDe = async (id: number) => {
-        const [{ ultima }] = await tx
-          .select({ ultima: max(movimentacoes.dataHora) })
-          .from(movimentacoes)
-          .where(eq(movimentacoes.cacambaId, id));
-        return ultima;
-      };
+        dto.localDestinoId != null || fixa ? [] : await this.listarLocaisAtivosPorFuncao(tx, 'VAZIAS_GIRO');
 
       const avaliacao = avaliarRetornoCompradora({
         cacamba: {
@@ -641,11 +428,13 @@ export class MovimentacoesService {
           statusCarga: cacamba.statusCarga,
           proprietarioId: cacamba.proprietarioId,
         },
-        substituida: fixa ? { fixa, escolhidaPeloSistema, dataUltimaMovimentacao: await ultimaDe(fixa.id) } : null,
+        substituida: fixa
+          ? { fixa, escolhidaPeloSistema, dataUltimaMovimentacao: await this.buscarUltimaMovimentacao(tx, fixa.id) }
+          : null,
         local: { informado, vaziasAtivos },
         agora,
         dataHora,
-        dataUltimaMovimentacao: await ultimaDe(cacamba.id),
+        dataUltimaMovimentacao: await this.buscarUltimaMovimentacao(tx, cacamba.id),
       });
       if (avaliacao.violacao) throw excecaoDaViolacao(avaliacao.violacao);
       const r = avaliacao.resultado;
@@ -669,16 +458,11 @@ export class MovimentacoesService {
         })
         .returning({ id: movimentacoes.id });
 
-      await tx
-        .update(cacambas)
-        .set({
-          localId: r.localDestinoId,
-          statusCarga: r.troca ? 'EM_ENCHIMENTO' : 'VAZIA',
-          materialAtualId: materialId,
-          dataAtualizacao: dataHora,
-          versaoBackend: sql`${cacambas.versaoBackend} + 1`,
-        })
-        .where(eq(cacambas.id, cacamba.id));
+      await this.atualizarCacamba(tx, cacamba.id, dataHora, {
+        localId: r.localDestinoId,
+        statusCarga: r.troca ? 'EM_ENCHIMENTO' : 'VAZIA',
+        materialAtualId: materialId,
+      });
 
       if (!r.troca) return { movimentacaoId: criada.id, troca: null, avisos: r.avisos };
 
@@ -697,14 +481,7 @@ export class MovimentacoesService {
         })
         .returning({ id: movimentacoes.id });
 
-      await tx
-        .update(cacambas)
-        .set({
-          statusCarga: 'CHEIA_P_VENDA',
-          dataAtualizacao: dataHora,
-          versaoBackend: sql`${cacambas.versaoBackend} + 1`,
-        })
-        .where(eq(cacambas.id, r.substituidaId));
+      await this.atualizarCacamba(tx, r.substituidaId, dataHora, { statusCarga: 'CHEIA_P_VENDA' });
 
       return {
         movimentacaoId: criada.id,
@@ -713,24 +490,16 @@ export class MovimentacoesService {
       };
     });
 
-    const [movimentacao, cacamba, substituida] = await Promise.all([
-      this.buscarPorId(movimentacaoId),
-      this.cacambasService.buscarPorId(dto.cacambaId),
-      troca
-        ? Promise.all([this.buscarPorId(troca.movimentacaoId), this.cacambasService.buscarPorId(troca.cacambaId)]).then(
-            ([m, c]) => ({ movimentacao: m, cacamba: c }),
-          )
-        : null,
+    const [{ movimentacao, cacamba }, substituida] = await Promise.all([
+      this.carregarResultado(movimentacaoId, dto.cacambaId),
+      troca ? this.carregarResultado(troca.movimentacaoId, troca.cacambaId) : null,
     ]);
     return { movimentacao, cacamba, avisos, substituida };
   }
 
   async listarFixasSubstituiveis(cacambaId: number) {
     const ids = await this.db.transaction(async (tx) => {
-      const [cacamba] = await tx.select().from(cacambas).where(eq(cacambas.id, cacambaId));
-      if (!cacamba) {
-        throw naoEncontrado('CACAMBA_NAO_ENCONTRADA', `Caçamba ${cacambaId} não encontrada.`);
-      }
+      const cacamba = await this.buscarCacamba(tx, cacambaId);
       const violacao = avaliarCacambaQueChega(cacamba);
       if (violacao) throw excecaoDaViolacao(violacao);
       return (await this.carregarFixas(tx, this.emBaia()))
@@ -738,6 +507,147 @@ export class MovimentacoesService {
         .map((fixa) => fixa.id);
     });
     return this.cacambasService.listarPorIds(ids);
+  }
+
+  private resolverDataHora(dataHora: string | undefined, agora: Date) {
+    return dataHora ? new Date(dataHora) : agora;
+  }
+
+  private resolverTara(taraInformada: number | null | undefined, taraPadraoKg: string) {
+    return taraInformada == null ? taraPadraoKg : taraInformada.toFixed(2);
+  }
+
+  private async buscarCacamba(tx: Transacao, id: number) {
+    const [cacamba] = await tx.select().from(cacambas).where(eq(cacambas.id, id));
+    if (!cacamba) {
+      throw naoEncontrado('CACAMBA_NAO_ENCONTRADA', `Caçamba ${id} não encontrada.`);
+    }
+    return cacamba;
+  }
+
+  private async buscarCacambaComTrava(tx: Transacao, id: number) {
+    const [cacamba] = await tx.select().from(cacambas).where(eq(cacambas.id, id)).for('update');
+    if (!cacamba) {
+      throw naoEncontrado('CACAMBA_NAO_ENCONTRADA', `Caçamba ${id} não encontrada.`);
+    }
+    return cacamba;
+  }
+
+  private async buscarUltimaMovimentacao(tx: Transacao, cacambaId: number) {
+    const [{ ultima }] = await tx
+      .select({ ultima: max(movimentacoes.dataHora) })
+      .from(movimentacoes)
+      .where(eq(movimentacoes.cacambaId, cacambaId));
+    return ultima;
+  }
+
+  private async buscarSubcontratadaAtual(tx: Transacao, subcontratadaId: number | null) {
+    if (subcontratadaId === null) return null;
+    const [subcontratada] = await tx
+      .select({ nome: subcontratadas.nome })
+      .from(subcontratadas)
+      .where(eq(subcontratadas.id, subcontratadaId));
+    return subcontratada ?? null;
+  }
+
+  private async buscarMaterialAtual(tx: Transacao, materialId: number | null) {
+    if (materialId === null) return null;
+    const [material] = await tx
+      .select({ id: materiais.id, nome: materiais.nome })
+      .from(materiais)
+      .where(eq(materiais.id, materialId));
+    return material ?? null;
+  }
+
+  private async buscarLocalInformado(tx: Transacao, localDestinoId: number | null | undefined) {
+    if (localDestinoId == null) return null;
+    const [local] = await tx.select().from(locais).where(eq(locais.id, localDestinoId));
+    if (!local) {
+      throw referenciaInvalida('LOCAL_NAO_ENCONTRADO', `Local ${localDestinoId} não encontrado.`);
+    }
+    return local;
+  }
+
+  private listarLocaisAtivosPorFuncao(tx: Transacao, funcao: typeof locais.$inferSelect.funcao) {
+    return tx
+      .select()
+      .from(locais)
+      .where(and(eq(locais.funcao, funcao), eq(locais.ativo, true)));
+  }
+
+  private async atualizarCacamba(
+    tx: Transacao,
+    id: number,
+    dataHora: Date,
+    campos: Omit<Partial<typeof cacambas.$inferInsert>, 'id' | 'dataAtualizacao' | 'versaoBackend'>,
+  ) {
+    await tx
+      .update(cacambas)
+      .set({
+        ...campos,
+        dataAtualizacao: dataHora,
+        versaoBackend: sql`${cacambas.versaoBackend} + 1`,
+      })
+      .where(eq(cacambas.id, id));
+  }
+
+  private async carregarResultado(movimentacaoId: string, cacambaId: number) {
+    const [movimentacao, cacamba] = await Promise.all([
+      this.buscarPorId(movimentacaoId),
+      this.cacambasService.buscarPorId(cacambaId),
+    ]);
+    return { movimentacao, cacamba };
+  }
+
+  private async buscarMaterial(tx: Transacao, id: number) {
+    const [achado] = await tx
+      .select({ material: materiais, compradora: compradoras })
+      .from(materiais)
+      .innerJoin(compradoras, eq(materiais.compradoraId, compradoras.id))
+      .where(eq(materiais.id, id));
+    return achado
+      ? {
+          id: achado.material.id,
+          nome: achado.material.nome,
+          ativo: achado.material.ativo,
+          permitePoli: achado.material.permitePoli,
+          compradora: {
+            nome: achado.compradora.nome,
+            ativo: achado.compradora.ativo,
+            transportadoraId: achado.compradora.transportadoraId,
+          },
+        }
+      : null;
+  }
+
+  private async buscarOrigemDaNf(tx: Transacao, cacambaId: number) {
+    const ultimaDoTipo = async (tipos: (typeof movimentacoes.$inferSelect.tipoOperacao)[]) => {
+      const [achada] = await tx
+        .select()
+        .from(movimentacoes)
+        .where(and(eq(movimentacoes.cacambaId, cacambaId), inArray(movimentacoes.tipoOperacao, tipos)))
+        .orderBy(desc(movimentacoes.dataHora), desc(movimentacoes.criadoEm), desc(movimentacoes.id))
+        .limit(1);
+      return achada;
+    };
+    const retorno = await ultimaDoTipo(['RETORNO_CHEIA']);
+    const vigente = await ultimaDoTipo(['RETORNO_CHEIA', 'CORRECAO_NF']);
+    if (
+      !retorno ||
+      !vigente ||
+      retorno.pesoBrutoKg === null ||
+      vigente.numeroNf === null ||
+      vigente.pesoNfKg === null
+    ) {
+      return null;
+    }
+    return {
+      subcontratadaId: retorno.subcontratadaId,
+      pesoBrutoKg: Number(retorno.pesoBrutoKg),
+      taraKg: Number(retorno.taraKg),
+      numeroNf: vigente.numeroNf,
+      pesoNfKg: Number(vigente.pesoNfKg),
+    };
   }
 
   private emBaia() {
