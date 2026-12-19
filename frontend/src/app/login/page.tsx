@@ -1,0 +1,105 @@
+'use client';
+
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useState } from 'react';
+import { sanitizarRetornoLogin } from '@/lib/proxy-allowlist';
+
+function FormularioLogin() {
+  const router = useRouter();
+  const params = useSearchParams();
+  const [email, setEmail] = useState('');
+  const [senha, setSenha] = useState('');
+  const [enviando, setEnviando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+
+  async function enviar(e: React.FormEvent) {
+    e.preventDefault();
+    setErro(null);
+    if (!email.trim() || !senha) {
+      setErro('Informe seu e-mail e sua senha.');
+      return;
+    }
+
+    setEnviando(true);
+    try {
+      const resposta = await fetch('/api/sessao/login', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email: email.trim(), senha }),
+      });
+      const dados = (await resposta.json().catch(() => null)) as { message?: string } | null;
+      if (!resposta.ok) {
+        setErro(dados?.message ?? 'Não foi possível entrar. Confira seus dados.');
+        return;
+      }
+      const destino = sanitizarRetornoLogin(params.get('retorno'));
+      router.replace(destino);
+      router.refresh();
+    } catch {
+      setErro('Sem conexão com o servidor. Tente novamente.');
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  return (
+    <main className="shell" style={{ maxWidth: '460px', paddingTop: '64px' }}>
+      <section className="card" aria-labelledby="titulo-login">
+        <div className="brand" style={{ marginBottom: '16px' }}>
+          <span className="brand-name">Yard Flow</span>
+          <span className="brand-tag mono">Acesso operacional</span>
+        </div>
+
+        <h1 id="titulo-login" style={{ marginTop: 0, fontSize: '1.5rem' }}>
+          Entrar no sistema
+        </h1>
+
+        {erro ? (
+          <div className="alert alert-danger" role="alert">
+            {erro}
+          </div>
+        ) : null}
+
+        <form onSubmit={enviar} noValidate style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <div className="field">
+            <label htmlFor="email">E-mail</label>
+            <input
+              id="email"
+              name="email"
+              type="email"
+              autoComplete="username"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </div>
+
+          <div className="field">
+            <label htmlFor="senha">Senha</label>
+            <input
+              id="senha"
+              name="senha"
+              type="password"
+              autoComplete="current-password"
+              required
+              value={senha}
+              onChange={(e) => setSenha(e.target.value)}
+            />
+          </div>
+
+          <button type="submit" className="btn-primary" disabled={enviando}>
+            {enviando ? 'Entrando...' : 'Entrar'}
+          </button>
+        </form>
+      </section>
+    </main>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<main className="shell">Carregando...</main>}>
+      <FormularioLogin />
+    </Suspense>
+  );
+}
