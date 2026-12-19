@@ -1,0 +1,11 @@
+export interface Entidade {
+  nome: string;
+  feminino: boolean;
+  codigo: string;
+}
+
+export const TRANSPORTADORA: Entidade = { nome: 'transportadora', feminino: true, codigo: 'TRANSPORTADORA' };
+export const COMPRADORA: Entidade = { nome: 'compradora', feminino: true, codigo: 'COMPRADORA' };
+export const MATERIAL: Entidade = { nome: 'material', feminino: false, codigo: 'MATERIAL' };
+export const SUBCONTRATADA: Entidade = { nome: 'subcontratada', feminino: true, codigo: 'SUBCONTRATADA' };
+export const LOCAL: Entidade = { nome: 'local', feminino: false, codigo: 'LOCAL' };

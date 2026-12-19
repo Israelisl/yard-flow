@@ -1,0 +1,20 @@
+{
+  "transportadoras": ["Transportadora A", "Transportadora B"],
+  "compradoras": [
+    { "nome": "Compradora A", "transportadora": "Transportadora A",
+      "materiais": ["Material 1", "Material 1 Contaminado", "Material 2"] },
+    { "nome": "Compradora B", "transportadora": "Transportadora B",
+      "materiais": ["Material 3"] }
+  ],
+  "locais": [
+    { "nome": "Pátio Vazias", "funcao": "VAZIAS_GIRO" },
+    { "nome": "Pátio Fixas", "funcao": "FIXAS" },
+    { "nome": "Pátio Cheias", "funcao": "CHEIAS_VENDA" },
+    { "nome": "Pátio Misto", "funcao": "MISTO" },
+    { "nome": "Fora de Operação", "funcao": "FORA_OPERACAO" }
+  ],
+  "subcontratadas": ["Subcontratada 1", "Subcontratada 2", "Subcontratada 3"],
+  "regrasColeta": [
+    { "de": "Material 1", "para": "Material 1 Contaminado" }
+  ]
+}

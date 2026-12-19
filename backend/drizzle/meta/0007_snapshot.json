@@ -1,0 +1,1018 @@
+{
+  "id": "689bbf14-dad2-44b8-97cc-90a115ba9e8f",
+  "prevId": "7cfb7194-2695-49fa-9d47-4acb194e3e9b",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.cacambas": {
+      "name": "cacambas",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "numero": {
+          "name": "numero",
+          "type": "varchar(50)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tipo_recipiente": {
+          "name": "tipo_recipiente",
+          "type": "tipo_recipiente",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "perfil_uso": {
+          "name": "perfil_uso",
+          "type": "perfil_uso",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tara_padrao_kg": {
+          "name": "tara_padrao_kg",
+          "type": "numeric(10, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "proprietario_id": {
+          "name": "proprietario_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "local_id": {
+          "name": "local_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "subcontratada_id": {
+          "name": "subcontratada_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "material_atual_id": {
+          "name": "material_atual_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "material_padrao_id": {
+          "name": "material_padrao_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status_carga": {
+          "name": "status_carga",
+          "type": "status_carga",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bloqueada": {
+          "name": "bloqueada",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "data_atualizacao": {
+          "name": "data_atualizacao",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "versao_backend": {
+          "name": "versao_backend",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        }
+      },
+      "indexes": {
+        "cacambas_status_idx": {
+          "name": "cacambas_status_idx",
+          "columns": [
+            {
+              "expression": "status_carga",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "cacambas_local_idx": {
+          "name": "cacambas_local_idx",
+          "columns": [
+            {
+              "expression": "local_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "cacambas_subcontratada_idx": {
+          "name": "cacambas_subcontratada_idx",
+          "columns": [
+            {
+              "expression": "subcontratada_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "cacambas_proprietario_id_transportadoras_id_fk": {
+          "name": "cacambas_proprietario_id_transportadoras_id_fk",
+          "tableFrom": "cacambas",
+          "tableTo": "transportadoras",
+          "columnsFrom": [
+            "proprietario_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "cacambas_local_id_locais_id_fk": {
+          "name": "cacambas_local_id_locais_id_fk",
+          "tableFrom": "cacambas",
+          "tableTo": "locais",
+          "columnsFrom": [
+            "local_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "cacambas_subcontratada_id_subcontratadas_id_fk": {
+          "name": "cacambas_subcontratada_id_subcontratadas_id_fk",
+          "tableFrom": "cacambas",
+          "tableTo": "subcontratadas",
+          "columnsFrom": [
+            "subcontratada_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "cacambas_material_atual_id_materiais_id_fk": {
+          "name": "cacambas_material_atual_id_materiais_id_fk",
+          "tableFrom": "cacambas",
+          "tableTo": "materiais",
+          "columnsFrom": [
+            "material_atual_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "cacambas_material_padrao_id_materiais_id_fk": {
+          "name": "cacambas_material_padrao_id_materiais_id_fk",
+          "tableFrom": "cacambas",
+          "tableTo": "materiais",
+          "columnsFrom": [
+            "material_padrao_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "cacambas_numero_unique": {
+          "name": "cacambas_numero_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "numero"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "cacamba_em_um_unico_lugar": {
+          "name": "cacamba_em_um_unico_lugar",
+          "value": "(\"cacambas\".\"local_id\" IS NULL) <> (\"cacambas\".\"subcontratada_id\" IS NULL)"
+        },
+        "bloqueada_so_se_cheia": {
+          "name": "bloqueada_so_se_cheia",
+          "value": "NOT \"cacambas\".\"bloqueada\" OR \"cacambas\".\"status_carga\" = 'CHEIA_P_VENDA'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.compradoras": {
+      "name": "compradoras",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "nome": {
+          "name": "nome",
+          "type": "varchar(100)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "transportadora_id": {
+          "name": "transportadora_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ativo": {
+          "name": "ativo",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        }
+      },
+      "indexes": {
+        "compradoras_chave_nome_idx": {
+          "name": "compradoras_chave_nome_idx",
+          "columns": [
+            {
+              "expression": "chave_nome(\"nome\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "compradoras_transportadora_id_transportadoras_id_fk": {
+          "name": "compradoras_transportadora_id_transportadoras_id_fk",
+          "tableFrom": "compradoras",
+          "tableTo": "transportadoras",
+          "columnsFrom": [
+            "transportadora_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "compradoras_nome_unique": {
+          "name": "compradoras_nome_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "nome"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.locais": {
+      "name": "locais",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "nome": {
+          "name": "nome",
+          "type": "varchar(100)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "funcao": {
+          "name": "funcao",
+          "type": "funcao_local",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ativo": {
+          "name": "ativo",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        }
+      },
+      "indexes": {
+        "locais_chave_nome_idx": {
+          "name": "locais_chave_nome_idx",
+          "columns": [
+            {
+              "expression": "chave_nome(\"nome\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "locais_nome_unique": {
+          "name": "locais_nome_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "nome"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.materiais": {
+      "name": "materiais",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "nome": {
+          "name": "nome",
+          "type": "varchar(100)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "compradora_id": {
+          "name": "compradora_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "material_na_coleta_id": {
+          "name": "material_na_coleta_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ativo": {
+          "name": "ativo",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "permite_poli": {
+          "name": "permite_poli",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        }
+      },
+      "indexes": {
+        "materiais_chave_nome_idx": {
+          "name": "materiais_chave_nome_idx",
+          "columns": [
+            {
+              "expression": "chave_nome(\"nome\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "materiais_compradora_id_compradoras_id_fk": {
+          "name": "materiais_compradora_id_compradoras_id_fk",
+          "tableFrom": "materiais",
+          "tableTo": "compradoras",
+          "columnsFrom": [
+            "compradora_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "materiais_material_na_coleta_id_materiais_id_fk": {
+          "name": "materiais_material_na_coleta_id_materiais_id_fk",
+          "tableFrom": "materiais",
+          "tableTo": "materiais",
+          "columnsFrom": [
+            "material_na_coleta_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "materiais_nome_unique": {
+          "name": "materiais_nome_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "nome"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "material_coleta_diferente": {
+          "name": "material_coleta_diferente",
+          "value": "\"materiais\".\"material_na_coleta_id\" IS NULL OR \"materiais\".\"material_na_coleta_id\" <> \"materiais\".\"id\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.movimentacoes": {
+      "name": "movimentacoes",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "data_hora": {
+          "name": "data_hora",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "criado_em": {
+          "name": "criado_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "tipo_operacao": {
+          "name": "tipo_operacao",
+          "type": "tipo_operacao",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cacamba_id": {
+          "name": "cacamba_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "local_origem_id": {
+          "name": "local_origem_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "local_destino_id": {
+          "name": "local_destino_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "subcontratada_id": {
+          "name": "subcontratada_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "material_id": {
+          "name": "material_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "usuario_id": {
+          "name": "usuario_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "motorista": {
+          "name": "motorista",
+          "type": "varchar(100)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tara_kg": {
+          "name": "tara_kg",
+          "type": "numeric(10, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "peso_bruto_kg": {
+          "name": "peso_bruto_kg",
+          "type": "numeric(10, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "peso_liquido_kg": {
+          "name": "peso_liquido_kg",
+          "type": "numeric(10, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "numero_nf": {
+          "name": "numero_nf",
+          "type": "varchar(50)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "peso_nf_kg": {
+          "name": "peso_nf_kg",
+          "type": "numeric(10, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "divergencia_percentual": {
+          "name": "divergencia_percentual",
+          "type": "numeric(10, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "justificativa": {
+          "name": "justificativa",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "grupo_troca_id": {
+          "name": "grupo_troca_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "observacao": {
+          "name": "observacao",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "mov_grupo_troca_idx": {
+          "name": "mov_grupo_troca_idx",
+          "columns": [
+            {
+              "expression": "grupo_troca_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "mov_cacamba_data_idx": {
+          "name": "mov_cacamba_data_idx",
+          "columns": [
+            {
+              "expression": "cacamba_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "data_hora",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "mov_data_idx": {
+          "name": "mov_data_idx",
+          "columns": [
+            {
+              "expression": "data_hora",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "movimentacoes_cacamba_id_cacambas_id_fk": {
+          "name": "movimentacoes_cacamba_id_cacambas_id_fk",
+          "tableFrom": "movimentacoes",
+          "tableTo": "cacambas",
+          "columnsFrom": [
+            "cacamba_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "movimentacoes_local_origem_id_locais_id_fk": {
+          "name": "movimentacoes_local_origem_id_locais_id_fk",
+          "tableFrom": "movimentacoes",
+          "tableTo": "locais",
+          "columnsFrom": [
+            "local_origem_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "movimentacoes_local_destino_id_locais_id_fk": {
+          "name": "movimentacoes_local_destino_id_locais_id_fk",
+          "tableFrom": "movimentacoes",
+          "tableTo": "locais",
+          "columnsFrom": [
+            "local_destino_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "movimentacoes_subcontratada_id_subcontratadas_id_fk": {
+          "name": "movimentacoes_subcontratada_id_subcontratadas_id_fk",
+          "tableFrom": "movimentacoes",
+          "tableTo": "subcontratadas",
+          "columnsFrom": [
+            "subcontratada_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "movimentacoes_material_id_materiais_id_fk": {
+          "name": "movimentacoes_material_id_materiais_id_fk",
+          "tableFrom": "movimentacoes",
+          "tableTo": "materiais",
+          "columnsFrom": [
+            "material_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "movimentacoes_usuario_id_usuarios_id_fk": {
+          "name": "movimentacoes_usuario_id_usuarios_id_fk",
+          "tableFrom": "movimentacoes",
+          "tableTo": "usuarios",
+          "columnsFrom": [
+            "usuario_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "pesagem_consistente": {
+          "name": "pesagem_consistente",
+          "value": "(\n    (\"movimentacoes\".\"peso_bruto_kg\" IS NULL AND \"movimentacoes\".\"peso_liquido_kg\" IS NULL)\n    OR (\"movimentacoes\".\"peso_bruto_kg\" IS NOT NULL\n        AND \"movimentacoes\".\"peso_liquido_kg\" IS NOT NULL\n        AND \"movimentacoes\".\"peso_liquido_kg\" = \"movimentacoes\".\"peso_bruto_kg\" - \"movimentacoes\".\"tara_kg\"\n        AND \"movimentacoes\".\"peso_liquido_kg\" >= 0)\n  )"
+        },
+        "peso_nf_positivo": {
+          "name": "peso_nf_positivo",
+          "value": "\"movimentacoes\".\"peso_nf_kg\" IS NULL OR \"movimentacoes\".\"peso_nf_kg\" > 0"
+        },
+        "divergencia_exige_peso_nf": {
+          "name": "divergencia_exige_peso_nf",
+          "value": "\"movimentacoes\".\"divergencia_percentual\" IS NULL OR \"movimentacoes\".\"peso_nf_kg\" IS NOT NULL"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.subcontratadas": {
+      "name": "subcontratadas",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "nome": {
+          "name": "nome",
+          "type": "varchar(100)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ativo": {
+          "name": "ativo",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        }
+      },
+      "indexes": {
+        "subcontratadas_chave_nome_idx": {
+          "name": "subcontratadas_chave_nome_idx",
+          "columns": [
+            {
+              "expression": "chave_nome(\"nome\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "subcontratadas_nome_unique": {
+          "name": "subcontratadas_nome_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "nome"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.transportadoras": {
+      "name": "transportadoras",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "nome": {
+          "name": "nome",
+          "type": "varchar(100)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ativo": {
+          "name": "ativo",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        }
+      },
+      "indexes": {
+        "transportadoras_chave_nome_idx": {
+          "name": "transportadoras_chave_nome_idx",
+          "columns": [
+            {
+              "expression": "chave_nome(\"nome\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "transportadoras_nome_unique": {
+          "name": "transportadoras_nome_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "nome"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.usuarios": {
+      "name": "usuarios",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "nome": {
+          "name": "nome",
+          "type": "varchar(100)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "email": {
+          "name": "email",
+          "type": "varchar(150)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "senha_hash": {
+          "name": "senha_hash",
+          "type": "varchar(255)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "perfil": {
+          "name": "perfil",
+          "type": "perfil_usuario",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ativo": {
+          "name": "ativo",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "criado_em": {
+          "name": "criado_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "usuarios_email_unique": {
+          "name": "usuarios_email_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "email"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {
+    "public.funcao_local": {
+      "name": "funcao_local",
+      "schema": "public",
+      "values": [
+        "VAZIAS_GIRO",
+        "FIXAS",
+        "CHEIAS_VENDA",
+        "MISTO",
+        "FORA_OPERACAO"
+      ]
+    },
+    "public.perfil_uso": {
+      "name": "perfil_uso",
+      "schema": "public",
+      "values": [
+        "GIRO_SUBCONTRATADA",
+        "SOMENTE_FIXA"
+      ]
+    },
+    "public.perfil_usuario": {
+      "name": "perfil_usuario",
+      "schema": "public",
+      "values": [
+        "ADMIN",
+        "BALANCA",
+        "CAMPO"
+      ]
+    },
+    "public.status_carga": {
+      "name": "status_carga",
+      "schema": "public",
+      "values": [
+        "VAZIA",
+        "EM_ENCHIMENTO",
+        "CHEIA_P_VENDA",
+        "COLETADA"
+      ]
+    },
+    "public.tipo_operacao": {
+      "name": "tipo_operacao",
+      "schema": "public",
+      "values": [
+        "SAIDA_VAZIA",
+        "RETORNO_CHEIA",
+        "VENDA_COLETA",
+        "RETORNO_COMPRADORA",
+        "MOVIMENTACAO_INTERNA",
+        "CORRECAO_NF",
+        "TROCA_FIXA"
+      ]
+    },
+    "public.tipo_recipiente": {
+      "name": "tipo_recipiente",
+      "schema": "public",
+      "values": [
+        "ROLL_ON_ECOLOGICA",
+        "ROLL_ON_RETA",
+        "POLI_ECOLOGICA",
+        "POLI_CONVENCIONAL"
+      ]
+    }
+  },
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

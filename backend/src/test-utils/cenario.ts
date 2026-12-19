@@ -1,0 +1,173 @@
+import { eq } from 'drizzle-orm';
+import type { Database } from '../db/db.module';
+import { cacambas, compradoras, locais, materiais, subcontratadas, transportadoras, usuarios } from '../db/schema';
+import { hashSenha } from '../modules/auth/senha';
+
+export const EMAIL_DE_TESTE = 'admin@teste.local';
+export const SENHA_DE_TESTE = 'senha-de-teste-123';
+
+let hashDeTeste: Promise<string> | undefined;
+const hashDaSenha = () => (hashDeTeste ??= hashSenha(SENHA_DE_TESTE));
+
+type NovaCacamba = typeof cacambas.$inferInsert;
+
+export async function criarCenario(db: Database) {
+  const [usuario] = await db
+    .insert(usuarios)
+    .values({
+      nome: 'Administrador de Teste',
+      email: EMAIL_DE_TESTE,
+      senhaHash: await hashDaSenha(),
+      perfil: 'ADMIN',
+    })
+    .returning();
+
+  const [tA, tB] = await db
+    .insert(transportadoras)
+    .values([{ nome: 'Transportadora A' }, { nome: 'Transportadora B' }])
+    .returning();
+
+  const [compA, compB, compInativa] = await db
+    .insert(compradoras)
+    .values([
+      { nome: 'Compradora A', transportadoraId: tA.id },
+      { nome: 'Compradora B', transportadoraId: tB.id },
+      { nome: 'Compradora Inativa', transportadoraId: tA.id, ativo: false },
+    ])
+    .returning();
+
+  const [material1, material1Contaminado, materialRollOn, material3, materialInativo, materialDeCompradoraInativa] =
+    await db
+      .insert(materiais)
+      .values([
+        { nome: 'Material 1', compradoraId: compA.id },
+        { nome: 'Material 1 Contaminado', compradoraId: compA.id },
+        { nome: 'Material Só Roll-on', compradoraId: compA.id, permitePoli: false },
+        { nome: 'Material 3', compradoraId: compB.id },
+        { nome: 'Material Inativo', compradoraId: compA.id, ativo: false },
+        { nome: 'Material da Compradora Inativa', compradoraId: compInativa.id },
+      ])
+      .returning();
+  await db.update(materiais).set({ materialNaColetaId: material1Contaminado.id }).where(eq(materiais.id, material1.id));
+
+  const [vazias, fixas, cheias, misto, fora] = await db
+    .insert(locais)
+    .values([
+      { nome: 'Pátio Vazias', funcao: 'VAZIAS_GIRO' },
+      { nome: 'Pátio Fixas', funcao: 'FIXAS' },
+      { nome: 'Pátio Cheias', funcao: 'CHEIAS_VENDA' },
+      { nome: 'Pátio Misto', funcao: 'MISTO' },
+      { nome: 'Fora de Operação', funcao: 'FORA_OPERACAO' },
+    ] as const)
+    .returning();
+
+  const [sub1, sub2, subInativa] = await db
+    .insert(subcontratadas)
+    .values([{ nome: 'Subcontratada 1' }, { nome: 'Subcontratada 2' }, { nome: 'Subcontratada Inativa', ativo: false }])
+    .returning();
+
+  const base = { perfilUso: 'GIRO_SUBCONTRATADA', proprietarioId: tA.id } as const;
+  const nova = (c: NovaCacamba) => c;
+  const [r1, r2, p1, pb, fixa, naSub, cheia, coletada] = await db
+    .insert(cacambas)
+    .values([
+      nova({
+        ...base,
+        numero: 'R001',
+        tipoRecipiente: 'ROLL_ON_ECOLOGICA',
+        taraPadraoKg: '2400.00',
+        statusCarga: 'VAZIA',
+        localId: vazias.id,
+      }),
+      nova({
+        ...base,
+        numero: 'R002',
+        tipoRecipiente: 'ROLL_ON_RETA',
+        taraPadraoKg: '2350.00',
+        statusCarga: 'VAZIA',
+        localId: vazias.id,
+      }),
+      nova({
+        ...base,
+        numero: 'P001',
+        tipoRecipiente: 'POLI_ECOLOGICA',
+        taraPadraoKg: '950.00',
+        statusCarga: 'VAZIA',
+        localId: vazias.id,
+      }),
+      nova({
+        ...base,
+        numero: 'PB01',
+        tipoRecipiente: 'POLI_CONVENCIONAL',
+        taraPadraoKg: '1100.00',
+        statusCarga: 'VAZIA',
+        localId: vazias.id,
+        proprietarioId: tB.id,
+      }),
+      nova({
+        ...base,
+        numero: 'RF01',
+        tipoRecipiente: 'ROLL_ON_RETA',
+        taraPadraoKg: '2390.00',
+        statusCarga: 'EM_ENCHIMENTO',
+        localId: fixas.id,
+        perfilUso: 'SOMENTE_FIXA',
+        materialAtualId: material1.id,
+      }),
+      nova({
+        ...base,
+        numero: 'R010',
+        tipoRecipiente: 'ROLL_ON_ECOLOGICA',
+        taraPadraoKg: '2430.00',
+        statusCarga: 'EM_ENCHIMENTO',
+        subcontratadaId: sub1.id,
+        materialAtualId: material1.id,
+      }),
+      nova({
+        ...base,
+        numero: 'R020',
+        tipoRecipiente: 'ROLL_ON_ECOLOGICA',
+        taraPadraoKg: '2410.00',
+        statusCarga: 'CHEIA_P_VENDA',
+        localId: cheias.id,
+        materialAtualId: material1.id,
+      }),
+      nova({
+        ...base,
+        numero: 'R030',
+        tipoRecipiente: 'ROLL_ON_RETA',
+        taraPadraoKg: '2380.00',
+        statusCarga: 'COLETADA',
+        localId: fora.id,
+      }),
+    ])
+    .returning();
+
+  return {
+    usuario,
+    transportadoras: { A: tA, B: tB },
+    compradoras: { A: compA, B: compB, inativa: compInativa },
+    materiais: {
+      material1,
+      material1Contaminado,
+      materialRollOn,
+      material3,
+      materialInativo,
+      materialDeCompradoraInativa,
+    },
+    locais: { vazias, fixas, cheias, misto, fora },
+    subcontratadas: { sub1, sub2, inativa: subInativa },
+    cacambas: {
+      /** roll-on, giro, vazia, proprietária A */ r1,
+      /** roll-on, giro, vazia, proprietária A */ r2,
+      /** poli, giro, vazia, proprietária A */ p1,
+      /** poli, giro, vazia, proprietária B */ pb,
+      /** somente-fixa, em enchimento na baia */ fixa,
+      /** em enchimento na subcontratada 1 */ naSub,
+      /** cheia para venda */ cheia,
+      /** coletada, fora de operação */ coletada,
+    },
+  };
+}
+
+export type Cenario = Awaited<ReturnType<typeof criarCenario>>;

@@ -1,0 +1,1 @@
+ALTER TYPE "public"."tipo_operacao" ADD VALUE 'TROCA_FIXA';

@@ -1,0 +1,3 @@
+ALTER TABLE "materiais" ADD COLUMN "material_na_coleta_id" integer;--> statement-breakpoint
+ALTER TABLE "materiais" ADD CONSTRAINT "materiais_material_na_coleta_id_materiais_id_fk" FOREIGN KEY ("material_na_coleta_id") REFERENCES "public"."materiais"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "materiais" ADD CONSTRAINT "material_coleta_diferente" CHECK ("materiais"."material_na_coleta_id" IS NULL OR "materiais"."material_na_coleta_id" <> "materiais"."id");
