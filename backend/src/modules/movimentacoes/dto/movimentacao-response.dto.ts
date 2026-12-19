@@ -88,6 +88,14 @@ export class SaidaVaziaResponseDto {
   cacamba: CacambaResponseDto;
 }
 
+export class MovimentacaoInternaResponseDto {
+  @ApiProperty({ type: MovimentacaoResponseDto })
+  movimentacao: MovimentacaoResponseDto;
+
+  @ApiProperty({ type: CacambaResponseDto, description: 'Como a caçamba ficou depois da movimentação interna' })
+  cacamba: CacambaResponseDto;
+}
+
 class AvisoDto {
   @ApiProperty({ example: 'MATERIAL_DIFERENTE_DA_SAIDA' })
   codigo: string;

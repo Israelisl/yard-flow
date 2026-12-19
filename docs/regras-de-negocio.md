@@ -338,7 +338,14 @@ A lista de fixas substituíveis devolve 404 (`CACAMBA_NAO_ENCONTRADA`) para caç
 
 ### Movimentação interna
 
-Muda a caçamba de um local para outro do pátio.
+Muda a caçamba de um local para outro do pátio (`POST /api/movimentacoes/interna`), sem alterar peso, material, `statusCarga` nem `bloqueada`. Perfis permitidos: `ADMIN`, `BALANCA` e `CAMPO`.
+
+- Só vale para caçamba no pátio: recusa com `409` se estiver em subcontratada (`CACAMBA_NA_SUBCONTRATADA`), coletada (`CACAMBA_COLETADA`) ou sem local (`CACAMBA_SEM_LOCAL`).
+- O local de destino precisa existir (`LOCAL_NAO_ENCONTRADO`), estar ativo (`LOCAL_INATIVO`), ser diferente do atual (`MESMO_LOCAL`) e compatível com a situação da caçamba (`LOCAL_INADEQUADO`):
+  - `VAZIA` → `VAZIAS_GIRO` ou `MISTO`
+  - `CHEIA_P_VENDA` (inclusive bloqueada) → `CHEIAS_VENDA` ou `MISTO`
+  - `EM_ENCHIMENTO` (fixa na baia) → `FIXAS` ou `MISTO`
+- Valida a data (`DATA_NO_FUTURO`, `DATA_ANTERIOR_A_ULTIMA_MOVIMENTACAO`), grava movimentação `MOVIMENTACAO_INTERNA` com `taraKg = taraPadraoKg` e incrementa `versaoBackend` sob trava `for('update')`.
 
 ### Estorno
 
