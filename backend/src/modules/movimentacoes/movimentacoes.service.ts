@@ -9,6 +9,7 @@ import { CacambasService } from '../cacambas/cacambas.service';
 import { CorrecaoNfDto } from './dto/correcao-nf.dto';
 import { LIMITE_PADRAO, ListarMovimentacoesQuery } from './dto/listar-movimentacoes.query';
 import { MovimentacaoInternaDto } from './dto/movimentacao-interna.dto';
+import { PreencherNfVendaDto } from './dto/preencher-nf-venda.dto';
 import { RetornoCheiaDto } from './dto/retorno-cheia.dto';
 import { RetornoCompradoraDto } from './dto/retorno-compradora.dto';
 import { SaidaVaziaDto } from './dto/saida-vazia.dto';
@@ -24,6 +25,7 @@ import {
   type FixaNaBaia,
 } from './regras/retorno-compradora.regras';
 import { validarSaidaVazia } from './regras/saida-vazia.regras';
+import { estado } from './regras/tipos';
 import { avaliarVendaColeta } from './regras/venda-coleta.regras';
 
 type Transacao = Parameters<Parameters<Database['transaction']>[0]>[0];
@@ -32,6 +34,7 @@ const localOrigem = alias(locais, 'local_origem');
 const localDestino = alias(locais, 'local_destino');
 const materialNaColeta = alias(materiais, 'material_na_coleta');
 const localDaFixa = alias(locais, 'local_da_fixa');
+const usuarioNfPreenchida = alias(usuarios, 'usuario_nf_preenchida');
 
 @Injectable()
 export class MovimentacoesService {
@@ -59,6 +62,8 @@ export class MovimentacoesService {
         pesoBrutoKg: movimentacoes.pesoBrutoKg,
         pesoLiquidoKg: movimentacoes.pesoLiquidoKg,
         numeroNf: movimentacoes.numeroNf,
+        nfPreenchidaPor: { id: usuarioNfPreenchida.id, nome: usuarioNfPreenchida.nome },
+        nfPreenchidaEm: movimentacoes.nfPreenchidaEm,
         pesoNfKg: movimentacoes.pesoNfKg,
         divergenciaPercentual: movimentacoes.divergenciaPercentual,
         justificativa: movimentacoes.justificativa,
@@ -71,7 +76,8 @@ export class MovimentacoesService {
       .leftJoin(localOrigem, eq(movimentacoes.localOrigemId, localOrigem.id))
       .leftJoin(localDestino, eq(movimentacoes.localDestinoId, localDestino.id))
       .leftJoin(subcontratadas, eq(movimentacoes.subcontratadaId, subcontratadas.id))
-      .leftJoin(materiais, eq(movimentacoes.materialId, materiais.id));
+      .leftJoin(materiais, eq(movimentacoes.materialId, materiais.id))
+      .leftJoin(usuarioNfPreenchida, eq(movimentacoes.nfPreenchidaPorId, usuarioNfPreenchida.id));
   }
 
   listar(f: ListarMovimentacoesQuery) {
@@ -549,6 +555,37 @@ export class MovimentacoesService {
     });
 
     return this.carregarResultado(movimentacaoId, dto.cacambaId);
+  }
+
+  async preencherNfVenda(movimentacaoId: string, dto: PreencherNfVendaDto, usuarioId: number, agora = new Date()) {
+    await this.db.transaction(async (tx) => {
+      const [mov] = await tx.select().from(movimentacoes).where(eq(movimentacoes.id, movimentacaoId)).for('update');
+      if (!mov) {
+        throw naoEncontrado('MOVIMENTACAO_NAO_ENCONTRADA', `Movimentação ${movimentacaoId} não encontrada.`);
+      }
+      if (mov.tipoOperacao !== 'VENDA_COLETA') {
+        throw excecaoDaViolacao(
+          estado('MOVIMENTACAO_NAO_E_VENDA', 'Apenas movimentações de venda/coleta podem receber NF da venda.'),
+        );
+      }
+      if (mov.numeroNf !== null) {
+        throw excecaoDaViolacao(
+          estado('NF_VENDA_JA_PREENCHIDA', `A movimentação ${movimentacaoId} já possui NF da venda preenchida.`),
+        );
+      }
+
+      await tx
+        .update(movimentacoes)
+        .set({
+          numeroNf: dto.numeroNf,
+          nfPreenchidaPorId: usuarioId,
+          nfPreenchidaEm: agora,
+        })
+        .where(eq(movimentacoes.id, mov.id));
+    });
+
+    const movimentacao = await this.buscarPorId(movimentacaoId);
+    return { movimentacao };
   }
 
   async listarFixasSubstituiveis(cacambaId: number) {

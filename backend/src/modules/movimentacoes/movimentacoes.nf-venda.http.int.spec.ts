@@ -1,0 +1,133 @@
+import type { INestApplication } from '@nestjs/common';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { usuarios } from '../../db/schema';
+import { hashSenha } from '../auth/senha';
+import { criarAppDeTeste } from '../../test-utils/app-teste';
+import { abrirBancoDeTeste } from '../../test-utils/banco-teste';
+import { Cenario, criarCenario, EMAIL_DE_TESTE, SENHA_DE_TESTE } from '../../test-utils/cenario';
+
+describe('API de movimentações — preenchimento da NF da venda (HTTP, banco de testes)', () => {
+  let banco: Awaited<ReturnType<typeof abrirBancoDeTeste>>;
+  let app: INestApplication;
+  let base: string;
+  let tokenAdmin: string;
+  let c: Cenario;
+
+  const login = async (email: string, senha: string) => {
+    const resposta = await fetch(`${base}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email, senha }),
+    });
+    expect(resposta.status).toBe(200);
+    return ((await resposta.json()) as { accessToken: string }).accessToken;
+  };
+
+  beforeAll(async () => {
+    banco = await abrirBancoDeTeste();
+    await banco.limpar();
+    c = await criarCenario(banco.db);
+    ({ app, base } = await criarAppDeTeste(banco.url));
+    tokenAdmin = await login(EMAIL_DE_TESTE, SENHA_DE_TESTE);
+  });
+  beforeEach(async () => {
+    await banco.limpar();
+    c = await criarCenario(banco.db);
+  });
+  afterAll(async () => {
+    await app?.close();
+    await banco?.encerrar();
+  });
+
+  const criarVendaSemNf = async () => {
+    const r = await fetch(`${base}/api/movimentacoes/venda-coleta`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${tokenAdmin}` },
+      body: JSON.stringify({
+        cacambaId: c.cacambas.cheia.id,
+        materialId: c.materiais.material1.id,
+        pesoBrutoKg: 12410,
+      }),
+    });
+    expect(r.status).toBe(201);
+    return ((await r.json()) as { movimentacao: { id: string } }).movimentacao.id;
+  };
+
+  const patchNf = async (id: string, corpo: unknown, token?: string) => {
+    const resposta = await fetch(`${base}/api/movimentacoes/${id}/nf-venda`, {
+      method: 'PATCH',
+      headers: {
+        'content-type': 'application/json',
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify(corpo),
+    });
+    return { status: resposta.status, corpo: await resposta.json() };
+  };
+
+  it('recusa sem token (401)', async () => {
+    const vendaId = await criarVendaSemNf();
+    const r = await patchNf(vendaId, { numeroNf: '98765' });
+    expect(r.status).toBe(401);
+  });
+
+  it('recusa CAMPO (403) e permite BALANCA e ADMIN (200) com sanitização Unicode', async () => {
+    const senha = 'senha-perfil-teste-123';
+    const senhaHash = await hashSenha(senha);
+    await banco.db.insert(usuarios).values([
+      { nome: 'Operador Balança', email: 'balanca@teste.local', senhaHash, perfil: 'BALANCA' },
+      { nome: 'Operador Campo', email: 'campo@teste.local', senhaHash, perfil: 'CAMPO' },
+    ]);
+    const tokenBalanca = await login('balanca@teste.local', senha);
+    const tokenCampo = await login('campo@teste.local', senha);
+
+    const vendaId = await criarVendaSemNf();
+
+    const rCampo = await patchNf(vendaId, { numeroNf: '98765' }, tokenCampo);
+    expect(rCampo.status).toBe(403);
+
+    const rBalanca = await patchNf(vendaId, { numeroNf: '  NF\u200B-98765\u202E  ' }, tokenBalanca);
+    expect(rBalanca.status).toBe(200);
+    expect(rBalanca.corpo.movimentacao).toMatchObject({
+      id: vendaId,
+      numeroNf: 'NF-98765',
+      nfPreenchidaPor: { nome: 'Operador Balança' },
+    });
+    expect(rBalanca.corpo.movimentacao.nfPreenchidaEm).toBeTruthy();
+
+    // segunda tentativa já preenchida devolve 409
+    const rRepetida = await patchNf(vendaId, { numeroNf: '99999' }, tokenAdmin);
+    expect(rRepetida.status).toBe(409);
+    expect(rRepetida.corpo.codigo).toBe('NF_VENDA_JA_PREENCHIDA');
+  });
+
+  it('recusa UUID inválido, numeroNf inválido ou campo extra (400)', async () => {
+    const vendaId = await criarVendaSemNf();
+
+    expect((await patchNf('nao-e-uuid', { numeroNf: '98765' }, tokenAdmin)).status).toBe(400);
+    expect((await patchNf(vendaId, { numeroNf: '' }, tokenAdmin)).status).toBe(400);
+    expect((await patchNf(vendaId, { numeroNf: '<script>1</script>' }, tokenAdmin)).status).toBe(400);
+    expect((await patchNf(vendaId, { numeroNf: '98765', pesoBrutoKg: 1 }, tokenAdmin)).status).toBe(400);
+  });
+
+  it('devolve 404 para UUID inexistente e 409 para movimentação que não é venda', async () => {
+    const r404 = await patchNf('00000000-0000-4000-8000-000000000000', { numeroNf: '98765' }, tokenAdmin);
+    expect(r404.status).toBe(404);
+    expect(r404.corpo.codigo).toBe('MOVIMENTACAO_NAO_ENCONTRADA');
+
+    const rSaida = await fetch(`${base}/api/movimentacoes/saida-vazia`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${tokenAdmin}` },
+      body: JSON.stringify({
+        cacambaId: c.cacambas.r1.id,
+        subcontratadaId: c.subcontratadas.sub1.id,
+        materialId: c.materiais.material1.id,
+      }),
+    });
+    const saidaId = ((await rSaida.json()) as { movimentacao: { id: string } }).movimentacao.id;
+
+    const r409 = await patchNf(saidaId, { numeroNf: '98765' }, tokenAdmin);
+    expect(r409.status).toBe(409);
+    expect(r409.corpo.codigo).toBe('MOVIMENTACAO_NAO_E_VENDA');
+  });
+});

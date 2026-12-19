@@ -1,0 +1,150 @@
+import { ConflictException, HttpException, NotFoundException } from '@nestjs/common';
+import { eq } from 'drizzle-orm';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { cacambas, usuarios } from '../../db/schema';
+import { hashSenha } from '../auth/senha';
+import { abrirBancoDeTeste } from '../../test-utils/banco-teste';
+import { Cenario, criarCenario } from '../../test-utils/cenario';
+import { criarMovimentacoesService } from '../../test-utils/servicos';
+import { MovimentacoesService } from './movimentacoes.service';
+
+const UUID_INEXISTENTE = '00000000-0000-4000-8000-000000000000';
+
+async function esperarErro(
+  promessa: Promise<unknown>,
+  classe: new (...args: never[]) => HttpException,
+  codigo: string,
+) {
+  const erro = await promessa.then(
+    () => {
+      throw new Error('Deveria ter falhado, mas deu certo');
+    },
+    (e: unknown) => e,
+  );
+  expect(erro).toBeInstanceOf(classe);
+  expect((erro as HttpException).getResponse()).toMatchObject({ codigo });
+}
+
+describe('MovimentacoesService — preenchimento da NF da venda (banco de testes)', () => {
+  let banco: Awaited<ReturnType<typeof abrirBancoDeTeste>>;
+  let service: MovimentacoesService;
+  let c: Cenario;
+
+  beforeAll(async () => {
+    banco = await abrirBancoDeTeste();
+    service = criarMovimentacoesService(banco.db);
+  });
+  beforeEach(async () => {
+    await banco.limpar();
+    c = await criarCenario(banco.db);
+  });
+  afterAll(() => banco.encerrar());
+
+  const criarVendaSemNf = async () => {
+    const r = await service.registrarVendaColeta(
+      {
+        cacambaId: c.cacambas.cheia.id,
+        materialId: c.materiais.material1.id,
+        pesoBrutoKg: 12410,
+      },
+      c.usuario.id,
+    );
+    return r.movimentacao;
+  };
+
+  it('preenche a NF pendente, registra quem preencheu e quando, sem alterar peso/material/caçamba', async () => {
+    const venda = await criarVendaSemNf();
+    expect(venda.numeroNf).toBeNull();
+    expect(venda.nfPreenchidaPor).toBeNull();
+    expect(venda.nfPreenchidaEm).toBeNull();
+
+    const [balanca] = await banco.db
+      .insert(usuarios)
+      .values({
+        nome: 'Operador Balança',
+        email: 'balanca-nf@teste.local',
+        senhaHash: await hashSenha('senha-teste-12345'),
+        perfil: 'BALANCA',
+      })
+      .returning();
+
+    const [cacambaAntes] = await banco.db.select().from(cacambas).where(eq(cacambas.id, c.cacambas.cheia.id));
+    const momento = new Date('2026-11-05T14:30:00.000Z');
+
+    const { movimentacao } = await service.preencherNfVenda(venda.id, { numeroNf: 'NF-98765' }, balanca.id, momento);
+
+    expect(movimentacao).toMatchObject({
+      id: venda.id,
+      tipoOperacao: 'VENDA_COLETA',
+      numeroNf: 'NF-98765',
+      usuario: { id: c.usuario.id },
+      nfPreenchidaPor: { id: balanca.id, nome: 'Operador Balança' },
+      pesoBrutoKg: venda.pesoBrutoKg,
+      pesoLiquidoKg: venda.pesoLiquidoKg,
+      material: venda.material,
+    });
+    expect(movimentacao.nfPreenchidaEm?.toISOString()).toBe(momento.toISOString());
+
+    const [cacambaDepois] = await banco.db.select().from(cacambas).where(eq(cacambas.id, c.cacambas.cheia.id));
+    expect(cacambaDepois).toEqual(cacambaAntes);
+  });
+
+  it('404 para movimentação inexistente', async () => {
+    await esperarErro(
+      service.preencherNfVenda(UUID_INEXISTENTE, { numeroNf: '12345' }, c.usuario.id),
+      NotFoundException,
+      'MOVIMENTACAO_NAO_ENCONTRADA',
+    );
+  });
+
+  it('409 quando a movimentação não é VENDA_COLETA', async () => {
+    const saida = await service.registrarSaidaVazia(
+      {
+        cacambaId: c.cacambas.r1.id,
+        subcontratadaId: c.subcontratadas.sub1.id,
+        materialId: c.materiais.material1.id,
+      },
+      c.usuario.id,
+    );
+
+    await esperarErro(
+      service.preencherNfVenda(saida.movimentacao.id, { numeroNf: '12345' }, c.usuario.id),
+      ConflictException,
+      'MOVIMENTACAO_NAO_E_VENDA',
+    );
+  });
+
+  it('409 quando a venda já foi criada com NF ou já teve a NF preenchida', async () => {
+    const vendaComNf = await service.registrarVendaColeta(
+      {
+        cacambaId: c.cacambas.cheia.id,
+        materialId: c.materiais.material1.id,
+        pesoBrutoKg: 12410,
+        numeroNf: '55555',
+      },
+      c.usuario.id,
+    );
+
+    await esperarErro(
+      service.preencherNfVenda(vendaComNf.movimentacao.id, { numeroNf: '66666' }, c.usuario.id),
+      ConflictException,
+      'NF_VENDA_JA_PREENCHIDA',
+    );
+  });
+
+  it('concorrência (for update): dois preenchimentos simultâneos → 1 sucesso e 1 409 NF_VENDA_JA_PREENCHIDA', async () => {
+    const venda = await criarVendaSemNf();
+
+    const resultados = await Promise.allSettled([
+      service.preencherNfVenda(venda.id, { numeroNf: 'NF-1' }, c.usuario.id),
+      service.preencherNfVenda(venda.id, { numeroNf: 'NF-2' }, c.usuario.id),
+    ]);
+
+    const sucessos = resultados.filter((r) => r.status === 'fulfilled');
+    const falhas = resultados.filter((r): r is PromiseRejectedResult => r.status === 'rejected');
+    expect(sucessos).toHaveLength(1);
+    expect(falhas).toHaveLength(1);
+    expect(falhas[0].reason).toBeInstanceOf(ConflictException);
+    expect((falhas[0].reason as HttpException).getResponse()).toMatchObject({ codigo: 'NF_VENDA_JA_PREENCHIDA' });
+  });
+});

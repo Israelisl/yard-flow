@@ -178,6 +178,8 @@ export const movimentacoes = pgTable(
     pesoBrutoKg: decimal('peso_bruto_kg', { precision: 10, scale: 2 }),
     pesoLiquidoKg: decimal('peso_liquido_kg', { precision: 10, scale: 2 }),
     numeroNf: varchar('numero_nf', { length: 50 }),
+    nfPreenchidaPorId: integer('nf_preenchida_por_id').references(() => usuarios.id),
+    nfPreenchidaEm: timestamp('nf_preenchida_em', { withTimezone: true }),
     pesoNfKg: decimal('peso_nf_kg', { precision: 10, scale: 2 }),
     divergenciaPercentual: decimal('divergencia_percentual', { precision: 10, scale: 2 }),
     justificativa: text('justificativa'),

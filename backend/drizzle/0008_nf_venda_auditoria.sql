@@ -1,0 +1,3 @@
+ALTER TABLE "movimentacoes" ADD COLUMN "nf_preenchida_por_id" integer;--> statement-breakpoint
+ALTER TABLE "movimentacoes" ADD COLUMN "nf_preenchida_em" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "movimentacoes" ADD CONSTRAINT "movimentacoes_nf_preenchida_por_id_usuarios_id_fk" FOREIGN KEY ("nf_preenchida_por_id") REFERENCES "public"."usuarios"("id") ON DELETE no action ON UPDATE no action;
