@@ -1,12 +1,22 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { and, asc, desc, eq, inArray, isNotNull, max, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, max, ne, notExists, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { DRIZZLE, Database } from '../../db/db.module';
-import { cacambas, compradoras, locais, materiais, movimentacoes, subcontratadas, usuarios } from '../../db/schema';
+import {
+  cacambas,
+  compradoras,
+  locais,
+  materiais,
+  movimentacoes,
+  subcontratadas,
+  usuarios,
+  type EstadoAnteriorCacamba,
+} from '../../db/schema';
 import { CacambasService } from '../cacambas/cacambas.service';
 import { CorrecaoNfDto } from './dto/correcao-nf.dto';
+import { EstornoDto } from './dto/estorno.dto';
 import { LIMITE_PADRAO, ListarMovimentacoesQuery } from './dto/listar-movimentacoes.query';
 import { MovimentacaoInternaDto } from './dto/movimentacao-interna.dto';
 import { PreencherNfVendaDto } from './dto/preencher-nf-venda.dto';
@@ -35,6 +45,7 @@ const localDestino = alias(locais, 'local_destino');
 const materialNaColeta = alias(materiais, 'material_na_coleta');
 const localDaFixa = alias(locais, 'local_da_fixa');
 const usuarioNfPreenchida = alias(usuarios, 'usuario_nf_preenchida');
+const estornoRelacionado = alias(movimentacoes, 'estorno_relacionado');
 
 @Injectable()
 export class MovimentacoesService {
@@ -68,6 +79,7 @@ export class MovimentacoesService {
         divergenciaPercentual: movimentacoes.divergenciaPercentual,
         justificativa: movimentacoes.justificativa,
         grupoTrocaId: movimentacoes.grupoTrocaId,
+        estornaMovimentacaoId: movimentacoes.estornaMovimentacaoId,
         observacao: movimentacoes.observacao,
       })
       .from(movimentacoes)
@@ -150,6 +162,7 @@ export class MovimentacoesService {
           usuarioId,
           motorista: dto.motorista ?? null,
           taraKg: this.resolverTara(dto.taraKg, cacamba.taraPadraoKg),
+          estadoAnteriorCacamba: this.snapshotCacamba(cacamba),
           observacao: dto.observacao ?? null,
         })
         .returning({ id: movimentacoes.id });
@@ -232,6 +245,7 @@ export class MovimentacoesService {
           pesoNfKg: dto.pesoNfKg.toFixed(2),
           divergenciaPercentual: r.divergenciaPercentual.toFixed(2),
           justificativa: dto.justificativa ?? null,
+          estadoAnteriorCacamba: this.snapshotCacamba(cacamba),
           observacao: dto.observacao ?? null,
         })
         .returning({ id: movimentacoes.id });
@@ -291,6 +305,7 @@ export class MovimentacoesService {
           pesoNfKg: r.pesoNfKg.toFixed(2),
           divergenciaPercentual: r.divergenciaPercentual.toFixed(2),
           justificativa: dto.justificativa ?? null,
+          estadoAnteriorCacamba: this.snapshotCacamba(cacamba),
           observacao: dto.observacao ?? null,
         })
         .returning({ id: movimentacoes.id });
@@ -367,6 +382,7 @@ export class MovimentacoesService {
           pesoBrutoKg: dto.pesoBrutoKg.toFixed(2),
           pesoLiquidoKg: r.pesoLiquidoKg.toFixed(2),
           numeroNf: dto.numeroNf ?? null, // nulo = NF pendente
+          estadoAnteriorCacamba: this.snapshotCacamba(cacamba),
           observacao: dto.observacao ?? null,
         })
         .returning({ id: movimentacoes.id });
@@ -462,6 +478,7 @@ export class MovimentacoesService {
           motorista: dto.motorista ?? null,
           taraKg: cacamba.taraPadraoKg, // não há pesagem na volta: vale a tara cadastrada
           grupoTrocaId,
+          estadoAnteriorCacamba: this.snapshotCacamba(cacamba),
           observacao: dto.observacao ?? null,
         })
         .returning({ id: movimentacoes.id });
@@ -486,6 +503,13 @@ export class MovimentacoesService {
           usuarioId,
           taraKg: fixa!.taraPadraoKg,
           grupoTrocaId,
+          estadoAnteriorCacamba: {
+            localId: r.localDestinoId,
+            subcontratadaId: null,
+            statusCarga: fixa!.statusCarga,
+            materialAtualId: r.materialId,
+            bloqueada: false,
+          },
         })
         .returning({ id: movimentacoes.id });
 
@@ -545,6 +569,7 @@ export class MovimentacoesService {
           usuarioId,
           motorista: dto.motorista ?? null,
           taraKg: cacamba.taraPadraoKg,
+          estadoAnteriorCacamba: this.snapshotCacamba(cacamba),
           observacao: dto.observacao ?? null,
         })
         .returning({ id: movimentacoes.id });
@@ -586,6 +611,137 @@ export class MovimentacoesService {
 
     const movimentacao = await this.buscarPorId(movimentacaoId);
     return { movimentacao };
+  }
+
+  async estornarMovimentacao(movimentacaoId: string, dto: EstornoDto, usuarioId: number, agora = new Date()) {
+    const { principal, par } = await this.db.transaction(async (tx) => {
+      const [previa] = await tx.select().from(movimentacoes).where(eq(movimentacoes.id, movimentacaoId));
+      if (!previa) {
+        throw naoEncontrado('MOVIMENTACAO_NAO_ENCONTRADA', `Movimentação ${movimentacaoId} não encontrada.`);
+      }
+      if (previa.tipoOperacao === 'ESTORNO') {
+        throw excecaoDaViolacao(estado('MOVIMENTACAO_E_ESTORNO', 'Não é possível estornar um registro de estorno.'));
+      }
+
+      const candidatas = previa.grupoTrocaId
+        ? await tx
+            .select()
+            .from(movimentacoes)
+            .where(and(eq(movimentacoes.grupoTrocaId, previa.grupoTrocaId), ne(movimentacoes.tipoOperacao, 'ESTORNO')))
+        : [previa];
+
+      // trava todas as caçambas envolvidas em ordem determinística de ID para evitar deadlock em trocas pareadas
+      const cacambaIds = [...new Set(candidatas.map((m) => m.cacambaId))].sort((a, b) => a - b);
+      await tx
+        .select({ id: cacambas.id })
+        .from(cacambas)
+        .where(inArray(cacambas.id, cacambaIds))
+        .orderBy(asc(cacambas.id))
+        .for('update');
+
+      const alvoIds = candidatas.map((m) => m.id).sort();
+      const alvos = await tx
+        .select()
+        .from(movimentacoes)
+        .where(inArray(movimentacoes.id, alvoIds))
+        .orderBy(asc(movimentacoes.id))
+        .for('update');
+
+      for (const alvo of alvos) {
+        const [jaEstornada] = await tx
+          .select({ id: movimentacoes.id })
+          .from(movimentacoes)
+          .where(eq(movimentacoes.estornaMovimentacaoId, alvo.id))
+          .limit(1);
+        if (jaEstornada) {
+          throw excecaoDaViolacao(
+            estado('MOVIMENTACAO_JA_ESTORNADA', `A movimentação ${alvo.id} já foi estornada anteriormente.`),
+          );
+        }
+        if (!alvo.estadoAnteriorCacamba) {
+          throw excecaoDaViolacao(
+            estado(
+              'ESTORNO_INDISPONIVEL',
+              `A movimentação ${alvo.id} não possui registro do estado anterior para estorno seguro.`,
+            ),
+          );
+        }
+
+        const [ultimaValida] = await tx
+          .select({ id: movimentacoes.id })
+          .from(movimentacoes)
+          .where(
+            and(
+              eq(movimentacoes.cacambaId, alvo.cacambaId),
+              ne(movimentacoes.tipoOperacao, 'ESTORNO'),
+              notExists(
+                tx
+                  .select({ id: estornoRelacionado.id })
+                  .from(estornoRelacionado)
+                  .where(eq(estornoRelacionado.estornaMovimentacaoId, movimentacoes.id)),
+              ),
+            ),
+          )
+          .orderBy(desc(movimentacoes.dataHora), desc(movimentacoes.criadoEm), desc(movimentacoes.id))
+          .limit(1);
+
+        if (!ultimaValida || ultimaValida.id !== alvo.id) {
+          throw excecaoDaViolacao(
+            estado(
+              'APENAS_ULTIMA_MOVIMENTACAO_PODE_SER_ESTORNADA',
+              'Apenas a última movimentação não estornada de cada caçamba envolvida pode ser estornada.',
+            ),
+          );
+        }
+      }
+
+      const grupoEstornoId = alvos.length > 1 ? randomUUID() : null;
+      const criados = new Map<string, { movimentacaoId: string; cacambaId: number }>();
+
+      for (const alvo of alvos) {
+        const cacamba = await this.buscarCacamba(tx, alvo.cacambaId);
+        const anterior = alvo.estadoAnteriorCacamba!;
+
+        const [estorno] = await tx
+          .insert(movimentacoes)
+          .values({
+            tipoOperacao: 'ESTORNO',
+            dataHora: agora,
+            cacambaId: alvo.cacambaId,
+            localOrigemId: cacamba.localId,
+            localDestinoId: anterior.localId,
+            subcontratadaId: anterior.subcontratadaId,
+            materialId: anterior.materialAtualId,
+            usuarioId,
+            taraKg: alvo.taraKg,
+            justificativa: dto.justificativa,
+            grupoTrocaId: grupoEstornoId,
+            estornaMovimentacaoId: alvo.id,
+            observacao: dto.observacao ?? null,
+          })
+          .returning({ id: movimentacoes.id });
+
+        await this.atualizarCacamba(tx, alvo.cacambaId, agora, {
+          localId: anterior.localId,
+          subcontratadaId: anterior.subcontratadaId,
+          statusCarga: anterior.statusCarga,
+          materialAtualId: anterior.materialAtualId,
+          bloqueada: anterior.bloqueada,
+        });
+
+        criados.set(alvo.id, { movimentacaoId: estorno.id, cacambaId: alvo.cacambaId });
+      }
+
+      const principalCriado = criados.get(movimentacaoId)!;
+      const outro = [...criados.entries()].find(([id]) => id !== movimentacaoId)?.[1] ?? null;
+      return { principal: principalCriado, par: outro };
+    });
+
+    const [{ movimentacao, cacamba }, parEstornado] = await Promise.all([
+      this.carregarResultado(principal.movimentacaoId, principal.cacambaId),
+      par ? this.carregarResultado(par.movimentacaoId, par.cacambaId) : null,
+    ]);
+    return { movimentacao, cacamba, parEstornado };
   }
 
   async listarFixasSubstituiveis(cacambaId: number) {
@@ -711,12 +867,33 @@ export class MovimentacoesService {
       : null;
   }
 
+  private snapshotCacamba(cacamba: typeof cacambas.$inferSelect): EstadoAnteriorCacamba {
+    return {
+      localId: cacamba.localId,
+      subcontratadaId: cacamba.subcontratadaId,
+      statusCarga: cacamba.statusCarga,
+      materialAtualId: cacamba.materialAtualId,
+      bloqueada: cacamba.bloqueada,
+    };
+  }
+
   private async buscarOrigemDaNf(tx: Transacao, cacambaId: number) {
     const ultimaDoTipo = async (tipos: (typeof movimentacoes.$inferSelect.tipoOperacao)[]) => {
       const [achada] = await tx
         .select()
         .from(movimentacoes)
-        .where(and(eq(movimentacoes.cacambaId, cacambaId), inArray(movimentacoes.tipoOperacao, tipos)))
+        .where(
+          and(
+            eq(movimentacoes.cacambaId, cacambaId),
+            inArray(movimentacoes.tipoOperacao, tipos),
+            notExists(
+              tx
+                .select({ id: estornoRelacionado.id })
+                .from(estornoRelacionado)
+                .where(eq(estornoRelacionado.estornaMovimentacaoId, movimentacoes.id)),
+            ),
+          ),
+        )
         .orderBy(desc(movimentacoes.dataHora), desc(movimentacoes.criadoEm), desc(movimentacoes.id))
         .limit(1);
       return achada;
