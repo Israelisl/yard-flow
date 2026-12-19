@@ -86,6 +86,13 @@ export class MovimentacaoResponseDto {
   @ApiProperty({ example: null, nullable: true })
   grupoTrocaId: string | null;
 
+  @ApiProperty({
+    example: null,
+    nullable: true,
+    description: 'UUID da movimentação original estornada (preenchido apenas em registros do tipo ESTORNO)',
+  })
+  estornaMovimentacaoId: string | null;
+
   @ApiProperty({ example: null, nullable: true })
   observacao: string | null;
 }
@@ -190,6 +197,24 @@ export class PreencherNfVendaResponseDto {
     description: 'A venda atualizada com o número da NF, quem preencheu e quando',
   })
   movimentacao: MovimentacaoResponseDto;
+}
+
+export class EstornoResponseDto {
+  @ApiProperty({
+    type: MovimentacaoResponseDto,
+    description: 'O registro ESTORNO gravado na trilha de auditoria (a movimentação original permanece intacta)',
+  })
+  movimentacao: MovimentacaoResponseDto;
+
+  @ApiProperty({ type: CacambaResponseDto, description: 'A caçamba restaurada ao estado anterior' })
+  cacamba: CacambaResponseDto;
+
+  @ApiProperty({
+    type: TrocaDaFixaDto,
+    nullable: true,
+    description: 'Preenchido apenas quando a movimentação estornada fazia parte de uma troca de fixas pareada',
+  })
+  parEstornado: TrocaDaFixaDto | null;
 }
 
 export class RetornoCompradoraResponseDto {

@@ -14,11 +14,13 @@ import { Perfis } from '../../common/decorators/perfis.decorator';
 import type { UsuarioAutenticado } from '../auth/auth.types';
 import { CacambaResponseDto } from '../cacambas/dto/cacamba-response.dto';
 import { CorrecaoNfDto } from './dto/correcao-nf.dto';
+import { EstornoDto } from './dto/estorno.dto';
 import { FixasSubstituiveisQuery } from './dto/fixas-substituiveis.query';
 import { ListarMovimentacoesQuery } from './dto/listar-movimentacoes.query';
 import { MovimentacaoInternaDto } from './dto/movimentacao-interna.dto';
 import {
   CorrecaoNfResponseDto,
+  EstornoResponseDto,
   MovimentacaoInternaResponseDto,
   MovimentacaoResponseDto,
   PreencherNfVendaResponseDto,
@@ -238,6 +240,32 @@ export class MovimentacoesController {
     @CurrentUser() usuario: UsuarioAutenticado,
   ) {
     return this.service.preencherNfVenda(id, dto, usuario.id);
+  }
+
+  @Post(':id/estorno')
+  @Perfis('ADMIN')
+  @ApiOperation({
+    summary: 'Estorna a última movimentação não estornada de uma caçamba (ou par de troca de fixas)',
+    description:
+      'Operação exclusiva de ADMIN. Nunca apaga o registro original: grava uma movimentação ESTORNO vinculada ' +
+      'via estornaMovimentacaoId, restaura o estado anterior da caçamba e incrementa versaoBackend. ' +
+      'Se a movimentação pertencer a um grupoTrocaId (troca de fixas), estorna o par atomicamente com lock ' +
+      'ordenado por caçamba. Justificativa obrigatória.',
+  })
+  @ApiCreatedResponse({ type: EstornoResponseDto })
+  @ApiBadRequestResponse({ description: 'UUID inválido, justificativa ausente/curta ou campo desconhecido' })
+  @ApiNotFoundResponse({ description: 'Movimentação não encontrada (MOVIMENTACAO_NAO_ENCONTRADA)' })
+  @ApiConflictResponse({
+    description:
+      'A movimentação já foi estornada (MOVIMENTACAO_JA_ESTORNADA), é um estorno (MOVIMENTACAO_E_ESTORNO) ou ' +
+      'não é a última movimentação válida da caçamba (APENAS_ULTIMA_MOVIMENTACAO_PODE_SER_ESTORNADA)',
+  })
+  estornar(
+    @Param() { id }: MovimentacaoIdParamDto,
+    @Body() dto: EstornoDto,
+    @CurrentUser() usuario: UsuarioAutenticado,
+  ) {
+    return this.service.estornarMovimentacao(id, dto, usuario.id);
   }
 
   @Get('retorno-compradora/fixas-substituiveis')

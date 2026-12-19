@@ -353,7 +353,12 @@ Muda a caçamba de um local para outro do pátio (`POST /api/movimentacoes/inter
 
 ### Estorno
 
-Movimentações **nunca são apagadas**. Um erro é desfeito por estorno da última movimentação da caçamba.
+**Em vigor.** `POST /api/movimentacoes/:id/estorno` (exibido na interface como **"Desfazer lançamento"**). Perfil permitido: exclusivamente `ADMIN` (`BALANCA` e `CAMPO` recebem `403`).
+
+- Movimentações **nunca são apagadas** (`DELETE`). O estorno grava uma nova movimentação do tipo `ESTORNO` vinculada via `estornaMovimentacaoId` (com índice único impedindo estorno duplo) e justificativa obrigatória (5–1000 caracteres).
+- Apenas a **última movimentação não estornada** da caçamba pode ser estornada (`409` `APENAS_ULTIMA_MOVIMENTACAO_PODE_SER_ESTORNADA`, `MOVIMENTACAO_JA_ESTORNADA`, `MOVIMENTACAO_E_ESTORNO`).
+- Restaura exatamente o estado anterior da caçamba (`localId`, `subcontratadaId`, `statusCarga`, `materialAtualId`, `bloqueada`) a partir do snapshot `estadoAnteriorCacamba` gravado na movimentação original e incrementa `versaoBackend`.
+- Se a movimentação pertencer a um `grupoTrocaId` (troca de fixas), estorna o par atomicamente sob lock `for('update')` ordenado por `cacambas.id` (previne deadlock), exigindo que ambas sejam a última movimentação válida de suas respectivas caçambas.
 
 ## 6. Situação exibida e painel
 

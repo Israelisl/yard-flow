@@ -9,6 +9,7 @@ import {
   integer,
   boolean,
   text,
+  jsonb,
   index,
   uniqueIndex,
   check,
@@ -40,7 +41,16 @@ export const tipoOperacaoEnum = pgEnum('tipo_operacao', [
   'MOVIMENTACAO_INTERNA',
   'CORRECAO_NF',
   'TROCA_FIXA',
+  'ESTORNO',
 ]);
+
+export interface EstadoAnteriorCacamba {
+  localId: number | null;
+  subcontratadaId: number | null;
+  statusCarga: (typeof statusCargaEnum.enumValues)[number];
+  materialAtualId: number | null;
+  bloqueada: boolean;
+}
 export const perfilUsuarioEnum = pgEnum('perfil_usuario', ['ADMIN', 'BALANCA', 'CAMPO']);
 
 // chave_nome() vem da migration 0006: ignora maiúsculas, acentos e espaços repetidos
@@ -184,6 +194,8 @@ export const movimentacoes = pgTable(
     divergenciaPercentual: decimal('divergencia_percentual', { precision: 10, scale: 2 }),
     justificativa: text('justificativa'),
     grupoTrocaId: uuid('grupo_troca_id'),
+    estornaMovimentacaoId: uuid('estorna_movimentacao_id').references((): AnyPgColumn => movimentacoes.id),
+    estadoAnteriorCacamba: jsonb('estado_anterior_cacamba').$type<EstadoAnteriorCacamba>(),
     observacao: text('observacao'),
   },
   (t) => [
@@ -199,6 +211,7 @@ export const movimentacoes = pgTable(
     ),
     check('peso_nf_positivo', sql`${t.pesoNfKg} IS NULL OR ${t.pesoNfKg} > 0`),
     check('divergencia_exige_peso_nf', sql`${t.divergenciaPercentual} IS NULL OR ${t.pesoNfKg} IS NOT NULL`),
+    uniqueIndex('mov_estorna_movimentacao_unico_idx').on(t.estornaMovimentacaoId),
     index('mov_grupo_troca_idx').on(t.grupoTrocaId),
     index('mov_cacamba_data_idx').on(t.cacambaId, t.dataHora),
     index('mov_data_idx').on(t.dataHora),
