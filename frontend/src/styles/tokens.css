@@ -1,0 +1,206 @@
+/* Tokens semânticos — Yard Flow (Grafite Quente + Laranja Industrial)
+ * Todos os pares de contraste foram verificados por script (WCAG 2.2 AA >= 4,5:1). */
+:root {
+  color-scheme: light dark;
+
+  /* Primitivos e superfícies */
+  --bg: #f5f4f0;
+  --surface: #ffffff;
+  --surface-subtle: #eceae3;
+  --border: #d2cfc5;
+  --border-strong: #8d8a80;
+
+  /* Tipografia */
+  --text: #18191b;
+  --text-muted: #52555a;
+
+  /* Ação primária */
+  --accent: #b83b0a;
+  --accent-hover: #962f07;
+  --accent-contrast: #ffffff;
+
+  /* Estados operacionais */
+  --ok: #156e34;
+  --ok-bg: #eaf6ee;
+  --warn: #9a4406;
+  --warn-bg: #fef4e6;
+  --danger: #b41e1e;
+  --danger-bg: #fdecec;
+  --info: #1d4ed8;
+  --info-bg: #eaf1fe;
+
+  /* Escala e geometria (Suíço + Brutalismo funcional nos dados) */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --touch-min: 44px;
+  --focus-ring: 2px solid var(--accent);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #121417;
+    --surface: #1b1e23;
+    --surface-subtle: #23272e;
+    --border: #323740;
+    --border-strong: #58606d;
+
+    --text: #ecece8;
+    --text-muted: #a3a7ae;
+
+    --accent: #fb923c;
+    --accent-hover: #fdba74;
+    --accent-contrast: #121417;
+
+    --ok: #4ade80;
+    --ok-bg: #132a1c;
+    --warn: #fbbf24;
+    --warn-bg: #2c210e;
+    --danger: #f87171;
+    --danger-bg: #2e1517;
+    --info: #60a5fa;
+    --info-bg: #142238;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans), system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+.mono {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.shell {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-4);
+}
+
+.header-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding-bottom: var(--space-4);
+  border-bottom: 1px solid var(--border);
+  margin-bottom: var(--space-8);
+}
+
+.brand {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+
+.brand-name {
+  font-size: 1.125rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.brand-tag {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: var(--space-6);
+}
+
+.grid-status {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-4);
+  margin-top: var(--space-6);
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  font-size: 0.75rem;
+  font-weight: 600;
+  border: 1px solid currentColor;
+}
+
+.badge-ok {
+  color: var(--ok);
+  background: var(--ok-bg);
+}
+
+.badge-warn {
+  color: var(--warn);
+  background: var(--warn-bg);
+}
+
+.badge-danger {
+  color: var(--danger);
+  background: var(--danger-bg);
+}
+
+.badge-info {
+  color: var(--info);
+  background: var(--info-bg);
+}
+
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--touch-min);
+  padding: 0 var(--space-4);
+  background: var(--accent);
+  color: var(--accent-contrast);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.btn-primary:hover {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
