@@ -1,0 +1,637 @@
+'use client';
+
+import { useSearchParams } from 'next/navigation';
+import { Suspense, useCallback, useEffect, useState } from 'react';
+import { AlertaOperacao, EstadoErro, EstadoVazio, SkeletonTabela } from '@/components/Estados';
+import { chamarProxyCliente, formatarDataPtBr, formatarKgPtBr } from '@/lib/erros-api';
+import {
+  podeExecutar,
+  type AcaoOperacional,
+  type AvisoApi,
+  type Cacamba,
+  type ItemResumo,
+  type Movimentacao,
+  type Usuario,
+} from '@/lib/tipos';
+
+type AbaOperacao =
+  | 'SAIDA_VAZIA'
+  | 'RETORNO_CHEIA'
+  | 'CORRECAO_NF'
+  | 'VENDA_COLETA'
+  | 'RETORNO_COMPRADORA'
+  | 'MOVIMENTACAO_INTERNA';
+
+const ABAS: Array<{ id: AbaOperacao; label: string; acao: AcaoOperacional }> = [
+  { id: 'SAIDA_VAZIA', label: 'Saída vazia', acao: 'SAIDA_VAZIA' },
+  { id: 'RETORNO_CHEIA', label: 'Retorno cheia', acao: 'RETORNO_CHEIA' },
+  { id: 'CORRECAO_NF', label: 'Correção de NF', acao: 'CORRECAO_NF' },
+  { id: 'VENDA_COLETA', label: 'Venda / coleta', acao: 'VENDA_COLETA' },
+  { id: 'RETORNO_COMPRADORA', label: 'Retorno compradora', acao: 'RETORNO_COMPRADORA' },
+  { id: 'MOVIMENTACAO_INTERNA', label: 'Movimentação interna', acao: 'MOVIMENTACAO_INTERNA' },
+];
+
+function MovimentacoesConteudo() {
+  const params = useSearchParams();
+  const filtroCacambaId = params.get('cacambaId') ?? '';
+
+  const [usuario, setUsuario] = useState<Usuario | null>(null);
+  const [aba, setAba] = useState<AbaOperacao>('SAIDA_VAZIA');
+  const [cacambas, setCacambas] = useState<Cacamba[]>([]);
+  const [locais, setLocais] = useState<ItemResumo[]>([]);
+  const [materiais, setMateriais] = useState<ItemResumo[]>([]);
+  const [subcontratadas, setSubcontratadas] = useState<ItemResumo[]>([]);
+  const [historico, setHistorico] = useState<Movimentacao[]>([]);
+  const [fixasSubstituiveis, setFixasSubstituiveis] = useState<Cacamba[]>([]);
+  const [carregando, setCarregando] = useState(true);
+  const [erroCarga, setErroCarga] = useState<string | null>(null);
+
+  // Campos de formulário preservados em caso de erro
+  const [cacambaId, setCacambaId] = useState('');
+  const [subcontratadaId, setSubcontratadaId] = useState('');
+  const [materialId, setMaterialId] = useState('');
+  const [localDestinoId, setLocalDestinoId] = useState('');
+  const [cacambaSubstituidaId, setCacambaSubstituidaId] = useState('');
+  const [pesoBrutoKg, setPesoBrutoKg] = useState('');
+  const [numeroNf, setNumeroNf] = useState('');
+  const [pesoNfKg, setPesoNfKg] = useState('');
+  const [justificativa, setJustificativa] = useState('');
+  const [motorista, setMotorista] = useState('');
+  const [observacao, setObservacao] = useState('');
+  const [enviando, setEnviando] = useState(false);
+  const [retornoOp, setRetornoOp] = useState<{ tipo: 'ok' | 'danger'; mensagem: string; avisos?: AvisoApi[] } | null>(
+    null,
+  );
+
+  // Ações inline no histórico (preencher NF pendente / desfazer lançamento)
+  const [nfAlvoId, setNfAlvoId] = useState<string | null>(null);
+  const [nfValor, setNfValor] = useState('');
+  const [estornoAlvoId, setEstornoAlvoId] = useState<string | null>(null);
+  const [estornoJustificativa, setEstornoJustificativa] = useState('');
+  const [versao, setVersao] = useState(0);
+
+  const recarregarDados = useCallback(() => {
+    setCarregando(true);
+    setErroCarga(null);
+    setVersao((v) => v + 1);
+  }, []);
+
+  useEffect(() => {
+    let ativo = true;
+    const qsHist = filtroCacambaId ? `?cacambaId=${encodeURIComponent(filtroCacambaId)}&limite=50` : '?limite=50';
+
+    void Promise.all([
+      fetch('/api/sessao/me', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)),
+      chamarProxyCliente<Cacamba[]>('/cacambas'),
+      chamarProxyCliente<ItemResumo[]>('/locais?ativo=true'),
+      chamarProxyCliente<ItemResumo[]>('/materiais?ativo=true'),
+      chamarProxyCliente<ItemResumo[]>('/subcontratadas?ativo=true'),
+      chamarProxyCliente<Movimentacao[]>(`/movimentacoes${qsHist}`),
+    ]).then(([rMe, rCac, rLoc, rMat, rSub, rHist]) => {
+      if (!ativo) return;
+      if (rMe?.usuario) setUsuario(rMe.usuario as Usuario);
+      const falha = [rCac, rLoc, rMat, rSub, rHist].find((r) => !r.ok);
+      if (falha && !falha.ok) {
+        setErroCarga(falha.mensagem);
+        setCarregando(false);
+        return;
+      }
+
+      if (rCac.ok) setCacambas(rCac.dados);
+      if (rLoc.ok) setLocais(rLoc.dados);
+      if (rMat.ok) setMateriais(rMat.dados);
+      if (rSub.ok) setSubcontratadas(rSub.dados);
+      if (rHist.ok) setHistorico(rHist.dados);
+      setErroCarga(null);
+      setCarregando(false);
+    });
+    return () => {
+      ativo = false;
+    };
+  }, [filtroCacambaId, versao]);
+
+  // Carrega a lista fechada de fixas substituíveis quando selecionada caçamba no retorno da compradora
+  useEffect(() => {
+    if (aba !== 'RETORNO_COMPRADORA' || !cacambaId) {
+      return;
+    }
+    let ativo = true;
+    void chamarProxyCliente<Cacamba[]>(
+      `/movimentacoes/retorno-compradora/fixas-substituiveis?cacambaId=${encodeURIComponent(cacambaId)}`,
+    ).then((res) => {
+      if (ativo) setFixasSubstituiveis(res.ok ? res.dados : []);
+    });
+    return () => {
+      ativo = false;
+    };
+  }, [aba, cacambaId]);
+
+  const fixasVisiveis = aba === 'RETORNO_COMPRADORA' && cacambaId ? fixasSubstituiveis : [];
+
+  const abasVisiveis = usuario ? ABAS.filter((item) => podeExecutar(usuario.perfil, item.acao)) : ABAS;
+
+  async function enviarMovimentacao(e: React.FormEvent) {
+    e.preventDefault();
+    setRetornoOp(null);
+    if (!cacambaId) {
+      setRetornoOp({ tipo: 'danger', mensagem: 'Selecione uma caçamba antes de enviar.' });
+      return;
+    }
+
+    const num = (v: string) => (v.trim() === '' ? undefined : Number(v.replace(',', '.')));
+    const txt = (v: string) => (v.trim() === '' ? undefined : v.trim());
+    const idCacamba = Number(cacambaId);
+
+    let rota = '';
+    let corpo: Record<string, unknown> = {};
+
+    if (aba === 'SAIDA_VAZIA') {
+      rota = '/movimentacoes/saida-vazia';
+      corpo = {
+        cacambaId: idCacamba,
+        subcontratadaId: num(subcontratadaId),
+        materialId: num(materialId),
+        motorista: txt(motorista),
+        observacao: txt(observacao),
+      };
+    } else if (aba === 'RETORNO_CHEIA') {
+      rota = '/movimentacoes/retorno-cheia';
+      corpo = {
+        cacambaId: idCacamba,
+        pesoBrutoKg: num(pesoBrutoKg),
+        numeroNf: txt(numeroNf),
+        pesoNfKg: num(pesoNfKg),
+        materialId: num(materialId),
+        localDestinoId: num(localDestinoId),
+        justificativa: txt(justificativa),
+        motorista: txt(motorista),
+        observacao: txt(observacao),
+      };
+    } else if (aba === 'CORRECAO_NF') {
+      rota = '/movimentacoes/correcao-nf';
+      corpo = {
+        cacambaId: idCacamba,
+        numeroNf: txt(numeroNf),
+        pesoNfKg: num(pesoNfKg),
+        justificativa: txt(justificativa),
+        observacao: txt(observacao),
+      };
+    } else if (aba === 'VENDA_COLETA') {
+      rota = '/movimentacoes/venda-coleta';
+      corpo = {
+        cacambaId: idCacamba,
+        materialId: num(materialId),
+        pesoBrutoKg: num(pesoBrutoKg),
+        numeroNf: txt(numeroNf),
+        localDestinoId: num(localDestinoId),
+        motorista: txt(motorista),
+        observacao: txt(observacao),
+      };
+    } else if (aba === 'RETORNO_COMPRADORA') {
+      rota = '/movimentacoes/retorno-compradora';
+      corpo = {
+        cacambaId: idCacamba,
+        cacambaSubstituidaId: num(cacambaSubstituidaId),
+        localDestinoId: num(localDestinoId),
+        motorista: txt(motorista),
+        observacao: txt(observacao),
+      };
+    } else {
+      rota = '/movimentacoes/interna';
+      corpo = {
+        cacambaId: idCacamba,
+        localDestinoId: num(localDestinoId),
+        motorista: txt(motorista),
+        observacao: txt(observacao),
+      };
+    }
+
+    setEnviando(true);
+    const res = await chamarProxyCliente<{ movimentacao: Movimentacao; avisos?: AvisoApi[] }>(rota, {
+      metodo: 'POST',
+      corpo,
+    });
+    setEnviando(false);
+
+    if (!res.ok) {
+      setRetornoOp({ tipo: 'danger', mensagem: res.mensagem });
+      return;
+    }
+
+    setRetornoOp({
+      tipo: 'ok',
+      mensagem: `Movimentação ${res.dados.movimentacao.tipoOperacao} registrada para a caçamba ${res.dados.movimentacao.cacamba.numero}.`,
+      avisos: res.dados.avisos,
+    });
+    setPesoBrutoKg('');
+    setNumeroNf('');
+    setPesoNfKg('');
+    setJustificativa('');
+    setObservacao('');
+    setCacambaSubstituidaId('');
+    recarregarDados();
+  }
+
+  async function confirmarNfVenda(id: string) {
+    if (!nfValor.trim()) {
+      setRetornoOp({ tipo: 'danger', mensagem: 'Informe o número da NF da venda.' });
+      return;
+    }
+    setEnviando(true);
+    const res = await chamarProxyCliente<{ movimentacao: Movimentacao }>(`/movimentacoes/${id}/nf-venda`, {
+      metodo: 'PATCH',
+      corpo: { numeroNf: nfValor.trim() },
+    });
+    setEnviando(false);
+    if (!res.ok) {
+      setRetornoOp({ tipo: 'danger', mensagem: res.mensagem });
+      return;
+    }
+    setNfAlvoId(null);
+    setNfValor('');
+    setRetornoOp({ tipo: 'ok', mensagem: `NF ${res.dados.movimentacao.numeroNf} registrada na venda.` });
+    recarregarDados();
+  }
+
+  async function confirmarEstorno(id: string) {
+    if (estornoJustificativa.trim().length < 5) {
+      setRetornoOp({ tipo: 'danger', mensagem: 'Informe uma justificativa com pelo menos 5 caracteres.' });
+      return;
+    }
+    setEnviando(true);
+    const res = await chamarProxyCliente<{ movimentacao: Movimentacao }>(`/movimentacoes/${id}/estorno`, {
+      metodo: 'POST',
+      corpo: { justificativa: estornoJustificativa.trim() },
+    });
+    setEnviando(false);
+    if (!res.ok) {
+      setRetornoOp({ tipo: 'danger', mensagem: res.mensagem });
+      return;
+    }
+    setEstornoAlvoId(null);
+    setEstornoJustificativa('');
+    setRetornoOp({
+      tipo: 'ok',
+      mensagem: `Lançamento desfeito para a caçamba ${res.dados.movimentacao.cacamba.numero}.`,
+    });
+    recarregarDados();
+  }
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+      <div>
+        <h1 style={{ margin: 0, fontSize: '1.5rem' }}>Movimentações</h1>
+        <p style={{ margin: '4px 0 0', color: 'var(--text-muted)' }}>
+          Lançamentos operacionais validados no servidor e trilha imutável de auditoria.
+        </p>
+      </div>
+
+      {erroCarga ? <EstadoErro mensagem={erroCarga} aoTentarNovamente={recarregarDados} /> : null}
+      {retornoOp ? (
+        <AlertaOperacao tipo={retornoOp.tipo} mensagem={retornoOp.mensagem} avisos={retornoOp.avisos} />
+      ) : null}
+
+      <section className="card" aria-label="Novo lançamento">
+        <div className="tabs" role="tablist" aria-label="Tipo de operação">
+          {abasVisiveis.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={aba === item.id}
+              className={aba === item.id ? 'btn-primary' : 'btn-secondary'}
+              onClick={() => {
+                setAba(item.id);
+                setRetornoOp(null);
+              }}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+
+        <form onSubmit={enviarMovimentacao} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <div className="form-grid">
+            <div className="field">
+              <label htmlFor="mov-cacamba">Caçamba</label>
+              <select id="mov-cacamba" required value={cacambaId} onChange={(e) => setCacambaId(e.target.value)}>
+                <option value="">Selecione...</option>
+                {cacambas.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.numero} ({c.statusCarga}
+                    {c.bloqueada ? ' · BLOQUEADA' : ''})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {aba === 'SAIDA_VAZIA' ? (
+              <div className="field">
+                <label htmlFor="mov-sub">Subcontratada</label>
+                <select id="mov-sub" required value={subcontratadaId} onChange={(e) => setSubcontratadaId(e.target.value)}>
+                  <option value="">Selecione...</option>
+                  {subcontratadas.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.nome}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : null}
+
+            {aba === 'SAIDA_VAZIA' || aba === 'RETORNO_CHEIA' || aba === 'VENDA_COLETA' ? (
+              <div className="field">
+                <label htmlFor="mov-material">
+                  Material {aba === 'RETORNO_CHEIA' ? '(opcional — padrão: o da saída)' : ''}
+                </label>
+                <select
+                  id="mov-material"
+                  required={aba !== 'RETORNO_CHEIA'}
+                  value={materialId}
+                  onChange={(e) => setMaterialId(e.target.value)}
+                >
+                  <option value="">Selecione...</option>
+                  {materiais.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.nome}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : null}
+
+            {aba === 'RETORNO_CHEIA' || aba === 'VENDA_COLETA' ? (
+              <div className="field">
+                <label htmlFor="mov-bruto">Peso bruto (kg)</label>
+                <input
+                  id="mov-bruto"
+                  type="text"
+                  inputMode="decimal"
+                  required
+                  value={pesoBrutoKg}
+                  onChange={(e) => setPesoBrutoKg(e.target.value)}
+                />
+              </div>
+            ) : null}
+
+            {aba === 'RETORNO_CHEIA' || aba === 'CORRECAO_NF' || aba === 'VENDA_COLETA' ? (
+              <div className="field">
+                <label htmlFor="mov-nf">
+                  Número da NF {aba === 'RETORNO_CHEIA' ? '(obrigatório)' : '(opcional)'}
+                </label>
+                <input
+                  id="mov-nf"
+                  type="text"
+                  required={aba === 'RETORNO_CHEIA'}
+                  value={numeroNf}
+                  onChange={(e) => setNumeroNf(e.target.value)}
+                />
+              </div>
+            ) : null}
+
+            {aba === 'RETORNO_CHEIA' || aba === 'CORRECAO_NF' ? (
+              <div className="field">
+                <label htmlFor="mov-peso-nf">Peso líquido da NF (kg)</label>
+                <input
+                  id="mov-peso-nf"
+                  type="text"
+                  inputMode="decimal"
+                  required={aba === 'RETORNO_CHEIA'}
+                  value={pesoNfKg}
+                  onChange={(e) => setPesoNfKg(e.target.value)}
+                />
+              </div>
+            ) : null}
+
+            {aba === 'RETORNO_COMPRADORA' ? (
+              <div className="field">
+                <label htmlFor="mov-fixa">Fixa substituída (troca na baia — opcional)</label>
+                <select
+                  id="mov-fixa"
+                  value={cacambaSubstituidaId}
+                  onChange={(e) => setCacambaSubstituidaId(e.target.value)}
+                >
+                  <option value="">Volta para área de vazias</option>
+                  {fixasVisiveis.map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.numero} ({f.local?.nome ?? 'Baia'} · {f.materialAtual?.nome ?? 'Sem material'})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : null}
+
+            {aba !== 'SAIDA_VAZIA' && aba !== 'CORRECAO_NF' ? (
+              <div className="field">
+                <label htmlFor="mov-local">
+                  Local de destino {aba === 'MOVIMENTACAO_INTERNA' ? '(obrigatório)' : '(opcional)'}
+                </label>
+                <select
+                  id="mov-local"
+                  required={aba === 'MOVIMENTACAO_INTERNA'}
+                  value={localDestinoId}
+                  onChange={(e) => setLocalDestinoId(e.target.value)}
+                >
+                  <option value="">Padrão do sistema</option>
+                  {locais.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.nome}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : null}
+
+            {aba === 'RETORNO_CHEIA' || aba === 'CORRECAO_NF' ? (
+              <div className="field">
+                <label htmlFor="mov-just">Justificativa (obrigatória se houver divergência)</label>
+                <input
+                  id="mov-just"
+                  type="text"
+                  value={justificativa}
+                  onChange={(e) => setJustificativa(e.target.value)}
+                />
+              </div>
+            ) : null}
+
+            {aba !== 'CORRECAO_NF' ? (
+              <div className="field">
+                <label htmlFor="mov-motorista">Motorista (opcional)</label>
+                <input
+                  id="mov-motorista"
+                  type="text"
+                  value={motorista}
+                  onChange={(e) => setMotorista(e.target.value)}
+                />
+              </div>
+            ) : null}
+
+            <div className="field">
+              <label htmlFor="mov-obs">Observação (opcional)</label>
+              <input id="mov-obs" type="text" value={observacao} onChange={(e) => setObservacao(e.target.value)} />
+            </div>
+          </div>
+
+          <div>
+            <button type="submit" className="btn-primary" disabled={enviando}>
+              {enviando ? 'Registrando...' : 'Registrar movimentação'}
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <section aria-labelledby="titulo-historico">
+        <h2 id="titulo-historico" style={{ fontSize: '1.25rem', marginBottom: '12px' }}>
+          Histórico recente {filtroCacambaId ? `(caçamba #${filtroCacambaId})` : ''}
+        </h2>
+
+        {carregando ? (
+          <SkeletonTabela linhas={5} />
+        ) : historico.length === 0 ? (
+          <EstadoVazio
+            titulo="Nenhuma movimentação registrada"
+            descricao="Os lançamentos realizados aparecerão aqui em ordem da mais recente para a mais antiga."
+          />
+        ) : (
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Data/hora</th>
+                  <th>Operação</th>
+                  <th>Caçamba</th>
+                  <th>Origem → Destino</th>
+                  <th>Líquido / NF</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody>
+                {historico.map((m) => {
+                  const podePreencherNf =
+                    usuario &&
+                    podeExecutar(usuario.perfil, 'PREENCHER_NF_VENDA') &&
+                    m.tipoOperacao === 'VENDA_COLETA' &&
+                    !m.numeroNf;
+                  const podeEstornar =
+                    usuario && podeExecutar(usuario.perfil, 'ESTORNO') && m.tipoOperacao !== 'ESTORNO';
+
+                  return (
+                    <tr key={m.id}>
+                      <td className="mono">{formatarDataPtBr(m.dataHora)}</td>
+                      <td>
+                        <span className="badge mono">{m.tipoOperacao}</span>
+                      </td>
+                      <td className="mono" style={{ fontWeight: 700 }}>
+                        {m.cacamba.numero}
+                      </td>
+                      <td>
+                        {(m.localOrigem?.nome ?? m.subcontratada?.nome ?? '—') +
+                          ' → ' +
+                          (m.localDestino?.nome ?? m.subcontratada?.nome ?? '—')}
+                      </td>
+                      <td className="mono">
+                        <div>{formatarKgPtBr(m.pesoLiquidoKg)}</div>
+                        <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
+                          {m.numeroNf ? `NF ${m.numeroNf}` : m.tipoOperacao === 'VENDA_COLETA' ? 'NF pendente' : '—'}
+                        </div>
+                      </td>
+                      <td>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                          {podePreencherNf ? (
+                            nfAlvoId === m.id ? (
+                              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                                <input
+                                  aria-label="Número da NF da venda"
+                                  type="text"
+                                  placeholder="Número da NF"
+                                  value={nfValor}
+                                  onChange={(e) => setNfValor(e.target.value)}
+                                />
+                                <button
+                                  type="button"
+                                  className="btn-primary"
+                                  disabled={enviando}
+                                  onClick={() => void confirmarNfVenda(m.id)}
+                                >
+                                  Salvar NF
+                                </button>
+                                <button type="button" className="btn-secondary" onClick={() => setNfAlvoId(null)}>
+                                  Cancelar
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                className="btn-secondary"
+                                onClick={() => {
+                                  setNfAlvoId(m.id);
+                                  setNfValor('');
+                                }}
+                              >
+                                Preencher NF
+                              </button>
+                            )
+                          ) : null}
+
+                          {podeEstornar ? (
+                            estornoAlvoId === m.id ? (
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                                <input
+                                  aria-label="Justificativa para desfazer lançamento"
+                                  type="text"
+                                  placeholder="Justificativa obrigatória"
+                                  value={estornoJustificativa}
+                                  onChange={(e) => setEstornoJustificativa(e.target.value)}
+                                />
+                                <div style={{ display: 'flex', gap: '6px' }}>
+                                  <button
+                                    type="button"
+                                    className="btn-danger"
+                                    disabled={enviando}
+                                    onClick={() => void confirmarEstorno(m.id)}
+                                  >
+                                    Confirmar desfazer
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="btn-secondary"
+                                    onClick={() => setEstornoAlvoId(null)}
+                                  >
+                                    Cancelar
+                                  </button>
+                                </div>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                className="btn-secondary"
+                                onClick={() => {
+                                  setEstornoAlvoId(m.id);
+                                  setEstornoJustificativa('');
+                                }}
+                              >
+                                Desfazer lançamento
+                              </button>
+                            )
+                          ) : null}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+
+export default function MovimentacoesPage() {
+  return (
+    <Suspense fallback={<SkeletonTabela linhas={5} />}>
+      <MovimentacoesConteudo />
+    </Suspense>
+  );
+}
