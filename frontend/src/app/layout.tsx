@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { Big_Shoulders, IBM_Plex_Sans, JetBrains_Mono } from 'next/font/google';
+import { AcoesFlutuantes } from '@/components/AcoesFlutuantes';
 import '../styles/tokens.css';
 
 const bigShoulders = Big_Shoulders({
@@ -26,7 +27,8 @@ const jetbrainsMono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   title: 'Yard Flow — Controle de Caçambas e Pátio Industrial',
-  description: 'Controle de movimentação de caçambas, pesagem, conferência de NF e estoque em subcontratadas.',
+  description:
+    'Controle de movimentação de caçambas, pesagem, conferência de NF e estoque em unidades externas (clientes e obras).',
 };
 
 export const viewport: Viewport = {
@@ -43,7 +45,10 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       className={`${bigShoulders.variable} ${ibmPlexSans.variable} ${jetbrainsMono.variable}`}
       suppressHydrationWarning
     >
-      <body>{children}</body>
+      <body>
+        {children}
+        <AcoesFlutuantes />
+      </body>
     </html>
   );
 }
