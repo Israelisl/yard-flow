@@ -9,11 +9,12 @@ describe('API de relatórios Excel (HTTP, banco de testes)', () => {
   let app: INestApplication;
   let base: string;
   let token: string;
+  let c: Awaited<ReturnType<typeof criarCenario>>;
 
   beforeAll(async () => {
     banco = await abrirBancoDeTeste();
     await banco.limpar();
-    await criarCenario(banco.db);
+    c = await criarCenario(banco.db);
     ({ app, base } = await criarAppDeTeste(banco.url));
 
     const r = await fetch(`${base}/api/auth/login`, {
@@ -25,7 +26,7 @@ describe('API de relatórios Excel (HTTP, banco de testes)', () => {
   });
   beforeEach(async () => {
     await banco.limpar();
-    await criarCenario(banco.db);
+    c = await criarCenario(banco.db);
   });
   afterAll(async () => {
     await app?.close();
@@ -45,6 +46,28 @@ describe('API de relatórios Excel (HTTP, banco de testes)', () => {
     expect(r.headers.get('content-type')).toContain('spreadsheetml.sheet');
     const bytes = Buffer.from(await r.arrayBuffer());
     expect(bytes.subarray(0, 4).toString('hex')).toBe('504b0304');
+
+    // cria duas movimentações para cobrir todos os ramos do mapeamento de movimentacoes.xlsx
+    await fetch(`${base}/api/movimentacoes/saida-vazia`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        cacambaId: c.cacambas.r1.id,
+        subcontratadaId: c.subcontratadas.sub1.id,
+        materialId: c.materiais.material1.id,
+        observacao: 'Saída teste',
+      }),
+    });
+    await fetch(`${base}/api/movimentacoes/venda-coleta`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        cacambaId: c.cacambas.cheia.id,
+        materialId: c.materiais.material1.id,
+        pesoBrutoKg: 12410,
+        numeroNf: 'NF-999',
+      }),
+    });
 
     const rMov = await fetch(`${base}/api/relatorios/movimentacoes.xlsx`, {
       headers: { authorization: `Bearer ${token}` },
