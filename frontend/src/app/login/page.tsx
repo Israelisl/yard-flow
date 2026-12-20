@@ -2,6 +2,7 @@
 
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
+import { ThemeToggle } from '@/components/ThemeToggle';
 import { sanitizarRetornoLogin } from '@/lib/proxy-allowlist';
 
 function FormularioLogin() {
@@ -45,9 +46,12 @@ function FormularioLogin() {
   return (
     <main className="shell" style={{ maxWidth: '460px', paddingTop: '64px' }}>
       <section className="card" aria-labelledby="titulo-login">
-        <div className="brand" style={{ marginBottom: '16px' }}>
-          <span className="brand-name">Yard Flow</span>
-          <span className="brand-tag mono">Acesso operacional</span>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+          <div className="brand">
+            <span className="brand-name">Yard Flow</span>
+            <span className="brand-tag mono">Acesso operacional</span>
+          </div>
+          <ThemeToggle />
         </div>
 
         <h1 id="titulo-login" style={{ marginTop: 0, fontSize: '1.5rem' }}>

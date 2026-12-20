@@ -96,7 +96,7 @@ export default function DashboardPage() {
             <article className="card">
               <span className="badge badge-danger">Bloqueadas</span>
               <p className="mono" style={{ fontSize: '1.75rem', fontWeight: 700, margin: '10px 0 2px' }}>
-                {resumo.bloqueadas}
+                {resumo.bloqueadas ?? 0}
               </p>
               <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--text-muted)' }}>Divergência de NF</p>
             </article>

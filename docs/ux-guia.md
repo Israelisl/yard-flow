@@ -86,7 +86,9 @@ Todas as razões abaixo foram calculadas por script (exigência mínima WCAG 2.2
 | Escuro: erro / superfície | `#F87171` | `#1B1E23` | `6.04:1` | AA OK |
 | Escuro: info / superfície | `#60A5FA` | `#1B1E23` | `6.57:1` | AA OK |
 
-- **Tipografia:** `IBM Plex Sans` (interface e títulos, tamanho base `16px`) + `IBM Plex Mono` (`font-variant-numeric: tabular-nums` para códigos, pesos e NFs), servidas via `next/font` no próprio build (sem CDN externa).
+- **Tipografia:** `Big Shoulders` (títulos condensados em caixa alta), `IBM Plex Sans` (corpo, labels e navegação — sans-serif técnica sem serifa) e `JetBrains Mono` (`font-variant-numeric: tabular-nums` para KPIs, códigos de caçamba, pesos e NFs), servidas via `next/font` no próprio build (sem CDN externa).
+- **Alternância de tema:** seletor Sol / Lua lado a lado no cabeçalho, na home e no `/login`, respeitando `prefers-color-scheme` na primeira visita com troca manual em `[data-theme="light"|"dark"]`.
+- **Estética industrial limpa:** grid técnico sutil (`24px × 24px`), bordas finas `1px` e cantos pouco arredondados (`2px` / `4px`).
 - **Espaçamento e cantos:** escala de `4px`, cantos técnicos (`4px` em botões/inputs, `6px` em cartões), alvos de toque `>= 44px`, respeito a `prefers-reduced-motion`.
 
 ---
