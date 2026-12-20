@@ -5,6 +5,7 @@ const PREFIXOS_PERMITIDOS = [
   'movimentacoes',
   'programacoes',
   'relatorios',
+  'consulta-ia',
   'locais',
   'materiais',
   'subcontratadas',

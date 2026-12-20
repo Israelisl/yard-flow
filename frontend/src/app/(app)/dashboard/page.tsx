@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { EstadoErro, EstadoVazio, SkeletonCards, SkeletonTabela } from '@/components/Estados';
 import { chamarProxyCliente } from '@/lib/erros-api';
 import type { EstoqueSubcontratadas, ResumoDashboard } from '@/lib/tipos';
+import { VOCABULARIO } from '@/lib/vocabulario';
 
 export default function DashboardPage() {
   const [resumo, setResumo] = useState<ResumoDashboard | null>(null);
@@ -51,7 +52,7 @@ export default function DashboardPage() {
         <div>
           <h1 style={{ margin: 0, fontSize: '1.5rem' }}>Painel operacional</h1>
           <p style={{ margin: '4px 0 0', color: 'var(--text-muted)' }}>
-            Situação atual das caçambas no pátio e nas subcontratadas.
+            Situação atual das caçambas no pátio e em {VOCABULARIO.unidadesExternasMin}.
           </p>
         </div>
         <Link href="/movimentacoes" className="btn-primary">
@@ -102,14 +103,14 @@ export default function DashboardPage() {
             </article>
           </section>
 
-          <section aria-labelledby="titulo-subcontratadas">
-            <h2 id="titulo-subcontratadas" style={{ fontSize: '1.25rem', marginBottom: '12px' }}>
-              Estoque em subcontratadas
+          <section aria-labelledby="titulo-unidades-externas">
+            <h2 id="titulo-unidades-externas" style={{ fontSize: '1.25rem', marginBottom: '12px' }}>
+              Estoque em {VOCABULARIO.unidadesExternasMin}
             </h2>
 
             {!estoque || estoque.subcontratadas.length === 0 ? (
               <EstadoVazio
-                titulo="Nenhuma caçamba em subcontratada"
+                titulo={`Nenhuma caçamba em ${VOCABULARIO.unidadeExternaMin}`}
                 descricao="Todas as caçambas estão no pátio ou fora de operação no momento."
                 acao={
                   <Link href="/movimentacoes" className="btn-secondary">
@@ -122,7 +123,7 @@ export default function DashboardPage() {
                 <table className="data-table">
                   <thead>
                     <tr>
-                      <th>Subcontratada</th>
+                      <th>{VOCABULARIO.unidadeExterna}</th>
                       <th>Total</th>
                       <th>Materiais e caçambas</th>
                     </tr>

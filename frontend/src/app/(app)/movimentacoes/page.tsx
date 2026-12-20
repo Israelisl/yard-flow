@@ -4,6 +4,7 @@ import { useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import { AlertaOperacao, EstadoErro, EstadoVazio, SkeletonTabela } from '@/components/Estados';
 import { chamarProxyCliente, formatarDataPtBr, formatarKgPtBr } from '@/lib/erros-api';
+import { VOCABULARIO } from '@/lib/vocabulario';
 import {
   podeExecutar,
   type AcaoOperacional,
@@ -327,7 +328,7 @@ function MovimentacoesConteudo() {
 
             {aba === 'SAIDA_VAZIA' ? (
               <div className="field">
-                <label htmlFor="mov-sub">Subcontratada</label>
+                <label htmlFor="mov-sub">{VOCABULARIO.unidadeExterna}</label>
                 <select id="mov-sub" required value={subcontratadaId} onChange={(e) => setSubcontratadaId(e.target.value)}>
                   <option value="">Selecione...</option>
                   {subcontratadas.map((s) => (
