@@ -1083,44 +1083,23 @@ h2 {
   bottom: 84px;
 }
 
-.fab-consulta-root {
+.fab-consulta-float {
   position: fixed;
-  z-index: 60;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  pointer-events: none;
+  top: 0;
+  left: 0;
+  z-index: 62;
+  will-change: transform;
 }
 
-.fab-canto-bottom-right {
+.fab-consulta-snap {
+  transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.fab-consulta-fallback {
+  position: fixed;
   right: 20px;
   bottom: 20px;
-  align-items: flex-end;
-}
-
-.fab-canto-bottom-left {
-  left: 20px;
-  bottom: 20px;
-  align-items: flex-start;
-}
-
-.fab-canto-top-right {
-  right: 20px;
-  top: 20px;
-  align-items: flex-end;
-  flex-direction: column-reverse;
-}
-
-.fab-canto-top-left {
-  left: 20px;
-  top: 20px;
-  align-items: flex-start;
-  flex-direction: column-reverse;
-}
-
-.fab-consulta-arrastando {
-  transform: translate(-50%, -50%);
-  align-items: center;
+  z-index: 62;
 }
 
 .fab-item {
@@ -1206,7 +1185,20 @@ h2 {
   color: var(--accent-contrast);
 }
 
+@keyframes chatBalaoEntrar {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
 .chat-consulta {
+  position: fixed;
+  z-index: 61;
   pointer-events: auto;
   width: min(390px, calc(100vw - 32px));
   max-height: min(520px, calc(100vh - 120px));
@@ -1219,6 +1211,31 @@ h2 {
   border-radius: 20px;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.2);
   overflow: hidden;
+  animation: chatBalaoEntrar 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.chat-anchor-bottom-right {
+  right: 20px;
+  bottom: 84px;
+  transform-origin: bottom right;
+}
+
+.chat-anchor-bottom-left {
+  left: 20px;
+  bottom: 84px;
+  transform-origin: bottom left;
+}
+
+.chat-anchor-top-right {
+  right: 20px;
+  top: 84px;
+  transform-origin: top right;
+}
+
+.chat-anchor-top-left {
+  left: 20px;
+  top: 84px;
+  transform-origin: top left;
 }
 
 .chat-balao-bottom-right {
@@ -1392,9 +1409,14 @@ h2 {
 
 @media (prefers-reduced-motion: reduce) {
   .fab-topo-wrap,
+  .fab-consulta-snap,
   .fab-tooltip,
   .fab-btn,
   .chat-chip {
     transition: none;
+  }
+
+  .chat-consulta {
+    animation: none;
   }
 }

@@ -11,6 +11,8 @@ type Canto = 'bottom-right' | 'bottom-left' | 'top-right' | 'top-left';
 const CHAVE_CANTO = 'yard-flow-consulta-canto';
 const CANTOS_VALIDOS: readonly Canto[] = ['bottom-right', 'bottom-left', 'top-right', 'top-left'];
 const LIMITE_ARRASTE_PX = 6;
+const MARGEM_CANTO_PX = 20;
+const TAMANHO_BOTAO_PX = 52;
 
 interface RespostaConsulta {
   ferramenta: string;
@@ -36,12 +38,19 @@ const SUGESTOES_RAPIDAS = [
   'Caçambas há mais tempo fora',
 ];
 
-function calcularCantoMaisProximo(x: number, y: number): Canto {
-  const metadeX = window.innerWidth / 2;
-  const metadeY = window.innerHeight / 2;
-  const vertical = y < metadeY ? 'top' : 'bottom';
-  const horizontal = x < metadeX ? 'left' : 'right';
+function calcularCantoMaisProximo(xCentro: number, yCentro: number): Canto {
+  const vertical = yCentro < window.innerHeight / 2 ? 'top' : 'bottom';
+  const horizontal = xCentro < window.innerWidth / 2 ? 'left' : 'right';
   return `${vertical}-${horizontal}` as Canto;
+}
+
+function calcularCoordenadasCanto(canto: Canto): { x: number; y: number } {
+  const maxX = Math.max(MARGEM_CANTO_PX, window.innerWidth - MARGEM_CANTO_PX - TAMANHO_BOTAO_PX);
+  const maxY = Math.max(MARGEM_CANTO_PX, window.innerHeight - MARGEM_CANTO_PX - TAMANHO_BOTAO_PX);
+  return {
+    x: canto.endsWith('left') ? MARGEM_CANTO_PX : maxX,
+    y: canto.startsWith('top') ? MARGEM_CANTO_PX : maxY,
+  };
 }
 
 export function AcoesFlutuantes() {
@@ -49,12 +58,15 @@ export function AcoesFlutuantes() {
   const [mostrarTopo, setMostrarTopo] = useState(false);
   const [chatAberto, setChatAberto] = useState(false);
   const [canto, setCanto] = useState<Canto>('bottom-right');
-  const [posicaoArraste, setPosicaoArraste] = useState<{ x: number; y: number } | null>(null);
+  const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
+  const [arrastando, setArrastando] = useState(false);
+  const [animandoSnap, setAnimandoSnap] = useState(false);
   const [autenticado, setAutenticado] = useState<boolean | null>(null);
   const [pergunta, setPergunta] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [mensagens, setMensagens] = useState<MensagemChat[]>([]);
 
+  const cantoRef = useRef<Canto>('bottom-right');
   const fimListaRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const contadorIdRef = useRef(1);
@@ -69,16 +81,28 @@ export function AcoesFlutuantes() {
   const ocultarConsulta = pathname === '/login';
 
   useEffect(() => {
+    let inicial: Canto = 'bottom-right';
     try {
       const salvo = window.localStorage.getItem(CHAVE_CANTO);
       if (salvo && CANTOS_VALIDOS.includes(salvo as Canto)) {
-        // Sincroniza preferência visual local do usuário após hidratação.
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        setCanto(salvo as Canto);
+        inicial = salvo as Canto;
       }
     } catch {
       // Ignora indisponibilidade de storage
     }
+
+    cantoRef.current = inicial;
+    // Posicionamento inicial baseado no viewport real após hidratação.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setCanto(inicial);
+    setPos(calcularCoordenadasCanto(inicial));
+
+    function aoRedimensionar() {
+      setAnimandoSnap(false);
+      setPos(calcularCoordenadasCanto(cantoRef.current));
+    }
+    window.addEventListener('resize', aoRedimensionar);
+    return () => window.removeEventListener('resize', aoRedimensionar);
   }, []);
 
   useEffect(() => {
@@ -149,13 +173,16 @@ export function AcoesFlutuantes() {
     const dy = e.clientY - estado.inicioY;
     if (!estado.arrastou && Math.hypot(dx, dy) >= LIMITE_ARRASTE_PX) {
       estado.arrastou = true;
+      setArrastando(true);
+      setAnimandoSnap(false);
       setChatAberto(false);
     }
 
     if (estado.arrastou) {
-      const x = Math.min(Math.max(e.clientX, 32), window.innerWidth - 32);
-      const y = Math.min(Math.max(e.clientY, 32), window.innerHeight - 32);
-      setPosicaoArraste({ x, y });
+      const metade = TAMANHO_BOTAO_PX / 2;
+      const x = Math.min(Math.max(e.clientX - metade, 8), window.innerWidth - TAMANHO_BOTAO_PX - 8);
+      const y = Math.min(Math.max(e.clientY - metade, 8), window.innerHeight - TAMANHO_BOTAO_PX - 8);
+      setPos({ x, y });
     }
   }
 
@@ -170,8 +197,11 @@ export function AcoesFlutuantes() {
     if (estado.arrastou) {
       ignorarProximoClickRef.current = true;
       const novoCanto = calcularCantoMaisProximo(e.clientX, e.clientY);
+      cantoRef.current = novoCanto;
       setCanto(novoCanto);
-      setPosicaoArraste(null);
+      setArrastando(false);
+      setAnimandoSnap(true);
+      setPos(calcularCoordenadasCanto(novoCanto));
       try {
         window.localStorage.setItem(CHAVE_CANTO, novoCanto);
       } catch {
@@ -233,10 +263,7 @@ export function AcoesFlutuantes() {
   }
 
   const retornoLogin = pathname && pathname.startsWith('/') ? encodeURIComponent(pathname) : '%2Fdashboard';
-  const estiloArraste = posicaoArraste
-    ? { left: `${posicaoArraste.x}px`, top: `${posicaoArraste.y}px`, right: 'auto', bottom: 'auto' }
-    : undefined;
-  const topoDeslocado = !ocultarConsulta && canto === 'bottom-right' && !posicaoArraste;
+  const topoDeslocado = !ocultarConsulta && canto === 'bottom-right' && !arrastando;
 
   return (
     <>
@@ -263,166 +290,167 @@ export function AcoesFlutuantes() {
         </div>
       ) : null}
 
+      {!ocultarConsulta && chatAberto && !arrastando ? (
+        <section
+          id="painel-consulta-flutuante"
+          role="dialog"
+          aria-label="Consulta operacional"
+          className={`chat-consulta chat-anchor-${canto} chat-balao-${canto}`}
+        >
+          <header className="chat-consulta-header">
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <span className="chat-consulta-title">Consulta operacional</span>
+              <span className="badge badge-info mono" style={{ fontSize: '0.6875rem', borderRadius: '9999px' }}>
+                SOMENTE LEITURA
+              </span>
+            </div>
+            <button
+              type="button"
+              className="chat-consulta-close"
+              aria-label="Fechar consulta"
+              onClick={() => setChatAberto(false)}
+            >
+              <svg
+                width="15"
+                height="15"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                aria-hidden="true"
+              >
+                <path d="M18 6 6 18M6 6l12 12" strokeLinecap="round" />
+              </svg>
+            </button>
+          </header>
+
+          {autenticado === false ? (
+            <div className="chat-consulta-body" style={{ justifyContent: 'center', gap: '12px' }}>
+              <p style={{ margin: 0, fontSize: '0.9375rem', color: 'var(--text)' }}>
+                Entre na sua conta para consultar caçambas, bloqueios de NF e {VOCABULARIO.unidadesExternasMin} em tempo
+                real.
+              </p>
+              <div>
+                <Link
+                  href={`/login?retorno=${retornoLogin}`}
+                  className="btn-primary"
+                  style={{ borderRadius: '9999px' }}
+                  onClick={() => setChatAberto(false)}
+                >
+                  Entrar para consultar
+                </Link>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="chat-consulta-body">
+                {mensagens.length === 0 ? (
+                  <div className="chat-consulta-empty">
+                    <p style={{ margin: '0 0 12px', fontSize: '0.875rem', color: 'var(--text-muted)' }}>
+                      Pergunte sobre pátio, bloqueios de NF ou {VOCABULARIO.unidadesExternasMin}. Nenhuma consulta
+                      altera dados.
+                    </p>
+                    <div className="chat-consulta-chips">
+                      {SUGESTOES_RAPIDAS.map((sug) => (
+                        <button
+                          key={sug}
+                          type="button"
+                          className="chat-chip"
+                          disabled={enviando || autenticado === null}
+                          onClick={() => void enviarPergunta(sug)}
+                        >
+                          {sug}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="chat-consulta-messages">
+                    {mensagens.map((m) => (
+                      <div
+                        key={m.id}
+                        className={
+                          m.autor === 'usuario'
+                            ? 'chat-msg chat-msg-user'
+                            : m.erro || m.bloqueada
+                              ? 'chat-msg chat-msg-danger'
+                              : 'chat-msg chat-msg-bot'
+                        }
+                      >
+                        {m.ferramenta && !m.bloqueada ? (
+                          <span className="mono chat-msg-tag">{m.ferramenta}</span>
+                        ) : null}
+                        <p style={{ margin: 0 }}>{m.texto}</p>
+                        {m.autor === 'sistema' &&
+                        !m.bloqueada &&
+                        !m.erro &&
+                        m.dados !== undefined &&
+                        m.dados !== null ? (
+                          <details style={{ marginTop: '8px' }}>
+                            <summary
+                              className="mono"
+                              style={{ cursor: 'pointer', fontSize: '0.75rem', color: 'var(--text-muted)' }}
+                            >
+                              Ver dados (JSON)
+                            </summary>
+                            <pre className="mono chat-msg-json">{JSON.stringify(m.dados, null, 2)}</pre>
+                          </details>
+                        ) : null}
+                      </div>
+                    ))}
+                    {enviando ? (
+                      <div className="chat-msg chat-msg-bot">
+                        <span className="mono" style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
+                          Consultando...
+                        </span>
+                      </div>
+                    ) : null}
+                    <div ref={fimListaRef} />
+                  </div>
+                )}
+              </div>
+
+              <form onSubmit={aoSubmeter} className="chat-consulta-form">
+                <input
+                  ref={inputRef}
+                  type="text"
+                  maxLength={400}
+                  aria-label="Digite sua pergunta operacional"
+                  placeholder="Pergunte sobre caçambas, NF..."
+                  value={pergunta}
+                  onChange={(e) => setPergunta(e.target.value)}
+                  disabled={enviando || autenticado === null}
+                />
+                <button
+                  type="submit"
+                  className="btn-primary chat-enviar-btn"
+                  disabled={enviando || pergunta.trim().length < 3 || autenticado === null}
+                >
+                  Enviar
+                </button>
+              </form>
+            </>
+          )}
+        </section>
+      ) : null}
+
       {!ocultarConsulta ? (
         <div
           className={
-            posicaoArraste
-              ? 'fab-consulta-root fab-consulta-arrastando'
-              : `fab-consulta-root fab-canto-${canto}`
+            pos
+              ? animandoSnap
+                ? 'fab-consulta-float fab-consulta-snap'
+                : 'fab-consulta-float'
+              : 'fab-consulta-fallback'
           }
-          style={estiloArraste}
+          style={pos ? { transform: `translate3d(${pos.x}px, ${pos.y}px, 0)` } : undefined}
+          onTransitionEnd={() => setAnimandoSnap(false)}
           aria-live="off"
         >
-          {chatAberto && !posicaoArraste ? (
-            <section
-              id="painel-consulta-flutuante"
-              role="dialog"
-              aria-label="Consulta operacional"
-              className={`chat-consulta chat-balao-${canto}`}
-            >
-              <header className="chat-consulta-header">
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span className="chat-consulta-title">Consulta operacional</span>
-                  <span className="badge badge-info mono" style={{ fontSize: '0.6875rem', borderRadius: '9999px' }}>
-                    SOMENTE LEITURA
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  className="chat-consulta-close"
-                  aria-label="Fechar consulta"
-                  onClick={() => setChatAberto(false)}
-                >
-                  <svg
-                    width="15"
-                    height="15"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    aria-hidden="true"
-                  >
-                    <path d="M18 6 6 18M6 6l12 12" strokeLinecap="round" />
-                  </svg>
-                </button>
-              </header>
-
-              {autenticado === false ? (
-                <div className="chat-consulta-body" style={{ justifyContent: 'center', gap: '12px' }}>
-                  <p style={{ margin: 0, fontSize: '0.9375rem', color: 'var(--text)' }}>
-                    Entre na sua conta para consultar caçambas, bloqueios de NF e {VOCABULARIO.unidadesExternasMin} em
-                    tempo real.
-                  </p>
-                  <div>
-                    <Link
-                      href={`/login?retorno=${retornoLogin}`}
-                      className="btn-primary"
-                      style={{ borderRadius: '9999px' }}
-                      onClick={() => setChatAberto(false)}
-                    >
-                      Entrar para consultar
-                    </Link>
-                  </div>
-                </div>
-              ) : (
-                <>
-                  <div className="chat-consulta-body">
-                    {mensagens.length === 0 ? (
-                      <div className="chat-consulta-empty">
-                        <p style={{ margin: '0 0 12px', fontSize: '0.875rem', color: 'var(--text-muted)' }}>
-                          Pergunte sobre pátio, bloqueios de NF ou {VOCABULARIO.unidadesExternasMin}. Nenhuma consulta
-                          altera dados.
-                        </p>
-                        <div className="chat-consulta-chips">
-                          {SUGESTOES_RAPIDAS.map((sug) => (
-                            <button
-                              key={sug}
-                              type="button"
-                              className="chat-chip"
-                              disabled={enviando || autenticado === null}
-                              onClick={() => void enviarPergunta(sug)}
-                            >
-                              {sug}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="chat-consulta-messages">
-                        {mensagens.map((m) => (
-                          <div
-                            key={m.id}
-                            className={
-                              m.autor === 'usuario'
-                                ? 'chat-msg chat-msg-user'
-                                : m.erro || m.bloqueada
-                                  ? 'chat-msg chat-msg-danger'
-                                  : 'chat-msg chat-msg-bot'
-                            }
-                          >
-                            {m.ferramenta && !m.bloqueada ? (
-                              <span className="mono chat-msg-tag">{m.ferramenta}</span>
-                            ) : null}
-                            <p style={{ margin: 0 }}>{m.texto}</p>
-                            {m.autor === 'sistema' &&
-                            !m.bloqueada &&
-                            !m.erro &&
-                            m.dados !== undefined &&
-                            m.dados !== null ? (
-                              <details style={{ marginTop: '8px' }}>
-                                <summary
-                                  className="mono"
-                                  style={{ cursor: 'pointer', fontSize: '0.75rem', color: 'var(--text-muted)' }}
-                                >
-                                  Ver dados (JSON)
-                                </summary>
-                                <pre className="mono chat-msg-json">{JSON.stringify(m.dados, null, 2)}</pre>
-                              </details>
-                            ) : null}
-                          </div>
-                        ))}
-                        {enviando ? (
-                          <div className="chat-msg chat-msg-bot">
-                            <span className="mono" style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
-                              Consultando...
-                            </span>
-                          </div>
-                        ) : null}
-                        <div ref={fimListaRef} />
-                      </div>
-                    )}
-                  </div>
-
-                  <form onSubmit={aoSubmeter} className="chat-consulta-form">
-                    <input
-                      ref={inputRef}
-                      type="text"
-                      maxLength={400}
-                      aria-label="Digite sua pergunta operacional"
-                      placeholder="Pergunte sobre caçambas, NF..."
-                      value={pergunta}
-                      onChange={(e) => setPergunta(e.target.value)}
-                      disabled={enviando || autenticado === null}
-                    />
-                    <button
-                      type="submit"
-                      className="btn-primary chat-enviar-btn"
-                      disabled={enviando || pergunta.trim().length < 3 || autenticado === null}
-                    >
-                      Enviar
-                    </button>
-                  </form>
-                </>
-              )}
-            </section>
-          ) : null}
-
           <div className="fab-item">
-            {!posicaoArraste ? (
+            {!arrastando ? (
               <span
-                className={
-                  canto.endsWith('left') ? 'fab-tooltip fab-tooltip-direita mono' : 'fab-tooltip mono'
-                }
+                className={canto.endsWith('left') ? 'fab-tooltip fab-tooltip-direita mono' : 'fab-tooltip mono'}
                 role="tooltip"
               >
                 {chatAberto ? 'Fechar consulta' : 'Faça uma consulta'}
