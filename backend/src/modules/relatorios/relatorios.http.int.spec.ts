@@ -46,6 +46,16 @@ describe('API de relatórios Excel (HTTP, banco de testes)', () => {
     const bytes = Buffer.from(await r.arrayBuffer());
     expect(bytes.subarray(0, 4).toString('hex')).toBe('504b0304');
 
+    const rMov = await fetch(`${base}/api/relatorios/movimentacoes.xlsx`, {
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(rMov.status).toBe(200);
+    expect(
+      Buffer.from(await rMov.arrayBuffer())
+        .subarray(0, 4)
+        .toString('hex'),
+    ).toBe('504b0304');
+
     // dispara mais requisições até atingir o limite de 10/min -> 429
     let atingiu429 = false;
     for (let i = 0; i < 12; i++) {

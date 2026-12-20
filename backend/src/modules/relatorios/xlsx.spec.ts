@@ -26,11 +26,26 @@ describe('geração segura de XLSX (anti Formula Injection)', () => {
     expect(neutralizarFormula(entrada)).toBe(esperado);
   });
 
-  it('gera arquivo ZIP/OOXML válido em memória com payload neutralizado', () => {
-    const buf = gerarXlsxEmMemoria('Caçambas', ['Número', 'Observação'], [['R001', "=CMD|' /C calc'!A0"]]);
+  it('gera arquivo ZIP/OOXML válido em memória com payload neutralizado, datas, nulos e >26 colunas', () => {
+    const colunas = Array.from({ length: 28 }, (_, i) => `C${i + 1}`);
+    const linha = [
+      'R001',
+      "=CMD|' /C calc'!A0",
+      new Date('2026-12-20T12:00:00Z'),
+      null,
+      undefined,
+      123,
+      true,
+      'A & B < C > "D"',
+      ...Array.from({ length: 20 }, () => 'ok'),
+    ];
+    const buf = gerarXlsxEmMemoria('///', colunas, [linha]);
     expect(buf.subarray(0, 4).toString('hex')).toBe('504b0304'); // PK\x03\x04
     const xml = extrairSheetXml(buf);
     expect(xml).toContain('&apos;=CMD|&apos; /C calc&apos;!A0');
+    expect(xml).toContain('2026-12-20T12:00:00.000Z');
+    expect(xml).toContain('A &amp; B &lt; C &gt; &quot;D&quot;');
+    expect(xml).toContain('r="AB2"');
   });
 
   it('recusa com 400 quando excede o teto de linhas', () => {
