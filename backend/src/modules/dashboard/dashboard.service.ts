@@ -14,12 +14,17 @@ export class DashboardService {
     // vazios continuarem aparecendo com quantidade 0
     const doProprietario = proprietarioId ? eq(cacambas.proprietarioId, proprietarioId) : undefined;
 
-    const [status, locaisQtd, subsQtd, cheias, donos] = await Promise.all([
+    const [status, [{ bloqueadas }], locaisQtd, subsQtd, cheias, donos] = await Promise.all([
       this.db
         .select({ status: cacambas.statusCarga, quantidade: count() })
         .from(cacambas)
         .where(doProprietario)
         .groupBy(cacambas.statusCarga),
+
+      this.db
+        .select({ bloqueadas: count() })
+        .from(cacambas)
+        .where(and(eq(cacambas.bloqueada, true), doProprietario)),
 
       this.db
         .select({ id: locais.id, nome: locais.nome, funcao: locais.funcao, quantidade: count(cacambas.id) })
@@ -63,6 +68,7 @@ export class DashboardService {
 
     return {
       total: status.reduce((soma, s) => soma + s.quantidade, 0),
+      bloqueadas,
       porStatus,
       porLocal: locaisQtd,
       subcontratadas: {

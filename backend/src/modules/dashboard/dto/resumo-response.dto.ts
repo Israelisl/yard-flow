@@ -54,6 +54,9 @@ export class ResumoResponseDto {
   @ApiProperty({ example: 107 })
   total: number;
 
+  @ApiProperty({ example: 2, description: 'Caçambas bloqueadas por divergência de peso na NF' })
+  bloqueadas: number;
+
   @ApiProperty({ type: PorStatusDto })
   porStatus: PorStatusDto;
 
