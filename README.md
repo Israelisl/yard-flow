@@ -23,7 +23,7 @@ Algumas caçambas ficam **fixas** em baias do pátio e são trocadas quando ench
 | Movimentações: saída vazia, retorno cheia, correção de NF, venda/coleta, preenchimento da NF da venda, retorno da compradora, troca de fixas, movimentação interna, estorno e histórico | Pronto |
 | Frontend web (Next.js, PWA) | Pronto (login BFF HttpOnly, painel, caçambas, estoque por subcontratada, movimentações e histórico) |
 | Programação diária de coletas | Pronto |
-| Espelho no Google Sheets e exportação para Excel | Planejado |
+| Espelho no Google Sheets e exportação para Excel | Pronto |
 
 ## Tecnologias
 
