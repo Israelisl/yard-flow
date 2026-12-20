@@ -17,6 +17,7 @@ import { TransportadorasModule } from './modules/transportadoras/transportadoras
 import { CacambasModule } from './modules/cacambas/cacambas.module';
 import { MovimentacoesModule } from './modules/movimentacoes/movimentacoes.module';
 import { ProgramacoesModule } from './modules/programacoes/programacoes.module';
+import { RelatoriosModule } from './modules/relatorios/relatorios.module';
 import { SheetsMirrorModule } from './modules/integracoes/sheets/sheets-mirror.module';
 
 @Module({
@@ -38,6 +39,7 @@ import { SheetsMirrorModule } from './modules/integracoes/sheets/sheets-mirror.m
     CacambasModule,
     MovimentacoesModule,
     ProgramacoesModule,
+    RelatoriosModule,
     SheetsMirrorModule,
   ],
   providers: [
