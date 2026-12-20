@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { and, asc, desc, eq, inArray, isNotNull, max, ne, notExists, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
@@ -16,6 +16,7 @@ import {
   type EstadoAnteriorCacamba,
 } from '../../db/schema';
 import { CacambasService } from '../cacambas/cacambas.service';
+import { SheetsMirrorService } from '../integracoes/sheets/sheets-mirror.service';
 import { CorrecaoNfDto } from './dto/correcao-nf.dto';
 import { EstornoDto } from './dto/estorno.dto';
 import { LIMITE_PADRAO, ListarMovimentacoesQuery } from './dto/listar-movimentacoes.query';
@@ -54,6 +55,7 @@ export class MovimentacoesService {
     @Inject(DRIZZLE) private readonly db: Database,
     private readonly cacambasService: CacambasService,
     private readonly config: ConfigService,
+    @Optional() private readonly sheetsMirror?: SheetsMirrorService,
   ) {}
 
   private consulta() {
@@ -616,6 +618,7 @@ export class MovimentacoesService {
     });
 
     const movimentacao = await this.buscarPorId(movimentacaoId);
+    if (movimentacao) this.sheetsMirror?.espelharAsync(movimentacao);
     return { movimentacao };
   }
 
@@ -849,6 +852,7 @@ export class MovimentacoesService {
       this.buscarPorId(movimentacaoId),
       this.cacambasService.buscarPorId(cacambaId),
     ]);
+    if (movimentacao) this.sheetsMirror?.espelharAsync(movimentacao);
     return { movimentacao, cacamba };
   }
 

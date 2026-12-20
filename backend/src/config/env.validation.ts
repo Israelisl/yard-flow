@@ -11,6 +11,7 @@ import {
   MinLength,
   validateSync,
 } from 'class-validator';
+import { validarUrlAppsScript } from '../modules/integracoes/sheets/sheets-url';
 
 class EnvironmentVariables {
   @IsIn(['development', 'production', 'test'])
@@ -72,5 +73,16 @@ export function validateEnv(config: Record<string, unknown>): EnvironmentVariabl
     const detalhes = errors.map((e) => `${e.property}: ${Object.values(e.constraints ?? {}).join(', ')}`).join('\n  ');
     throw new Error(`Variáveis de ambiente inválidas:\n  ${detalhes}`);
   }
+
+  const urlSheets = validated.GOOGLE_APPS_SCRIPT_URL?.trim();
+  if (urlSheets) {
+    validarUrlAppsScript(urlSheets);
+    if (!validated.GOOGLE_WEBHOOK_TOKEN?.trim()) {
+      throw new Error(
+        'Variáveis de ambiente inválidas:\n  GOOGLE_WEBHOOK_TOKEN: obrigatório quando GOOGLE_APPS_SCRIPT_URL está definida',
+      );
+    }
+  }
+
   return validated;
 }

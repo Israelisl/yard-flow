@@ -17,6 +17,7 @@ import { TransportadorasModule } from './modules/transportadoras/transportadoras
 import { CacambasModule } from './modules/cacambas/cacambas.module';
 import { MovimentacoesModule } from './modules/movimentacoes/movimentacoes.module';
 import { ProgramacoesModule } from './modules/programacoes/programacoes.module';
+import { SheetsMirrorModule } from './modules/integracoes/sheets/sheets-mirror.module';
 
 @Module({
   imports: [
@@ -37,6 +38,7 @@ import { ProgramacoesModule } from './modules/programacoes/programacoes.module';
     CacambasModule,
     MovimentacoesModule,
     ProgramacoesModule,
+    SheetsMirrorModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
