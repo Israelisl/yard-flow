@@ -18,8 +18,9 @@ src/
 │   ├── seed.ts           Carga dos cadastros iniciais
 │   ├── import-cacambas.ts  Importação de caçambas a partir de CSV
 │   └── criar-usuario.ts  Criação e redefinição de usuários
-├── modules/              Um módulo por assunto: auth, cacambas, movimentacoes, dashboard, locais,
-│                         materiais, compradoras, subcontratadas, transportadoras, health
+├── modules/              Um módulo por assunto: auth, cacambas, movimentacoes, dashboard,
+│                         programacoes, relatorios, sheets, consulta-ia, locais, materiais,
+│                         compradoras, subcontratadas, transportadoras, health
 └── test-utils/           Apoio aos testes: banco de testes, cenário de dados e API de teste
 drizzle/                  Migrações SQL geradas e versionadas
 seed-data/                Dados iniciais (ver seed-data/README.md)
@@ -48,13 +49,16 @@ Exceto `login` e `health`, todas exigem o cabeçalho `Authorization: Bearer <acc
 | `POST /api/movimentacoes/retorno-compradora` | Registra a volta vazia de uma caçamba coletada (para área de vazias ou troca de fixa em baia) |
 | `POST /api/movimentacoes/interna` | Transfere uma caçamba no pátio de um local para outro compatível com sua situação |
 | `POST /api/movimentacoes/:id/estorno` | Desfaz a última movimentação válida de uma caçamba (ou par de troca de fixas) sem apagar o histórico (`ADMIN`) |
+| `GET /api/programacoes`, `POST /api/programacoes`, `PATCH /api/programacoes/:id/cancelar` | Lista, agenda e cancela coletas diárias (`ADMIN` e `BALANCA` para escrita) |
+| `GET /api/relatorios/cacambas.xlsx`, `/movimentacoes.xlsx`, `/estoque-subcontratadas.xlsx` | Exporta planilhas `.xlsx` em memória com proteção contra *Formula Injection* (`10/min`) |
+| `POST /api/consulta-ia` | Consulta em linguagem natural (somente leitura, catálogo fechado de consultas, `15/min`) |
 | `GET /api/locais`, `/materiais`, `/compradoras`, `/subcontratadas`, `/transportadoras` | Listam os cadastros (e `/:id` busca um) |
 
 Filtros de `GET /api/cacambas`: `statusCarga`, `perfilUso`, `tipoRecipiente`, `proprietarioId`, `localId`, `subcontratadaId`, `materialId`, `semMaterial` e `busca` (parte do número). Os dois endpoints do painel aceitam `proprietarioId`. As listas de cadastros aceitam `ativo`, e `/materiais` também `compradoraId`.
 
 Filtros de `GET /api/movimentacoes`: `cacambaId`, `subcontratadaId`, `tipoOperacao`, `limite` (padrão 50, máximo 200) e `deslocamento`.
 
-Das operações de movimentação, estão disponíveis a saída vazia, o retorno cheia, a correção de NF e a venda/coleta; veja a situação em [../README.md](../README.md#situação-do-projeto). Os erros de regra trazem um campo `codigo`, listado em [../docs/regras-de-negocio.md](../docs/regras-de-negocio.md#saída-vazia) (saída vazia), em [../docs/regras-de-negocio.md](../docs/regras-de-negocio.md#retorno-cheia) (retorno cheia), em [../docs/regras-de-negocio.md](../docs/regras-de-negocio.md#correção-de-nf) (correção de NF) e em [../docs/regras-de-negocio.md](../docs/regras-de-negocio.md#venda--coleta) (venda/coleta).
+Os códigos de erro de regra de negócio estão documentados em [../docs/regras-de-negocio.md](../docs/regras-de-negocio.md). Controles de segurança e resposta a incidentes ficam em [../SECURITY.md](../SECURITY.md).
 
 ## Variáveis de ambiente
 
@@ -68,8 +72,8 @@ Copie `.env.example` para `.env`. A API recusa iniciar se uma variável obrigat�
 | `JWT_EXPIRES_IN` | Não | `12h` | Validade do token: número seguido de `s`, `m`, `h` ou `d` |
 | `TOLERANCIA_PESO_PERCENT` | Não | `4` | Divergência máxima aceita entre o peso da nota fiscal e o peso aferido, de 0 a 100. No retorno cheia, acima dela a justificativa é obrigatória e a caçamba fica bloqueada; na correção de NF, dentro dela a caçamba é liberada |
 | `PORT` | Não | `3000` | Porta da API |
-| `GOOGLE_APPS_SCRIPT_URL` | Não | | Reservada para o espelho no Google Sheets (ainda não utilizada) |
-| `GOOGLE_WEBHOOK_TOKEN` | Não | | Reservada para o espelho no Google Sheets (ainda não utilizada) |
+| `GOOGLE_APPS_SCRIPT_URL` | Não | | URL `https://script.google.com/macros/s/...` do espelho assíncrono no Google Sheets |
+| `GOOGLE_WEBHOOK_TOKEN` | Não | | Token enviado no cabeçalho `X-Yard-Flow-Token` para autenticar o espelho no Apps Script |
 
 ## Scripts
 

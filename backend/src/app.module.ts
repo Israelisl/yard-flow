@@ -15,6 +15,7 @@ import { MateriaisModule } from './modules/materiais/materiais.module';
 import { CompradorasModule } from './modules/compradoras/compradoras.module';
 import { TransportadorasModule } from './modules/transportadoras/transportadoras.module';
 import { CacambasModule } from './modules/cacambas/cacambas.module';
+import { ConsultaIaModule } from './modules/consulta-ia/consulta-ia.module';
 import { MovimentacoesModule } from './modules/movimentacoes/movimentacoes.module';
 import { ProgramacoesModule } from './modules/programacoes/programacoes.module';
 import { RelatoriosModule } from './modules/relatorios/relatorios.module';
@@ -37,6 +38,7 @@ import { SheetsMirrorModule } from './modules/integracoes/sheets/sheets-mirror.m
     CompradorasModule,
     TransportadorasModule,
     CacambasModule,
+    ConsultaIaModule,
     MovimentacoesModule,
     ProgramacoesModule,
     RelatoriosModule,

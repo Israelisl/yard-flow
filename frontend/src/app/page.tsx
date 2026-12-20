@@ -4,6 +4,7 @@ import { FluxoEditorial, type EtapaFluxo } from '@/components/FluxoEditorial';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { chamarApiServidor, NOME_COOKIE_SESSAO } from '@/lib/api-client';
 import type { ResumoDashboard } from '@/lib/tipos';
+import { VOCABULARIO } from '@/lib/vocabulario';
 
 const ETAPAS_FLUXO: readonly EtapaFluxo[] = [
   {
@@ -18,7 +19,7 @@ const ETAPAS_FLUXO: readonly EtapaFluxo[] = [
   {
     codigo: '02',
     titulo: 'Saída e pesagem',
-    resumo: 'Vínculo com subcontratada e conferência na balança',
+    resumo: `Vínculo com ${VOCABULARIO.unidadeExternaMin} e conferência na balança`,
     detalhe:
       'O sistema valida compatibilidade de material e proprietário antes da saída e registra o peso bruto rodoviário com cálculo automático do peso líquido.',
     imagem: '/images/fluxo-02-pesagem.webp',
@@ -26,10 +27,10 @@ const ETAPAS_FLUXO: readonly EtapaFluxo[] = [
   },
   {
     codigo: '03',
-    titulo: 'Estoque em subcontratada',
+    titulo: `Estoque em ${VOCABULARIO.unidadeExternaMin}`,
     resumo: 'Posição consolidada por empresa e por material',
     detalhe:
-      'Visualize em segundos quantas caçambas estão em cada subcontratada, quais números estão em enchimento e o material alocado em cada uma.',
+      `Visualize em segundos quantas caçambas estão em cada ${VOCABULARIO.unidadeExternaMin}, quais números estão em enchimento e o material alocado em cada uma.`,
     imagem: '/images/fluxo-03-subcontratada.webp',
     alt: 'Caçamba roll-on com sucata metálica estacionada em frente a galpão industrial',
   },
@@ -104,7 +105,7 @@ export default async function HomePage() {
         <div className="hero-content">
           <div className="hero-text-zone">
             <span className="hero-eyebrow mono" style={{ color: '#fb923c' }}>
-              Controle de pátio · Balança · Subcontratadas
+              Controle de pátio · Balança · {VOCABULARIO.unidadesExternas}
             </span>
             <h1 id="titulo-hero" className="hero-title" style={{ color: '#f8f7f3' }}>
               Rastreabilidade total das caçambas, do pátio à coleta.
@@ -178,7 +179,7 @@ export default async function HomePage() {
           </div>
 
           <p className="summary-highlight">
-            Controle saídas para subcontratadas, pesagem rodoviária, divergência de nota fiscal com bloqueio automático
+            Controle saídas para {VOCABULARIO.unidadesExternasMin}, pesagem rodoviária, divergência de nota fiscal com bloqueio automático
             e histórico completo de movimentações em uma fonte única da verdade — sem planilhas paralelas.
           </p>
         </div>

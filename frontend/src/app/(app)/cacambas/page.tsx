@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { EstadoErro, EstadoVazio, SkeletonTabela } from '@/components/Estados';
 import { chamarProxyCliente, formatarKgPtBr } from '@/lib/erros-api';
 import type { Cacamba } from '@/lib/tipos';
+import { VOCABULARIO } from '@/lib/vocabulario';
 
 const ROTULO_STATUS: Record<Cacamba['statusCarga'], { texto: string; classe: string }> = {
   VAZIA: { texto: 'Vazia', classe: 'badge badge-ok' },
@@ -149,7 +150,9 @@ export default function CacambasPage() {
                         {c.bloqueada ? <span className="badge badge-danger">Bloqueada</span> : null}
                       </div>
                     </td>
-                    <td>{c.subcontratada ? `Subcontratada: ${c.subcontratada.nome}` : (c.local?.nome ?? '—')}</td>
+                    <td>
+                      {c.subcontratada ? `${VOCABULARIO.unidadeExterna}: ${c.subcontratada.nome}` : (c.local?.nome ?? '—')}
+                    </td>
                     <td>{c.materialAtual?.nome ?? '—'}</td>
                     <td className="mono">{formatarKgPtBr(c.taraPadraoKg)}</td>
                     <td>
