@@ -1,6 +1,8 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { validarUrlAppsScript } from './sheets-url';
+
+export const SHEETS_MIRROR_OPCOES = Symbol('SHEETS_MIRROR_OPCOES');
 
 export interface EventoMovimentacaoSheets {
   id: string;
@@ -40,7 +42,7 @@ export class SheetsMirrorService {
 
   constructor(
     private readonly config: ConfigService,
-    opcoes: OpcoesSheetsMirror = {},
+    @Optional() @Inject(SHEETS_MIRROR_OPCOES) opcoes: OpcoesSheetsMirror = {},
   ) {
     this.timeoutMs = opcoes.timeoutMs ?? 5_000;
     this.maxTentativas = opcoes.maxTentativas ?? 3;
