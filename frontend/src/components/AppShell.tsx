@@ -3,9 +3,11 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { ThemeToggle } from '@/components/ThemeToggle';
 import type { Usuario } from '@/lib/tipos';
 
 const ITENS_NAV = [
+  { href: '/', label: 'Início' },
   { href: '/dashboard', label: 'Painel' },
   { href: '/cacambas', label: 'Caçambas' },
   { href: '/movimentacoes', label: 'Movimentações' },
@@ -35,7 +37,10 @@ export function AppShell({ usuario, children }: { usuario: Usuario; children: Re
 
         <nav className="nav-links" aria-label="Navegação principal">
           {ITENS_NAV.map((item) => {
-            const ativo = pathname === item.href || pathname.startsWith(`${item.href}/`);
+            const ativo =
+              item.href === '/'
+                ? pathname === '/'
+                : pathname === item.href || pathname.startsWith(`${item.href}/`);
             return (
               <Link
                 key={item.href}
@@ -50,6 +55,7 @@ export function AppShell({ usuario, children }: { usuario: Usuario; children: Re
         </nav>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <ThemeToggle />
           <span style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>{usuario.nome}</span>
           <button type="button" className="btn-secondary" onClick={sair} disabled={saindo}>
             {saindo ? 'Saindo...' : 'Sair'}

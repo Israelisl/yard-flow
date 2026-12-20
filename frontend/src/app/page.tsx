@@ -1,8 +1,227 @@
 import { cookies } from 'next/headers';
-import { redirect } from 'next/navigation';
-import { NOME_COOKIE_SESSAO } from '@/lib/api-client';
+import Link from 'next/link';
+import { FluxoEditorial, type EtapaFluxo } from '@/components/FluxoEditorial';
+import { ThemeToggle } from '@/components/ThemeToggle';
+import { chamarApiServidor, NOME_COOKIE_SESSAO } from '@/lib/api-client';
+import type { ResumoDashboard } from '@/lib/tipos';
+
+const ETAPAS_FLUXO: readonly EtapaFluxo[] = [
+  {
+    codigo: '01',
+    titulo: 'Caçamba vazia no pátio',
+    resumo: 'Baia demarcada e tara padrão pronta para expedição',
+    detalhe:
+      'Cada caçamba entra no ciclo com tipo de recipiente, perfil de uso e tara cadastrada, pronta para sair sem depender de anotações manuais.',
+    imagem: '/images/fluxo-01-patio.webp',
+    alt: 'Caçambas roll-on vazias alinhadas em baias demarcadas no pátio industrial',
+  },
+  {
+    codigo: '02',
+    titulo: 'Saída e pesagem',
+    resumo: 'Vínculo com subcontratada e conferência na balança',
+    detalhe:
+      'O sistema valida compatibilidade de material e proprietário antes da saída e registra o peso bruto rodoviário com cálculo automático do peso líquido.',
+    imagem: '/images/fluxo-02-pesagem.webp',
+    alt: 'Caminhão poliguindaste com caçamba sobre balança rodoviária industrial',
+  },
+  {
+    codigo: '03',
+    titulo: 'Estoque em subcontratada',
+    resumo: 'Posição consolidada por empresa e por material',
+    detalhe:
+      'Visualize em segundos quantas caçambas estão em cada subcontratada, quais números estão em enchimento e o material alocado em cada uma.',
+    imagem: '/images/fluxo-03-subcontratada.webp',
+    alt: 'Caçamba roll-on com sucata metálica estacionada em frente a galpão industrial',
+  },
+  {
+    codigo: '04',
+    titulo: 'Retorno e conferência de NF',
+    resumo: 'Bloqueio automático acima da tolerância de peso',
+    detalhe:
+      'Na volta da carga, o peso aferido é confrontado com o peso líquido da nota fiscal. Divergências acima da tolerância bloqueiam a venda até a correção auditada.',
+    imagem: '/images/fluxo-04-conferencia.webp',
+    alt: 'Cabine de balança industrial com indicador digital e caçamba carregada sobre a plataforma',
+  },
+];
 
 export default async function HomePage() {
   const token = (await cookies()).get(NOME_COOKIE_SESSAO)?.value;
-  redirect(token ? '/dashboard' : '/login');
+  let resumoReal: ResumoDashboard | null = null;
+
+  if (token) {
+    const res = await chamarApiServidor<ResumoDashboard>('/dashboard/resumo', { token });
+    if (res.ok) resumoReal = res.dados;
+  }
+
+  const autenticado = resumoReal !== null;
+  const indicadores = {
+    total: resumoReal ? resumoReal.total : 107,
+    vazias: resumoReal ? (resumoReal.porStatus.VAZIA ?? 0) : 14,
+    cheias: resumoReal ? (resumoReal.porStatus.CHEIA_P_VENDA ?? 0) : 6,
+    bloqueadas: resumoReal ? (resumoReal.bloqueadas ?? 0) : 2,
+  };
+
+  return (
+    <div>
+      <section className="hero-full" aria-labelledby="titulo-hero">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/images/hero-patio.webp"
+          alt="Vista aérea de pátio industrial com caçambas roll-on alinhadas em baias"
+          className="hero-bg"
+        />
+        <div className="hero-scrim" aria-hidden="true" />
+
+        <header className="hero-header">
+          <div className="hero-header-inner">
+            <div className="brand">
+              <Link href="/" className="brand-name" style={{ color: '#f4f2ec', textDecoration: 'none' }}>
+                Yard Flow
+              </Link>
+              <span className="mono" style={{ fontSize: '0.75rem', color: 'rgba(244,242,236,0.75)', letterSpacing: '0.06em' }}>
+                GESTÃO DE PÁTIO
+              </span>
+            </div>
+
+            <nav className="nav-links" aria-label="Navegação inicial">
+              <a href="#fluxo" className="hero-nav-link">
+                Fluxo operacional
+              </a>
+              <Link href="/dashboard" className="hero-nav-link">
+                Painel
+              </Link>
+            </nav>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <ThemeToggle />
+              <Link href={autenticado ? '/dashboard' : '/login'} className="btn-primary">
+                {autenticado ? 'Acessar painel' : 'Entrar'}
+              </Link>
+            </div>
+          </div>
+        </header>
+
+        <div className="hero-content">
+          <div className="hero-text-zone">
+            <span className="hero-eyebrow mono" style={{ color: '#fb923c' }}>
+              Controle de pátio · Balança · Subcontratadas
+            </span>
+            <h1 id="titulo-hero" className="hero-title" style={{ color: '#f8f7f3' }}>
+              Rastreabilidade total das caçambas, do pátio à coleta.
+            </h1>
+            <div className="hero-actions">
+              <Link href={autenticado ? '/dashboard' : '/login'} className="btn-primary">
+                Acessar painel
+              </Link>
+              <a href="#fluxo" className="hero-btn-ghost">
+                Ver fluxo operacional
+              </a>
+            </div>
+          </div>
+
+          <div className="hero-overlays-inline">
+            <div className="overlay-chip mono">
+              <span className="overlay-dot" aria-hidden="true" />
+              Operação ativa
+            </div>
+            <div className="overlay-chip mono">R014 · Em pátio</div>
+            <div className="overlay-chip mono" style={{ color: 'var(--warn)', borderColor: 'var(--warn)' }}>
+              NF Pendente · Conferência
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="summary-band" aria-label="Resumo rápido da operação">
+        <div className="shell" style={{ paddingTop: '32px', paddingBottom: '32px' }}>
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: '8px',
+              marginBottom: '12px',
+            }}
+          >
+            <span className="mono summary-band-eyebrow">
+              {autenticado ? 'Resumo em tempo real da operação' : 'Indicadores de exemplo · entre para ver seus dados'}
+            </span>
+            <Link href={autenticado ? '/dashboard' : '/login'} className="mono summary-band-link">
+              {autenticado ? 'Abrir painel completo →' : 'Entrar no painel →'}
+            </Link>
+          </div>
+
+          <div className="summary-strip summary-strip-band">
+            <div className="summary-cell">
+              <p className="summary-label mono">Total de caçambas</p>
+              <p className="summary-value mono">{indicadores.total}</p>
+            </div>
+            <div className="summary-cell">
+              <p className="summary-label mono">Vazias no pátio</p>
+              <p className="summary-value mono" style={{ color: 'var(--ok)' }}>
+                {indicadores.vazias}
+              </p>
+            </div>
+            <div className="summary-cell">
+              <p className="summary-label mono">Cheias p/ venda</p>
+              <p className="summary-value mono" style={{ color: 'var(--warn)' }}>
+                {indicadores.cheias}
+              </p>
+            </div>
+            <div className="summary-cell">
+              <p className="summary-label mono">Bloqueadas por NF</p>
+              <p className="summary-value mono" style={{ color: 'var(--danger)' }}>
+                {indicadores.bloqueadas}
+              </p>
+            </div>
+          </div>
+
+          <p className="summary-highlight">
+            Controle saídas para subcontratadas, pesagem rodoviária, divergência de nota fiscal com bloqueio automático
+            e histórico completo de movimentações em uma fonte única da verdade — sem planilhas paralelas.
+          </p>
+        </div>
+      </section>
+
+      <div className="shell" style={{ paddingTop: '40px' }}>
+        <main>
+          <section
+            id="fluxo"
+            aria-labelledby="titulo-fluxo"
+            style={{ paddingTop: '8px', paddingBottom: '40px', scrollMarginTop: '24px' }}
+          >
+            <div style={{ marginBottom: '24px' }}>
+              <span className="hero-eyebrow mono" style={{ marginBottom: '4px' }}>
+                Ciclo operacional auditável
+              </span>
+              <h2 id="titulo-fluxo" style={{ margin: 0 }}>
+                Fluxo em 4 etapas controladas
+              </h2>
+            </div>
+
+            <FluxoEditorial etapas={ETAPAS_FLUXO} />
+          </section>
+        </main>
+
+        <footer
+          style={{
+            borderTop: '1px solid var(--border)',
+            paddingTop: '16px',
+            display: 'flex',
+            flexWrap: 'wrap',
+            justifyContent: 'space-between',
+            gap: '12px',
+            fontSize: '0.8125rem',
+            color: 'var(--text-muted)',
+          }}
+        >
+          <span className="mono">YARD FLOW · Controle operacional de caçambas e pátio</span>
+          <Link href={autenticado ? '/dashboard' : '/login'} style={{ color: 'var(--text)', textDecoration: 'none' }}>
+            {autenticado ? 'Ir para o painel operacional' : 'Acessar área operacional'}
+          </Link>
+        </footer>
+      </div>
+    </div>
+  );
 }

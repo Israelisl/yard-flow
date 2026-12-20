@@ -1,6 +1,14 @@
 import type { Metadata, Viewport } from 'next';
-import { IBM_Plex_Mono, IBM_Plex_Sans } from 'next/font/google';
+import { Big_Shoulders, IBM_Plex_Sans, JetBrains_Mono } from 'next/font/google';
 import '../styles/tokens.css';
+
+const bigShoulders = Big_Shoulders({
+  subsets: ['latin'],
+  weight: ['700', '800'],
+  variable: '--font-display',
+  display: 'swap',
+  adjustFontFallback: false,
+});
 
 const ibmPlexSans = IBM_Plex_Sans({
   subsets: ['latin'],
@@ -9,28 +17,32 @@ const ibmPlexSans = IBM_Plex_Sans({
   display: 'swap',
 });
 
-const ibmPlexMono = IBM_Plex_Mono({
+const jetbrainsMono = JetBrains_Mono({
   subsets: ['latin'],
-  weight: ['400', '500', '600'],
+  weight: ['400', '500', '600', '700'],
   variable: '--font-mono',
   display: 'swap',
 });
 
 export const metadata: Metadata = {
-  title: 'Yard Flow — Controle de Caçambas',
-  description: 'Operação de pátio, balança e estoque de caçambas em subcontratadas.',
+  title: 'Yard Flow — Controle de Caçambas e Pátio Industrial',
+  description: 'Controle de movimentação de caçambas, pesagem, conferência de NF e estoque em subcontratadas.',
 };
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#f5f4f0' },
-    { media: '(prefers-color-scheme: dark)', color: '#121417' },
+    { media: '(prefers-color-scheme: light)', color: '#f4f2ec' },
+    { media: '(prefers-color-scheme: dark)', color: '#0f1114' },
   ],
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="pt-BR" className={`${ibmPlexSans.variable} ${ibmPlexMono.variable}`}>
+    <html
+      lang="pt-BR"
+      className={`${bigShoulders.variable} ${ibmPlexSans.variable} ${jetbrainsMono.variable}`}
+      suppressHydrationWarning
+    >
       <body>{children}</body>
     </html>
   );
