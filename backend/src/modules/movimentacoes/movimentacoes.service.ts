@@ -10,6 +10,7 @@ import {
   locais,
   materiais,
   movimentacoes,
+  programacoesColeta,
   subcontratadas,
   usuarios,
   type EstadoAnteriorCacamba,
@@ -392,6 +393,11 @@ export class MovimentacoesService {
         statusCarga: 'COLETADA',
         materialAtualId: null, // a caçamba só fica sem material quando é coletada
       });
+
+      await tx
+        .update(programacoesColeta)
+        .set({ status: 'CONCLUIDA', concluidaPorMovimentacaoId: criada.id, atualizadoEm: dataHora })
+        .where(and(eq(programacoesColeta.cacambaId, cacamba.id), eq(programacoesColeta.status, 'AGENDADA')));
 
       return { movimentacaoId: criada.id, avisos: r.avisos };
     });

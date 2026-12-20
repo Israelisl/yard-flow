@@ -3,6 +3,7 @@ import {
   pgEnum,
   varchar,
   decimal,
+  date,
   timestamp,
   serial,
   uuid,
@@ -52,6 +53,7 @@ export interface EstadoAnteriorCacamba {
   bloqueada: boolean;
 }
 export const perfilUsuarioEnum = pgEnum('perfil_usuario', ['ADMIN', 'BALANCA', 'CAMPO']);
+export const statusProgramacaoEnum = pgEnum('status_programacao', ['AGENDADA', 'CONCLUIDA', 'CANCELADA']);
 
 // chave_nome() vem da migration 0006: ignora maiúsculas, acentos e espaços repetidos
 const nomeUnico = (tabela: string, nome: AnyPgColumn) =>
@@ -215,6 +217,35 @@ export const movimentacoes = pgTable(
     index('mov_grupo_troca_idx').on(t.grupoTrocaId),
     index('mov_cacamba_data_idx').on(t.cacambaId, t.dataHora),
     index('mov_data_idx').on(t.dataHora),
+  ],
+);
+
+// ───────── Programações de coleta ─────────
+export const programacoesColeta = pgTable(
+  'programacoes_coleta',
+  {
+    id: serial('id').primaryKey(),
+    dataPrevista: date('data_prevista').notNull(),
+    cacambaId: integer('cacamba_id')
+      .notNull()
+      .references(() => cacambas.id),
+    compradoraId: integer('compradora_id')
+      .notNull()
+      .references(() => compradoras.id),
+    status: statusProgramacaoEnum('status').default('AGENDADA').notNull(),
+    observacao: text('observacao'),
+    criadoPorId: integer('criado_por_id')
+      .notNull()
+      .references(() => usuarios.id),
+    criadoEm: timestamp('criado_em', { withTimezone: true }).defaultNow().notNull(),
+    concluidaPorMovimentacaoId: uuid('concluida_por_movimentacao_id').references(() => movimentacoes.id),
+    atualizadoEm: timestamp('atualizado_em', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex('programacoes_cacamba_ativa_uniq')
+      .on(t.cacambaId)
+      .where(sql`${t.status} = 'AGENDADA'`),
+    index('programacoes_data_status_idx').on(t.dataPrevista, t.status),
   ],
 );
 
