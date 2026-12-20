@@ -1,0 +1,150 @@
+import { ConflictException, HttpException, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
+import { eq } from 'drizzle-orm';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { cacambas } from '../../db/schema';
+import { abrirBancoDeTeste } from '../../test-utils/banco-teste';
+import { Cenario, criarCenario } from '../../test-utils/cenario';
+import { criarMovimentacoesService } from '../../test-utils/servicos';
+import { MovimentacoesService } from '../movimentacoes/movimentacoes.service';
+import { ProgramacoesService } from './programacoes.service';
+
+async function esperarErro(
+  promessa: Promise<unknown>,
+  classe: new (...args: never[]) => HttpException,
+  codigo: string,
+) {
+  const erro = await promessa.then(
+    () => {
+      throw new Error('Deveria ter falhado, mas deu certo');
+    },
+    (e: unknown) => e,
+  );
+  expect(erro).toBeInstanceOf(classe);
+  expect((erro as HttpException).getResponse()).toMatchObject({ codigo });
+}
+
+describe('ProgramacoesService — programação diária de coletas (banco de testes)', () => {
+  let banco: Awaited<ReturnType<typeof abrirBancoDeTeste>>;
+  let service: ProgramacoesService;
+  let movimentacoesService: MovimentacoesService;
+  let c: Cenario;
+
+  beforeAll(async () => {
+    banco = await abrirBancoDeTeste();
+    service = new ProgramacoesService(banco.db);
+    movimentacoesService = criarMovimentacoesService(banco.db);
+  });
+  beforeEach(async () => {
+    await banco.limpar();
+    c = await criarCenario(banco.db);
+  });
+  afterAll(() => banco.encerrar());
+
+  it('agenda caçamba cheia desbloqueada e conclui automaticamente ao registrar venda-coleta', async () => {
+    const prog = await service.criar(
+      {
+        cacambaId: c.cacambas.cheia.id,
+        compradoraId: c.compradoras.A.id,
+        dataPrevista: '2026-12-20',
+        observacao: 'Coleta 08h',
+      },
+      c.usuario.id,
+    );
+
+    expect(prog).toMatchObject({
+      dataPrevista: '2026-12-20',
+      status: 'AGENDADA',
+      cacamba: { id: c.cacambas.cheia.id, numero: 'R020' },
+      compradora: { id: c.compradoras.A.id, nome: 'Compradora A' },
+      observacao: 'Coleta 08h',
+    });
+
+    const venda = await movimentacoesService.registrarVendaColeta(
+      {
+        cacambaId: c.cacambas.cheia.id,
+        materialId: c.materiais.material1.id,
+        pesoBrutoKg: 12410,
+      },
+      c.usuario.id,
+    );
+
+    const lista = await service.listar({ dataPrevista: '2026-12-20' });
+    expect(lista).toHaveLength(1);
+    expect(lista[0]).toMatchObject({
+      id: prog.id,
+      status: 'CONCLUIDA',
+      concluidaPorMovimentacaoId: venda.movimentacao.id,
+    });
+  });
+
+  it('recusa caçamba inexistente, vazia, bloqueada ou compradora inativa', async () => {
+    await esperarErro(
+      service.criar({ cacambaId: 999999, compradoraId: c.compradoras.A.id, dataPrevista: '2026-12-20' }, c.usuario.id),
+      NotFoundException,
+      'CACAMBA_NAO_ENCONTRADA',
+    );
+    await esperarErro(
+      service.criar(
+        { cacambaId: c.cacambas.r1.id, compradoraId: c.compradoras.A.id, dataPrevista: '2026-12-20' },
+        c.usuario.id,
+      ),
+      ConflictException,
+      'CACAMBA_NAO_ESTA_CHEIA',
+    );
+
+    await banco.db.update(cacambas).set({ bloqueada: true }).where(eq(cacambas.id, c.cacambas.cheia.id));
+    await esperarErro(
+      service.criar(
+        { cacambaId: c.cacambas.cheia.id, compradoraId: c.compradoras.A.id, dataPrevista: '2026-12-20' },
+        c.usuario.id,
+      ),
+      ConflictException,
+      'CACAMBA_BLOQUEADA_PARA_PROGRAMACAO',
+    );
+
+    await banco.db.update(cacambas).set({ bloqueada: false }).where(eq(cacambas.id, c.cacambas.cheia.id));
+    await esperarErro(
+      service.criar(
+        { cacambaId: c.cacambas.cheia.id, compradoraId: c.compradoras.inativa.id, dataPrevista: '2026-12-20' },
+        c.usuario.id,
+      ),
+      UnprocessableEntityException,
+      'COMPRADORA_INATIVA',
+    );
+  });
+
+  it('permite reagendar após cancelar a programação anterior', async () => {
+    const primeira = await service.criar(
+      { cacambaId: c.cacambas.cheia.id, compradoraId: c.compradoras.A.id, dataPrevista: '2026-12-20' },
+      c.usuario.id,
+    );
+    const cancelada = await service.cancelar(primeira.id);
+    expect(cancelada.status).toBe('CANCELADA');
+
+    const segunda = await service.criar(
+      { cacambaId: c.cacambas.cheia.id, compradoraId: c.compradoras.A.id, dataPrevista: '2026-12-21' },
+      c.usuario.id,
+    );
+    expect(segunda.status).toBe('AGENDADA');
+  });
+
+  it('concorrência: dois agendamentos simultâneos para a mesma caçamba → 1 sucesso e 1 409 CACAMBA_JA_PROGRAMADA', async () => {
+    const resultados = await Promise.allSettled([
+      service.criar(
+        { cacambaId: c.cacambas.cheia.id, compradoraId: c.compradoras.A.id, dataPrevista: '2026-12-20' },
+        c.usuario.id,
+      ),
+      service.criar(
+        { cacambaId: c.cacambas.cheia.id, compradoraId: c.compradoras.A.id, dataPrevista: '2026-12-20' },
+        c.usuario.id,
+      ),
+    ]);
+
+    const sucessos = resultados.filter((r) => r.status === 'fulfilled');
+    const falhas = resultados.filter((r): r is PromiseRejectedResult => r.status === 'rejected');
+    expect(sucessos).toHaveLength(1);
+    expect(falhas).toHaveLength(1);
+    expect(falhas[0].reason).toBeInstanceOf(ConflictException);
+    expect((falhas[0].reason as HttpException).getResponse()).toMatchObject({ codigo: 'CACAMBA_JA_PROGRAMADA' });
+  });
+});

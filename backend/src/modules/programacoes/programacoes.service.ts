@@ -1,0 +1,193 @@
+import { ConflictException, Inject, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
+import { and, asc, desc, eq } from 'drizzle-orm';
+import { DRIZZLE, Database } from '../../db/db.module';
+import { cacambas, compradoras, locais, materiais, programacoesColeta, usuarios } from '../../db/schema';
+import { CriarProgramacaoDto } from './dto/criar-programacao.dto';
+import { ListarProgramacoesQuery } from './dto/listar-programacoes.query';
+
+function erroPgUnico(erro: unknown): boolean {
+  if (!erro || typeof erro !== 'object') return false;
+  const e = erro as { code?: string; cause?: { code?: string } };
+  return e.code === '23505' || e.cause?.code === '23505';
+}
+
+@Injectable()
+export class ProgramacoesService {
+  constructor(@Inject(DRIZZLE) private readonly db: Database) {}
+
+  private consulta() {
+    return this.db
+      .select({
+        id: programacoesColeta.id,
+        dataPrevista: programacoesColeta.dataPrevista,
+        status: programacoesColeta.status,
+        observacao: programacoesColeta.observacao,
+        concluidaPorMovimentacaoId: programacoesColeta.concluidaPorMovimentacaoId,
+        criadoEm: programacoesColeta.criadoEm,
+        cacamba: {
+          id: cacambas.id,
+          numero: cacambas.numero,
+          statusCarga: cacambas.statusCarga,
+        },
+        compradora: {
+          id: compradoras.id,
+          nome: compradoras.nome,
+        },
+        material: {
+          id: materiais.id,
+          nome: materiais.nome,
+        },
+        local: {
+          id: locais.id,
+          nome: locais.nome,
+        },
+        criadoPor: {
+          id: usuarios.id,
+          nome: usuarios.nome,
+        },
+      })
+      .from(programacoesColeta)
+      .innerJoin(cacambas, eq(programacoesColeta.cacambaId, cacambas.id))
+      .innerJoin(compradoras, eq(programacoesColeta.compradoraId, compradoras.id))
+      .innerJoin(usuarios, eq(programacoesColeta.criadoPorId, usuarios.id))
+      .leftJoin(materiais, eq(cacambas.materialAtualId, materiais.id))
+      .leftJoin(locais, eq(cacambas.localId, locais.id));
+  }
+
+  listar(filtro: ListarProgramacoesQuery) {
+    return this.consulta()
+      .where(
+        and(
+          filtro.dataPrevista ? eq(programacoesColeta.dataPrevista, filtro.dataPrevista) : undefined,
+          filtro.status ? eq(programacoesColeta.status, filtro.status) : undefined,
+          filtro.compradoraId ? eq(programacoesColeta.compradoraId, filtro.compradoraId) : undefined,
+        ),
+      )
+      .orderBy(asc(programacoesColeta.dataPrevista), desc(programacoesColeta.id));
+  }
+
+  private async buscarPorId(id: number) {
+    const [linha] = await this.consulta().where(eq(programacoesColeta.id, id));
+    return linha;
+  }
+
+  async criar(dto: CriarProgramacaoDto, usuarioId: number) {
+    let programacaoId: number;
+    try {
+      programacaoId = await this.db.transaction(async (tx) => {
+        const [cacamba] = await tx.select().from(cacambas).where(eq(cacambas.id, dto.cacambaId)).for('update');
+        if (!cacamba) {
+          throw new NotFoundException({
+            statusCode: 404,
+            error: 'Not Found',
+            codigo: 'CACAMBA_NAO_ENCONTRADA',
+            message: `Caçamba ${dto.cacambaId} não encontrada.`,
+          });
+        }
+        if (cacamba.statusCarga !== 'CHEIA_P_VENDA') {
+          throw new ConflictException({
+            statusCode: 409,
+            error: 'Conflict',
+            codigo: 'CACAMBA_NAO_ESTA_CHEIA',
+            message: `A caçamba ${cacamba.numero} não está cheia para venda.`,
+          });
+        }
+        if (cacamba.bloqueada) {
+          throw new ConflictException({
+            statusCode: 409,
+            error: 'Conflict',
+            codigo: 'CACAMBA_BLOQUEADA_PARA_PROGRAMACAO',
+            message: `A caçamba ${cacamba.numero} está bloqueada por divergência de NF e não pode entrar na programação.`,
+          });
+        }
+
+        const [compradora] = await tx.select().from(compradoras).where(eq(compradoras.id, dto.compradoraId));
+        if (!compradora) {
+          throw new UnprocessableEntityException({
+            statusCode: 422,
+            error: 'Unprocessable Entity',
+            codigo: 'COMPRADORA_NAO_ENCONTRADA',
+            message: `Compradora ${dto.compradoraId} não encontrada.`,
+          });
+        }
+        if (!compradora.ativo) {
+          throw new UnprocessableEntityException({
+            statusCode: 422,
+            error: 'Unprocessable Entity',
+            codigo: 'COMPRADORA_INATIVA',
+            message: `A compradora ${compradora.nome} está inativa.`,
+          });
+        }
+
+        const [ativa] = await tx
+          .select({ id: programacoesColeta.id })
+          .from(programacoesColeta)
+          .where(and(eq(programacoesColeta.cacambaId, cacamba.id), eq(programacoesColeta.status, 'AGENDADA')))
+          .limit(1);
+        if (ativa) {
+          throw new ConflictException({
+            statusCode: 409,
+            error: 'Conflict',
+            codigo: 'CACAMBA_JA_PROGRAMADA',
+            message: `A caçamba ${cacamba.numero} já possui uma coleta agendada ativa.`,
+          });
+        }
+
+        const [criada] = await tx
+          .insert(programacoesColeta)
+          .values({
+            dataPrevista: dto.dataPrevista,
+            cacambaId: cacamba.id,
+            compradoraId: compradora.id,
+            status: 'AGENDADA',
+            observacao: dto.observacao ?? null,
+            criadoPorId: usuarioId,
+          })
+          .returning({ id: programacoesColeta.id });
+
+        return criada.id;
+      });
+    } catch (erro) {
+      if (erroPgUnico(erro)) {
+        throw new ConflictException({
+          statusCode: 409,
+          error: 'Conflict',
+          codigo: 'CACAMBA_JA_PROGRAMADA',
+          message: 'Esta caçamba já possui uma coleta agendada ativa.',
+        });
+      }
+      throw erro;
+    }
+
+    return this.buscarPorId(programacaoId);
+  }
+
+  async cancelar(id: number) {
+    await this.db.transaction(async (tx) => {
+      const [prog] = await tx.select().from(programacoesColeta).where(eq(programacoesColeta.id, id)).for('update');
+      if (!prog) {
+        throw new NotFoundException({
+          statusCode: 404,
+          error: 'Not Found',
+          codigo: 'PROGRAMACAO_NAO_ENCONTRADA',
+          message: `Programação ${id} não encontrada.`,
+        });
+      }
+      if (prog.status !== 'AGENDADA') {
+        throw new ConflictException({
+          statusCode: 409,
+          error: 'Conflict',
+          codigo: 'PROGRAMACAO_NAO_ESTA_AGENDADA',
+          message: 'Apenas programações agendadas podem ser canceladas.',
+        });
+      }
+
+      await tx
+        .update(programacoesColeta)
+        .set({ status: 'CANCELADA', atualizadoEm: new Date() })
+        .where(eq(programacoesColeta.id, prog.id));
+    });
+
+    return this.buscarPorId(id);
+  }
+}
