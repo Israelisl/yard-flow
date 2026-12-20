@@ -3,6 +3,7 @@ const PREFIXOS_PERMITIDOS = [
   'dashboard/subcontratadas',
   'cacambas',
   'movimentacoes',
+  'programacoes',
   'locais',
   'materiais',
   'subcontratadas',

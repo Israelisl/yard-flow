@@ -11,6 +11,7 @@ const ITENS_NAV = [
   { href: '/dashboard', label: 'Painel' },
   { href: '/cacambas', label: 'Caçambas' },
   { href: '/movimentacoes', label: 'Movimentações' },
+  { href: '/programacoes', label: 'Programações' },
 ];
 
 export function AppShell({ usuario, children }: { usuario: Usuario; children: React.ReactNode }) {
