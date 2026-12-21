@@ -27,8 +27,9 @@
   --info: #1d4ed8;
   --info-bg: #eaf1fe;
 
-  --radius-sm: 2px;
-  --radius-md: 4px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-input: 2px;
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -155,6 +156,7 @@ h2 {
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   *,
   *::before,
   *::after {
@@ -359,6 +361,116 @@ h2 {
 .theme-btn-ativo:hover {
   background: var(--accent-hover);
   color: var(--accent-contrast);
+}
+
+.theme-toggle-compacto {
+  border-radius: 999px;
+}
+
+.theme-btn-compacto {
+  min-width: 30px;
+  min-height: 28px;
+  padding: 0 7px;
+}
+
+.header-acoes-conta {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.btn-menu-conta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.btn-menu-conta:hover {
+  background: var(--surface-subtle);
+}
+
+.btn-menu-conta-ativo {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.conta-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  min-width: 210px;
+  padding: var(--space-2);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 40;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+}
+
+.conta-menu[hidden] {
+  display: none;
+}
+
+.conta-menu-usuario {
+  padding: var(--space-2) var(--space-3);
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border);
+  margin-bottom: var(--space-1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.conta-menu-item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  text-decoration: none;
+  font-size: 0.9rem;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.conta-menu-item:hover {
+  background: var(--surface-subtle);
+}
+
+.conta-menu-item-ativo {
+  color: var(--accent);
+  font-weight: 600;
+  background: var(--surface-subtle);
+}
+
+.conta-menu-sep {
+  height: 1px;
+  background: var(--border);
+  margin: var(--space-1) 0;
+}
+
+.conta-menu-sair {
+  color: var(--danger);
 }
 
 /* Landing — Hero Full-Bleed (100% largura, estilo Flexport sem caixa fosca), Faixa de Resumo e Fluxo Editorial */
@@ -633,6 +745,7 @@ h2 {
   from {
     clip-path: inset(0 100% 0 0);
   }
+
   to {
     clip-path: inset(0 0 0 0);
   }
@@ -643,6 +756,7 @@ h2 {
     transform: translateX(80px);
     opacity: 0;
   }
+
   to {
     transform: translateX(0);
     opacity: 1;
@@ -654,6 +768,7 @@ h2 {
     transform: scale(1.16);
     opacity: 0.2;
   }
+
   to {
     transform: scale(1);
     opacity: 1;
@@ -664,6 +779,7 @@ h2 {
   from {
     clip-path: inset(100% 0 0 0);
   }
+
   to {
     clip-path: inset(0 0 0 0);
   }
@@ -932,7 +1048,7 @@ h2 {
   min-height: var(--touch-min);
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-input);
   background: var(--surface);
   color: var(--text);
   font: inherit;
@@ -1190,6 +1306,7 @@ h2 {
     opacity: 0;
     transform: scale(0.94);
   }
+
   to {
     opacity: 1;
     transform: scale(1);
@@ -1408,6 +1525,7 @@ h2 {
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   .fab-topo-wrap,
   .fab-consulta-snap,
   .fab-tooltip,
@@ -1694,6 +1812,7 @@ h2 {
 }
 
 @media (max-width: 960px) {
+
   .fluxo-secao,
   .fluxo-secao-invertida,
   .chat-demo-grid {
@@ -1707,6 +1826,7 @@ h2 {
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   .fluxo-foto-anim-01,
   .fluxo-foto-anim-02,
   .fluxo-foto-anim-03,
@@ -2042,6 +2162,7 @@ h2 {
 }
 
 @media (max-width: 960px) {
+
   .perfil-linha,
   .perfil-linha-invertida {
     grid-template-columns: 1fr;
@@ -2061,6 +2182,7 @@ h2 {
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   .impede-painel,
   .perfil-sublinhado,
   .perfil-foto,
