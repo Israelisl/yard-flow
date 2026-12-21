@@ -1,20 +1,37 @@
-import { Injectable } from '@nestjs/common';
-import { and, asc, count, desc, eq } from 'drizzle-orm';
-import { cacambas, locais, materiais, statusCargaEnum, subcontratadas, transportadoras } from '../../db/schema';
+import { Injectable, UnprocessableEntityException } from '@nestjs/common';
+import { and, asc, count, desc, eq, isNull, lte, notExists } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
+import {
+  cacambas,
+  compradoras,
+  configuracoesEmpresa,
+  locais,
+  materiais,
+  movimentacoes,
+  programacoesColeta,
+  statusCargaEnum,
+  subcontratadas,
+  transportadoras,
+} from '../../db/schema';
 import { TenantDbService } from '../../db/tenant-db.service';
+import type { UsuarioAutenticado } from '../auth/auth.types';
+import { MotoristaMascaraService } from '../configuracoes/motorista-mascara.service';
 
 const ordemNatural = new Intl.Collator('pt-BR', { numeric: true, sensitivity: 'base' });
 
 @Injectable()
 export class DashboardService {
-  constructor(private readonly tenantDb: TenantDbService) {}
+  constructor(
+    private readonly tenantDb: TenantDbService,
+    private readonly motoristaMascara: MotoristaMascaraService,
+  ) {}
 
   async resumo(proprietarioId?: number) {
     // o filtro por proprietário entra no JOIN (e não no WHERE) para locais e subcontratadas
     // vazios continuarem aparecendo com quantidade 0
     const doProprietario = proprietarioId ? eq(cacambas.proprietarioId, proprietarioId) : undefined;
 
-    const [status, [{ bloqueadas }], locaisQtd, subsQtd, cheias, donos] = await this.tenantDb.emTransacao((tx) =>
+    const [status, [{ bloqueadas }], locaisQtd, subsQtd, cheias, donos, [cfg]] = await this.tenantDb.emTransacao((tx) =>
       Promise.all([
         tx
           .select({ status: cacambas.statusCarga, quantidade: count() })
@@ -56,10 +73,16 @@ export class DashboardService {
           .where(proprietarioId ? eq(transportadoras.id, proprietarioId) : undefined)
           .groupBy(transportadoras.id)
           .orderBy(asc(transportadoras.nome)),
+
+        tx
+          .select({ comparacaoPesoAtiva: configuracoesEmpresa.comparacaoPesoAtiva })
+          .from(configuracoesEmpresa)
+          .limit(1),
       ]),
     );
 
-    // todos os status aparecem, mesmo os que não têm nenhuma caçamba
+    const comparacaoPesoAtiva = cfg?.comparacaoPesoAtiva ?? true;
+
     const porStatus = Object.fromEntries(statusCargaEnum.enumValues.map((s) => [s, 0])) as Record<
       (typeof statusCargaEnum.enumValues)[number],
       number
@@ -70,7 +93,8 @@ export class DashboardService {
 
     return {
       total: status.reduce((soma, s) => soma + s.quantidade, 0),
-      bloqueadas,
+      bloqueadas: comparacaoPesoAtiva ? bloqueadas : 0,
+      comparacaoPesoAtiva,
       porStatus,
       porLocal: locaisQtd,
       subcontratadas: {
@@ -126,7 +150,6 @@ export class DashboardService {
             quantidade: g.cacambas.length,
             cacambas: g.cacambas.sort(ordemNatural.compare),
           }))
-
           .sort(
             (a, b) =>
               Number(a.materialId === null) - Number(b.materialId === null) ||
@@ -143,5 +166,147 @@ export class DashboardService {
       .sort((a, b) => b.total - a.total || a.nome.localeCompare(b.nome, 'pt-BR'));
 
     return { total: linhas.length, subcontratadas: itens };
+  }
+
+  /** Dashboard 3 e consulta do chat: caçambas paradas há mais de N dias (com teto configurável por empresa). */
+  async cacambasParadas(diasSolicitados?: number) {
+    return this.tenantDb.emTransacao(async (tx) => {
+      const [cfg] = await tx
+        .select({
+          diasCacambaParada: configuracoesEmpresa.diasCacambaParada,
+          tetoDiasParada: configuracoesEmpresa.tetoDiasParada,
+        })
+        .from(configuracoesEmpresa)
+        .limit(1);
+
+      const tetoDiasParada = cfg?.tetoDiasParada ?? 90;
+      const dias = diasSolicitados ?? cfg?.diasCacambaParada ?? 15;
+
+      if (!Number.isInteger(dias) || dias < 1 || dias > tetoDiasParada) {
+        throw new UnprocessableEntityException({
+          message: `O parâmetro de dias deve ficar entre 1 e o teto da empresa (${tetoDiasParada}).`,
+          codigo: 'DIAS_PARADA_ACIMA_TETO',
+        });
+      }
+
+      const corte = new Date(Date.now() - dias * 24 * 60 * 60 * 1000);
+      const itens = await tx
+        .select({
+          numero: cacambas.numero,
+          statusCarga: cacambas.statusCarga,
+          local: locais.nome,
+          unidadeExterna: subcontratadas.nome,
+          material: materiais.nome,
+          ultimaAtualizacao: cacambas.dataAtualizacao,
+        })
+        .from(cacambas)
+        .leftJoin(locais, eq(cacambas.localId, locais.id))
+        .leftJoin(subcontratadas, eq(cacambas.subcontratadaId, subcontratadas.id))
+        .leftJoin(materiais, eq(cacambas.materialAtualId, materiais.id))
+        .where(lte(cacambas.dataAtualizacao, corte))
+        .orderBy(asc(cacambas.dataAtualizacao))
+        .limit(100);
+
+      return { dias, tetoDiasParada, total: itens.length, itens };
+    });
+  }
+
+  /** Métrica compartilhada: coletas programadas em aberto. */
+  async coletasProgramadas() {
+    const itens = await this.tenantDb.emTransacao((tx) =>
+      tx
+        .select({
+          id: programacoesColeta.id,
+          dataPrevista: programacoesColeta.dataPrevista,
+          cacamba: cacambas.numero,
+          compradora: compradoras.nome,
+          observacao: programacoesColeta.observacao,
+        })
+        .from(programacoesColeta)
+        .innerJoin(cacambas, eq(programacoesColeta.cacambaId, cacambas.id))
+        .innerJoin(compradoras, eq(programacoesColeta.compradoraId, compradoras.id))
+        .where(eq(programacoesColeta.status, 'AGENDADA'))
+        .orderBy(asc(programacoesColeta.dataPrevista), asc(cacambas.numero))
+        .limit(100),
+    );
+    return { total: itens.length, itens };
+  }
+
+  /** Métrica compartilhada: vendas/coletas sem NF preenchida (não estornadas), com motorista mascarado para AUDITOR. */
+  async coletadasSemNfVenda(usuario: Pick<UsuarioAutenticado, 'perfil' | 'tenantId'>) {
+    const estornos = alias(movimentacoes, 'estornos_nf');
+    const brutos = await this.tenantDb.emTransacao((tx) =>
+      tx
+        .select({
+          id: movimentacoes.id,
+          dataHora: movimentacoes.dataHora,
+          cacamba: cacambas.numero,
+          material: materiais.nome,
+          pesoLiquidoKg: movimentacoes.pesoLiquidoKg,
+          motorista: movimentacoes.motorista,
+          justificativa: movimentacoes.justificativa,
+          observacao: movimentacoes.observacao,
+        })
+        .from(movimentacoes)
+        .innerJoin(cacambas, eq(movimentacoes.cacambaId, cacambas.id))
+        .leftJoin(materiais, eq(movimentacoes.materialId, materiais.id))
+        .where(
+          and(
+            eq(movimentacoes.tipoOperacao, 'VENDA_COLETA'),
+            isNull(movimentacoes.numeroNf),
+            notExists(
+              tx.select({ id: estornos.id }).from(estornos).where(eq(estornos.estornaMovimentacaoId, movimentacoes.id)),
+            ),
+          ),
+        )
+        .orderBy(desc(movimentacoes.dataHora))
+        .limit(100),
+    );
+
+    const itens = await this.motoristaMascara.aplicarEmRegistros(usuario, brutos);
+    return { total: itens.length, itens };
+  }
+
+  /** Dashboard 4: pendências operacionais consolidadas (programações, vendas sem NF e bloqueios quando comparação ativa). */
+  async pendenciasOperacionais(usuario: Pick<UsuarioAutenticado, 'perfil' | 'tenantId'>) {
+    const [programadas, semNf, cfgRes] = await Promise.all([
+      this.coletasProgramadas(),
+      this.coletadasSemNfVenda(usuario),
+      this.tenantDb.emTransacao((tx) =>
+        tx
+          .select({ comparacaoPesoAtiva: configuracoesEmpresa.comparacaoPesoAtiva })
+          .from(configuracoesEmpresa)
+          .limit(1),
+      ),
+    ]);
+
+    const comparacaoPesoAtiva = cfgRes[0]?.comparacaoPesoAtiva ?? true;
+    const bloqueadas = comparacaoPesoAtiva
+      ? await this.tenantDb.emTransacao((tx) =>
+          tx
+            .select({
+              numero: cacambas.numero,
+              local: locais.nome,
+              material: materiais.nome,
+              dataAtualizacao: cacambas.dataAtualizacao,
+            })
+            .from(cacambas)
+            .leftJoin(locais, eq(cacambas.localId, locais.id))
+            .leftJoin(materiais, eq(cacambas.materialAtualId, materiais.id))
+            .where(eq(cacambas.bloqueada, true))
+            .orderBy(asc(cacambas.dataAtualizacao))
+            .limit(50),
+        )
+      : [];
+
+    return {
+      coletasProgramadas: programadas,
+      coletadasSemNfVenda: semNf,
+      divergenciasNf: {
+        oculto: !comparacaoPesoAtiva,
+        total: bloqueadas.length,
+        itens: bloqueadas,
+      },
+    };
   }
 }
