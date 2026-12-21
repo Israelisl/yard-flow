@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="256" height="256" role="img" aria-label="Yard Flow símbolo">
+  <title>Yard Flow símbolo</title>
+  <defs></defs>
+  <rect width="64" height="64" fill="#1B2024"/>
+  <path d="M13.00,10.00 L55.00,10.00 L54.20,19.00 L13.80,19.00Z" fill="#E8590C"/>
+    <path d="M10.07,22.00 L49.93,22.00 L49.13,31.00 L10.87,31.00Z" fill="#F3F1EC"/>
+    <path d="M7.13,34.00 L44.87,34.00 L44.07,43.00 L7.93,43.00Z" fill="#F3F1EC"/>
+    <path d="M4.20,46.00 L39.80,46.00 L39.00,55.00 L5.00,55.00Z" fill="#F3F1EC"/>
+</svg>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="256" height="256" role="img" aria-label="Yard Flow">
+  <title>Yard Flow</title>
+  <defs></defs>
+  
+  <rect width="64" height="64" rx="10" fill="#1B2024"/>
+  <g transform="translate(0,-3.3) scale(1.12)"><path d="M11.00,9.00 L53.00,9.00 L51.89,22.00 L12.11,22.00Z" fill="#E8590C"/>
+    <path d="M7.45,26.00 L46.55,26.00 L45.45,39.00 L8.55,39.00Z" fill="#F3F1EC"/>
+    <path d="M3.89,43.00 L40.11,43.00 L39.00,56.00 L5.00,56.00Z" fill="#F3F1EC"/></g>
+</svg>
