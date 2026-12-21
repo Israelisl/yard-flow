@@ -92,6 +92,13 @@
       "when": 1797822309849,
       "tag": "0012_modelo_multitenant_e_perfis",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797824023106,
+      "tag": "0013_rls_isolamento_por_empresa",
+      "breakpoints": true
     }
   ]
 }
