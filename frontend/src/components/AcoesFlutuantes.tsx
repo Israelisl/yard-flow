@@ -18,7 +18,6 @@ interface RespostaConsulta {
   ferramenta: string;
   bloqueada: boolean;
   resposta: string;
-  dados: unknown;
 }
 
 interface MensagemChat {
@@ -28,14 +27,28 @@ interface MensagemChat {
   ferramenta?: string;
   bloqueada?: boolean;
   erro?: boolean;
-  dados?: unknown;
 }
+
+const ROTULOS_FERRAMENTA: Record<string, string> = {
+  RESUMO_GERAL: 'Resumo geral',
+  CACAMBAS_BLOQUEADAS: 'Bloqueadas por NF',
+  MAIS_TEMPO_FORA: 'Há mais tempo fora',
+  ESTOQUE_EXTERNO: `Estoque em ${VOCABULARIO.unidadesExternasMin}`,
+  CACAMBAS_VAZIAS: 'Caçambas vazias',
+  CACAMBAS_CHEIAS: 'Cheias para venda',
+  COLETAS_PROGRAMADAS: 'Coletas programadas',
+  PARADAS_HA_MAIS_DE_N_DIAS: 'Paradas há mais dias',
+  COLETADAS_SEM_NF_VENDA: 'Coletadas sem NF de venda',
+};
 
 const SUGESTOES_RAPIDAS = [
   'Resumo geral das caçambas',
   'Caçambas bloqueadas por NF',
   `Estoque em ${VOCABULARIO.unidadesExternasMin}`,
   'Caçambas há mais tempo fora',
+  'Quais coletas estão programadas?',
+  'Caçambas paradas há mais de 15 dias',
+  'Coletadas sem NF de venda',
 ];
 
 function calcularCantoMaisProximo(xCentro: number, yCentro: number): Canto {
@@ -252,7 +265,6 @@ export function AcoesFlutuantes() {
         texto: res.dados.resposta,
         ferramenta: res.dados.ferramenta,
         bloqueada: res.dados.bloqueada,
-        dados: res.dados.dados,
       },
     ]);
   }
@@ -377,25 +389,10 @@ export function AcoesFlutuantes() {
                               : 'chat-msg chat-msg-bot'
                         }
                       >
-                        {m.ferramenta && !m.bloqueada ? (
-                          <span className="mono chat-msg-tag">{m.ferramenta}</span>
+                        {m.ferramenta && !m.bloqueada && ROTULOS_FERRAMENTA[m.ferramenta] ? (
+                          <span className="mono chat-msg-tag">{ROTULOS_FERRAMENTA[m.ferramenta]}</span>
                         ) : null}
                         <p style={{ margin: 0 }}>{m.texto}</p>
-                        {m.autor === 'sistema' &&
-                        !m.bloqueada &&
-                        !m.erro &&
-                        m.dados !== undefined &&
-                        m.dados !== null ? (
-                          <details style={{ marginTop: '8px' }}>
-                            <summary
-                              className="mono"
-                              style={{ cursor: 'pointer', fontSize: '0.75rem', color: 'var(--text-muted)' }}
-                            >
-                              Ver dados (JSON)
-                            </summary>
-                            <pre className="mono chat-msg-json">{JSON.stringify(m.dados, null, 2)}</pre>
-                          </details>
-                        ) : null}
                       </div>
                     ))}
                     {enviando ? (
@@ -404,7 +401,37 @@ export function AcoesFlutuantes() {
                           Consultando...
                         </span>
                       </div>
-                    ) : null}
+                    ) : (
+                      <div style={{ marginTop: '8px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <span className="mono" style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                            Outras perguntas
+                          </span>
+                          <button
+                            type="button"
+                            className="chat-chip"
+                            style={{ padding: '4px 10px', fontSize: '0.75rem' }}
+                            onClick={() => setMensagens([])}
+                          >
+                            Voltar às perguntas
+                          </button>
+                        </div>
+                        <div className="chat-consulta-chips">
+                          {SUGESTOES_RAPIDAS.slice(0, 4).map((sug) => (
+                            <button
+                              key={sug}
+                              type="button"
+                              className="chat-chip"
+                              style={{ padding: '5px 10px', fontSize: '0.75rem' }}
+                              disabled={enviando || autenticado === null}
+                              onClick={() => void enviarPergunta(sug)}
+                            >
+                              {sug}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                     <div ref={fimListaRef} />
                   </div>
                 )}
