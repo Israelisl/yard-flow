@@ -108,7 +108,7 @@ export default function ConfiguracoesPage() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
       <div>
-        <h1 style={{ margin: 0, fontSize: '1.5rem' }}>Configurações da empresa</h1>
+        <h1 className="page-title">Configurações da empresa</h1>
         <p style={{ margin: '4px 0 0', color: 'var(--text-muted)' }}>
           Ajuste rótulos cosméticos dos perfis, tolerância de peso, dias de alerta de parada e visibilidade do
           motorista para o auditor.

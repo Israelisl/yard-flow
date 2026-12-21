@@ -61,7 +61,7 @@ export default function CacambasPage() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
         <div>
-          <h1 style={{ margin: 0, fontSize: '1.5rem' }}>Caçambas</h1>
+          <h1 className="page-title">Caçambas</h1>
           <p style={{ margin: '4px 0 0', color: 'var(--text-muted)' }}>
             Situação, localização, material atual e bloqueios de todas as caçambas.
           </p>

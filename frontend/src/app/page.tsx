@@ -234,6 +234,7 @@ export default async function HomePage() {
           style={{
             borderTop: '1px solid var(--border)',
             paddingTop: '16px',
+            paddingBottom: '56px',
             display: 'flex',
             flexWrap: 'wrap',
             justifyContent: 'space-between',

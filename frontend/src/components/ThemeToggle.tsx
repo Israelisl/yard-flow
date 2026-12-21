@@ -30,7 +30,7 @@ export function ThemeToggle({ compacto = false }: { compacto?: boolean } = {}) {
     window.localStorage.setItem(CHAVE_TEMA, novo);
   }
 
-  const tamanhoIcone = compacto ? 13 : 18;
+  const tamanhoIcone = compacto ? 13 : 15;
   const classeGrupo = compacto ? 'theme-toggle theme-toggle-compacto' : 'theme-toggle';
   const classeBase = compacto ? 'theme-btn theme-btn-compacto' : 'theme-btn';
 
