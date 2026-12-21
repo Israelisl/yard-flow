@@ -8,11 +8,13 @@ import {
   empresas,
   locais,
   materiais,
+  sessoes,
   subcontratadas,
   transportadoras,
   usuarios,
 } from '../db/schema';
 import { hashSenha } from '../modules/auth/senha';
+import { hashTokenSessao } from '../modules/auth/sessao-token';
 
 export const EMPRESA_DE_TESTE = EMPRESA_DEMO_CODIGO;
 export const EMAIL_DE_TESTE = 'admin@teste.local';
@@ -23,7 +25,7 @@ const hashDaSenha = () => (hashDeTeste ??= hashSenha(SENHA_DE_TESTE));
 
 type NovaCacamba = typeof cacambas.$inferInsert;
 
-export async function criarCenario(db: Database) {
+export async function criarCenario(db: Database, tokenSessao?: string) {
   const [empresa] = await db
     .insert(empresas)
     .values({
@@ -44,6 +46,15 @@ export async function criarCenario(db: Database) {
       perfil: 'ADMIN',
     })
     .returning();
+
+  if (tokenSessao) {
+    await db.insert(sessoes).values({
+      tenantId: empresa.id,
+      usuarioId: usuario.id,
+      tokenHash: hashTokenSessao(tokenSessao),
+      expiraEm: new Date(Date.now() + 12 * 60 * 60 * 1000),
+    });
+  }
 
   const tenantId = empresa.id;
 

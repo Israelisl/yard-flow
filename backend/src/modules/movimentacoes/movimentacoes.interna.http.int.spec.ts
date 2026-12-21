@@ -33,7 +33,7 @@ describe('API de movimentações — movimentação interna (HTTP, banco de test
   });
   beforeEach(async () => {
     await banco.limpar();
-    c = await criarCenario(banco.db);
+    c = await criarCenario(banco.db, tokenAdmin);
   });
   afterAll(async () => {
     await app?.close();

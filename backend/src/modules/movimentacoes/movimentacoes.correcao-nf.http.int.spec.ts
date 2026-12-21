@@ -29,7 +29,7 @@ describe('API de movimentações — correção de NF (HTTP, banco de testes)', 
   });
   beforeEach(async () => {
     await banco.limpar();
-    c = await criarCenario(banco.db);
+    c = await criarCenario(banco.db, token);
   });
   afterAll(async () => {
     await app?.close();
