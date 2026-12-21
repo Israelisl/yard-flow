@@ -14,6 +14,7 @@ import { PerfisGuard } from './modules/auth/perfis.guard';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { HealthModule } from './modules/health/health.module';
 import { SubcontratadasModule } from './modules/subcontratadas/subcontratadas.module';
+import { SuporteModule } from './modules/suporte/suporte.module';
 import { LocaisModule } from './modules/locais/locais.module';
 import { MateriaisModule } from './modules/materiais/materiais.module';
 import { CompradorasModule } from './modules/compradoras/compradoras.module';
@@ -50,6 +51,7 @@ import { UsuariosModule } from './modules/usuarios/usuarios.module';
     ProgramacoesModule,
     RelatoriosModule,
     SheetsMirrorModule,
+    SuporteModule,
     UsuariosModule,
   ],
   providers: [

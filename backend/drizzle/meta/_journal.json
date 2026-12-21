@@ -134,6 +134,13 @@
       "when": 1797872706436,
       "tag": "0018_exportacao_cofre_e_fila_espelho",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797874079288,
+      "tag": "0019_suporte_e_feedback",
+      "breakpoints": true
     }
   ]
 }

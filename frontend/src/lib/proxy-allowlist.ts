@@ -1,6 +1,10 @@
 const PREFIXOS_PERMITIDOS = [
   'dashboard/resumo',
   'dashboard/subcontratadas',
+  'dashboard/paradas',
+  'dashboard/pendencias-operacionais',
+  'configuracoes',
+  'suporte',
   'cacambas',
   'movimentacoes',
   'programacoes',

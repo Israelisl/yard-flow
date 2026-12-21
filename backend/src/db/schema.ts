@@ -590,6 +590,37 @@ export const filaEspelhoPlanilha = pgTable(
   ],
 );
 
+// ───────── Suporte e feedback por empresa (protegida por FORCE RLS) ─────────
+export const suporteRegistros = pgTable(
+  'suporte_registros',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => empresas.id),
+    autorUsuarioId: integer('autor_usuario_id').notNull(),
+    tipo: varchar('tipo', { length: 20 }).notNull(),
+    prioridade: varchar('prioridade', { length: 20 }).default('NORMAL').notNull(),
+    status: varchar('status', { length: 20 }).default('ABERTO').notNull(),
+    assunto: varchar('assunto', { length: 120 }).notNull(),
+    mensagem: text('mensagem').notNull(),
+    requestId: varchar('request_id', { length: 64 }),
+    criadoEm: timestamp('criado_em', { withTimezone: true }).defaultNow().notNull(),
+    atualizadoEm: timestamp('atualizado_em', { withTimezone: true })
+      .defaultNow()
+      .notNull()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.tenantId, t.autorUsuarioId],
+      foreignColumns: [usuarios.tenantId, usuarios.id],
+      name: 'suporte_registros_tenant_autor_fk',
+    }),
+    index('suporte_registros_tenant_tipo_idx').on(t.tenantId, t.tipo, t.criadoEm),
+  ],
+);
+
 // ───────── Relations ─────────
 export const transportadorasRelations = relations(transportadoras, ({ many }) => ({
   compradoras: many(compradoras),
