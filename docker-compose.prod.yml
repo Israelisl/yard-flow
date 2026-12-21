@@ -1,8 +1,23 @@
 services:
+  wal-init:
+    image: postgres:16-alpine
+    container_name: yard-flow-wal-init
+    user: "0:0"
+    restart: "no"
+    command:
+      - sh
+      - -c
+      - mkdir -p /var/lib/postgresql/wal_archive && chown -R postgres:postgres /var/lib/postgresql/wal_archive && chmod 700 /var/lib/postgresql/wal_archive
+    volumes:
+      - postgres_wal_archive:/var/lib/postgresql/wal_archive
+
   postgres:
     image: postgres:16-alpine
     container_name: yard-flow-db-prod
     restart: unless-stopped
+    depends_on:
+      wal-init:
+        condition: service_completed_successfully
     environment:
       POSTGRES_USER: ${POSTGRES_ADMIN_USER:?defina POSTGRES_ADMIN_USER}
       POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?defina POSTGRES_ADMIN_PASSWORD}

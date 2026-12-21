@@ -1,57 +1,65 @@
 # Operação em Produção, Backup e Recuperação
 
-Guia operacional agnóstico de provedor para sair do ambiente local antes da entrada do primeiro cliente real.
+**Status atual:** o sistema opera em **modo local** (sem VPS e sem venda por enquanto). Este guia de produção está **preparado, não validado em nuvem**. Provedor de VPS, TLS externo, bucket imutável e revisão jurídica são gatilhos para quando houver primeiro cliente real.
 
-## 1. Objetivos de recuperação (RPO e RTO)
+## 1. Objetivos reais de recuperação (RPO e RTO)
 
-- **RPO (perda máxima tolerada):** até **15 minutos**, garantido pelo arquivamento contínuo de WAL (`archive_mode=on`, `archive_timeout=300`) somado ao backup base diário criptografado.
-- **RTO (tempo máximo de restauração):** até **4 horas**, cobrindo provisionamento de nova VPS em São Paulo, restauração do backup base, aplicação de WALs até o ponto desejado, conferência de contagens por tabela e reativação do tráfego HTTPS.
+- **RPO no modo local (atual):** **24 horas** (intervalo do backup base diário). O arquivamento de WAL no mesmo disco protege contra erro lógico (PITR), mas não contra perda física do disco.
+- **Pré-requisito obrigatório antes de entrar dado real do trabalho:** ativar o agendamento de `infra/scripts/enviar-wal.sh` a cada 5 minutos copiando apenas WALs novos para um **segundo local** (outro disco, Drive montado ou bucket S3), sem apagar nem sobrescrever. Só com esse envio contínuo fora do host o RPO passa a ser de até **15 minutos**.
+- **RTO (tempo máximo de restauração):** até **4 horas**, cobrindo subida de ambiente limpo, restauração do backup base com `age`, aplicação de WALs até o ponto desejado e conferência de contagens por tabela.
 
-## 2. Requisitos mínimos da infraestrutura
+## 2. Sequência de inicialização em PostgreSQL limpo (sem `init` fixo)
 
-- **Região:** VPS em São Paulo (provedor e bucket da segunda cópia escolhidos antes da entrada do primeiro cliente).
-- **TLS obrigatório:** proxy reverso (Caddy/Nginx) ou Tailscale servindo HTTPS na borda, com `COOKIE_SECURE=true` no frontend (`__Host-` ativo).
-- **`TRUST_PROXY`:** configurar com o número inteiro exato de saltos confiáveis até a API (nunca `true`). Sem proxy na frente, usar `0`. Quando o navegador fala com o proxy reverso e este fala com o BFF Next.js, configurar o salto exato e garantir que o proxy sobrescreva `X-Forwarded-For`.
-- **Banco fechado:** PostgreSQL escutando exclusivamente em `127.0.0.1:5432` (conforme `docker-compose.prod.yml`), nunca exposto na internet.
-- **Segredos fora do repositório:** injetados via arquivo de ambiente restrito (`chmod 600`) fora do Git ou gerenciador de segredos do provedor.
-- **Migrações explícitas:** nenhum container executa `db:migrate` no boot. Toda migração roda manualmente com o usuário de migração antes da subida da nova versão.
+O `docker-compose.prod.yml` não monta `docker/postgres/init` nem roda migrações no boot. Em um banco limpo, executar nesta ordem exata (senhas sempre por variável de ambiente, nunca em `argv`):
 
-## 3. Backup base, WAL e segunda cópia imutável
+```bash
+# 1. Criar roles yard_flow_app e yard_flow_manutencao
+docker compose -f docker-compose.prod.yml run --rm \
+  -e DATABASE_URL_MIGRACAO -e SENHA_ROLE_APP -e SENHA_ROLE_MANUTENCAO \
+  api node dist/db/cli/roles.js
 
-- **Diário:** agendar `infra/scripts/backup-criptografado.sh` via cron/systemd timer com `BACKUP_PASSPHRASE` fora do repositório e `BACKUP_S3_URI` apontando para bucket externo com política de retenção/imutabilidade.
-- **Credencial da VPS:** deve ter apenas permissão de escrita (`s3:PutObject`, `s3:ListBucket`) no bucket de backup, sem `s3:DeleteObject` nem `s3:DeleteObjectVersion`.
-- **Faxina de sessões:** agendar `backend/src/db/faxina-sessoes.ts` com a role dedicada `yard_flow_manutencao` (restrita por RLS a sessões revogadas/expiradas há mais de 30 dias).
+# 2. Aplicar migrações Drizzle (com role admin)
+docker compose -f docker-compose.prod.yml run --rm \
+  -e DATABASE_URL_MIGRACAO \
+  api node dist/db/migrar.js
 
-## 4. Monitoramento externo e alertas no celular
+# 3. Provisionar empresa e administrador inicial (imprime senha temporária de 72h uma única vez)
+docker compose -f docker-compose.prod.yml run --rm \
+  -e DATABASE_URL_MIGRACAO \
+  api node dist/db/cli/provisionar-empresa.js \
+    --codigo demo --nome "Empresa Demo" --admin-nome "Admin Demo" --admin-email admin@exemplo.local
+```
 
-- Configurar checagem externa de disponibilidade em `GET /api/health` (intervalo de 1 a 5 minutos) com notificação push no celular em caso de falha consecutiva.
-- Configurar alerta de uso de disco (> 80%) na VPS e alerta de ausência de backup diário com notificação no celular.
+Outras CLIs compiladas disponíveis em `dist/db/cli/`: `suspender-empresa.js`, `reativar-empresa.js`, `redefinir-admin.js`, `faxina-sessoes.js` (usa `DATABASE_URL_MANUTENCAO`) e `suporte-dono.js`.
 
-## 5. Procedimento de rollback
+## 3. Permissões de WAL e verificação de arquivamento
 
-1. Parar o tráfego de escrita ou manter a imagem anterior pronta (`docker compose -f docker-compose.prod.yml up -d --no-build`).
-2. Reverter a tag da imagem de `api` e `web` para a versão anterior estável.
-3. Validar `GET /api/health` e login de fumaça na empresa vitrine (empresa 0).
-4. Se a release incluiu migração de banco incompatível, restaurar o backup anterior via PITR em vez de editar tabelas manualmente em produção.
+- O serviço `wal-init` ajusta o dono `postgres:postgres` no volume `postgres_wal_archive` antes da subida do `postgres` (`condition: service_completed_successfully`).
+- Conferência periódica obrigatória do arquivamento de WAL:
 
-## 6. Restauração em banco limpo, PITR e restauração de uma empresa só
+```sql
+SELECT archived_count, failed_count, last_archived_wal, last_failed_wal
+FROM pg_stat_archiver;
+```
 
-### 6.1 Banco limpo e PITR
+`archived_count` deve subir após `SELECT pg_switch_wal();` e `failed_count` deve permanecer `0`.
 
-1. Executar `infra/scripts/restaurar-banco.sh <arquivo.tar.gz.enc> <pgdata_limpo>`.
-2. Para PITR, informar `WAL_ARCHIVE_DIR` e `RECOVERY_TARGET_TIME` (UTC) antes da alteração indesejada.
-3. Subir um container PostgreSQL isolado apontando para `<pgdata_limpo>` e conferir a contagem por tabela (`empresas`, `usuarios`, `cacambas`, `movimentacoes`, `programacoes`, `auditoria`).
+## 4. Backup autenticado com `age` e envio de WAL
 
-### 6.2 Restauração de uma única empresa (isolada)
+- **Criptografia autenticada (`age`):** gerar o par de chaves com `age-keygen -o chave-privada.txt`. Apenas a **chave pública** (`age1...`) vai para o servidor em `BACKUP_AGE_PUBLIC_KEY`. A **chave privada** fica offline fora do PC/servidor. **Perder a chave privada equivale a perder definitivamente o backup.**
+- **Backup base diário:** `infra/scripts/backup-criptografado.sh` gera `base_YYYYMMDDTHHMMSSZ.tar.gz.age` com `pg_basebackup | age -r`.
+- **Envio de WAL (a cada 5 min):** `infra/scripts/enviar-wal.sh` copia apenas WALs novos para `WAL_DESTINO` sem sobrescrever nem apagar.
 
-1. Restaurar o backup (ou PITR) em um banco **isolado**, nunca direto sobre o banco de produção.
-2. Exportar apenas os registros da `tenant_id` alvo (respeitando ordem das chaves estrangeiras compostas `(tenant_id, id)`).
-3. Validar contagens e integridade referencial no ambiente isolado antes de qualquer importação controlada.
+## 5. Requisitos de nuvem (gatilho: primeiro cliente real)
 
-## 7. Testes ao vivo obrigatórios antes do primeiro cliente
+- VPS em São Paulo, TLS obrigatório na borda (proxy reverso ou Tailscale HTTPS) com `COOKIE_SECURE=true` e `APP_PUBLIC_ORIGIN` obrigatória no boot do frontend.
+- `TRUST_PROXY` com o número inteiro exato de saltos confiáveis (nunca `true`; desligado sem proxy).
+- PostgreSQL restrito a `127.0.0.1:5432` e role `yard_flow_app` validada no boot (API recusa subir em produção com superusuário ou `BYPASSRLS`).
+- Monitoramento externo de `/api/health` e disco com notificação no celular.
+- Bucket S3 versionado para segunda cópia externa imutável, validado com `infra/scripts/testar-imutabilidade-backup.sh <bucket> <chave>`.
 
-Executar e registrar evidência assim que a VPS e o bucket externo forem contratados:
+## 6. Rollback, restauração em banco limpo, PITR e restauração isolada
 
-1. **Teste negativo de imutabilidade:** rodar `infra/scripts/testar-imutabilidade-backup.sh <uri_s3>` com a credencial da VPS e comprovar `AccessDenied` + objeto intacto.
-2. **Teste de restauração em banco limpo:** restaurar o último backup diário em banco vazio e conferir a contagem de linhas de todas as tabelas de negócio.
-3. **Teste de restauração pontual (PITR):** simular uma alteração controlada em banco de teste com WAL ativo, restaurar para o minuto anterior usando `RECOVERY_TARGET_TIME` e comprovar que o estado anterior voltou íntegro.
+- **Rollback:** manter imagem anterior pronta e reverter a tag; se houver migração incompatível, restaurar via PITR.
+- **Banco limpo / PITR:** executar `BACKUP_AGE_IDENTITY_FILE=... infra/scripts/restaurar-banco.sh <arquivo.tar.gz.age> <pgdata_limpo>` (informando `WAL_ARCHIVE_DIR` e `RECOVERY_TARGET_TIME` para PITR), subir PostgreSQL isolado e conferir contagem por tabela (`empresas`, `usuarios`, `cacambas`, `movimentacoes`, `programacoes`, `auditoria`).
+- **Uma única empresa (isolada):** restaurar em banco isolado, exportar apenas os registros da `tenant_id` alvo respeitando chaves estrangeiras compostas `(tenant_id, id)` e conferir integridade antes de importar.
