@@ -361,6 +361,116 @@ h2 {
   color: var(--accent-contrast);
 }
 
+.theme-toggle-compacto {
+  border-radius: 999px;
+}
+
+.theme-btn-compacto {
+  min-width: 28px;
+  min-height: 22px;
+  padding: 2px 6px;
+}
+
+.header-acoes-conta {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.btn-menu-conta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.btn-menu-conta:hover {
+  background: var(--surface-subtle);
+}
+
+.btn-menu-conta-ativo {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.conta-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  min-width: 210px;
+  padding: var(--space-2);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 40;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+}
+
+.conta-menu[hidden] {
+  display: none;
+}
+
+.conta-menu-usuario {
+  padding: var(--space-2) var(--space-3);
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border);
+  margin-bottom: var(--space-1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.conta-menu-item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  text-decoration: none;
+  font-size: 0.9rem;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.conta-menu-item:hover {
+  background: var(--surface-subtle);
+}
+
+.conta-menu-item-ativo {
+  color: var(--accent);
+  font-weight: 600;
+  background: var(--surface-subtle);
+}
+
+.conta-menu-sep {
+  height: 1px;
+  background: var(--border);
+  margin: var(--space-1) 0;
+}
+
+.conta-menu-sair {
+  color: var(--danger);
+}
+
 /* Landing — Hero Full-Bleed (100% largura, estilo Flexport sem caixa fosca), Faixa de Resumo e Fluxo Editorial */
 .hero-full {
   position: relative;

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CanalSuporteFeedback } from '@/components/CanalSuporteFeedback';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { YardFlowLogoHorizontal } from '@/components/YardFlowMarca';
@@ -17,22 +17,52 @@ const ITENS_NAV = [
   { href: '/consulta', label: 'Consulta' },
 ];
 
-const ITENS_NAV_ADMIN = [
+const ITENS_MENU_ADMIN = [
   { href: '/usuarios', label: 'Usuários' },
   { href: '/configuracoes', label: 'Configurações' },
 ];
 
-export function AppShell({ usuario, children }: { usuario: Usuario; children: React.ReactNode }) {
+export function AppShell({ usuario, children }: { usuario: Usuario; children?: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [saindo, setSaindo] = useState(false);
+  const [menuAberto, setMenuAberto] = useState(false);
+  const containerMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!menuAberto) return;
+
+    function aoClicarFora(evento: MouseEvent) {
+      if (containerMenuRef.current && !containerMenuRef.current.contains(evento.target as Node)) {
+        setMenuAberto(false);
+      }
+    }
+
+    function aoPressionarTecla(evento: KeyboardEvent) {
+      if (evento.key === 'Escape') {
+        setMenuAberto(false);
+      }
+    }
+
+    document.addEventListener('mousedown', aoClicarFora);
+    document.addEventListener('keydown', aoPressionarTecla);
+    return () => {
+      document.removeEventListener('mousedown', aoClicarFora);
+      document.removeEventListener('keydown', aoPressionarTecla);
+    };
+  }, [menuAberto]);
 
   async function sair() {
+    setMenuAberto(false);
     setSaindo(true);
     await fetch('/api/sessao/logout', { method: 'POST' }).catch(() => undefined);
     router.replace('/login');
     router.refresh();
   }
+
+  const rotaAdminAtiva =
+    usuario.perfil === 'ADMIN' &&
+    ITENS_MENU_ADMIN.some((item) => pathname === item.href || pathname.startsWith(`${item.href}/`));
 
   return (
     <div className="shell">
@@ -49,7 +79,7 @@ export function AppShell({ usuario, children }: { usuario: Usuario; children: Re
         </div>
 
         <nav className="nav-links" aria-label="Navegação principal">
-          {(usuario.perfil === 'ADMIN' ? [...ITENS_NAV, ...ITENS_NAV_ADMIN] : ITENS_NAV).map((item) => {
+          {ITENS_NAV.map((item) => {
             const ativo =
               item.href === '/'
                 ? pathname === '/'
@@ -67,12 +97,54 @@ export function AppShell({ usuario, children }: { usuario: Usuario; children: Re
           })}
         </nav>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <ThemeToggle />
-          <span style={{ fontSize: '0.875rem', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>{usuario.nome}</span>
-          <button type="button" className="btn-secondary" onClick={sair} disabled={saindo}>
-            {saindo ? 'Saindo...' : 'Sair'}
+        <div className="header-acoes-conta" ref={containerMenuRef}>
+          <ThemeToggle compacto />
+          <button
+            type="button"
+            className={rotaAdminAtiva || menuAberto ? 'btn-menu-conta btn-menu-conta-ativo' : 'btn-menu-conta'}
+            aria-label="Menu da conta"
+            aria-haspopup="menu"
+            aria-expanded={menuAberto}
+            aria-controls="menu-conta-painel"
+            onClick={() => setMenuAberto((atual) => !atual)}
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              <line x1="4" y1="6" x2="20" y2="6" />
+              <line x1="4" y1="12" x2="20" y2="12" />
+              <line x1="4" y1="18" x2="20" y2="18" />
+            </svg>
           </button>
+
+          <div id="menu-conta-painel" className="conta-menu" role="menu" aria-label="Opções da conta" hidden={!menuAberto}>
+            <div className="conta-menu-usuario">{usuario.nome}</div>
+            {usuario.perfil === 'ADMIN'
+              ? ITENS_MENU_ADMIN.map((item) => {
+                  const ativo = pathname === item.href || pathname.startsWith(`${item.href}/`);
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      role="menuitem"
+                      aria-current={ativo ? 'page' : undefined}
+                      className={ativo ? 'conta-menu-item conta-menu-item-ativo' : 'conta-menu-item'}
+                      onClick={() => setMenuAberto(false)}
+                    >
+                      {item.label}
+                    </Link>
+                  );
+                })
+              : null}
+            {usuario.perfil === 'ADMIN' ? <div className="conta-menu-sep" role="separator" /> : null}
+            <button
+              type="button"
+              role="menuitem"
+              className="conta-menu-item conta-menu-sair"
+              onClick={sair}
+              disabled={saindo}
+            >
+              {saindo ? 'Saindo...' : 'Sair'}
+            </button>
+          </div>
         </div>
       </header>
 

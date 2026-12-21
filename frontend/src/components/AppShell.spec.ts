@@ -1,0 +1,76 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
+import { AppShell } from './AppShell';
+
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/dashboard',
+  useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }),
+}));
+
+describe('AppShell', () => {
+  it('mantém os 6 links principais na barra e agrupa Usuários, Configurações e Sair no menu da conta para ADMIN', () => {
+    const html = renderToStaticMarkup(
+      createElement(
+        AppShell,
+        {
+          usuario: {
+            id: 1,
+            nome: 'Admin Demo',
+            email: 'admin@demo.local',
+            perfil: 'ADMIN',
+          },
+        },
+        createElement('div', null, 'Conteúdo'),
+      ),
+    );
+
+    const navMatch = html.match(/<nav[^>]*aria-label="Navegação principal"[^>]*>([\s\S]*?)<\/nav>/);
+    expect(navMatch).not.toBeNull();
+    const navHtml = navMatch?.[1] ?? '';
+    expect(navHtml).toContain('Início');
+    expect(navHtml).toContain('Painel');
+    expect(navHtml).toContain('Caçambas');
+    expect(navHtml).toContain('Movimentações');
+    expect(navHtml).toContain('Programações');
+    expect(navHtml).toContain('Consulta');
+    expect(navHtml).not.toContain('Usuários');
+    expect(navHtml).not.toContain('Configurações');
+
+    expect(html).toContain('theme-toggle-compacto');
+    expect(html).toContain('aria-label="Menu da conta"');
+
+    const menuMatch = html.match(/<div id="menu-conta-painel"[\s\S]*?<\/div><\/div><\/header>/);
+    expect(menuMatch).not.toBeNull();
+    const menuHtml = menuMatch?.[0] ?? '';
+    expect(menuHtml).toContain('Admin Demo');
+    expect(menuHtml).toContain('Usuários');
+    expect(menuHtml).toContain('Configurações');
+    expect(menuHtml).toContain('Sair');
+  });
+
+  it('oculta Usuários e Configurações no menu da conta para perfis não ADMIN', () => {
+    const html = renderToStaticMarkup(
+      createElement(
+        AppShell,
+        {
+          usuario: {
+            id: 2,
+            nome: 'Operador Logística',
+            email: 'logistica@demo.local',
+            perfil: 'LOGISTICA',
+          },
+        },
+        createElement('div', null, 'Conteúdo'),
+      ),
+    );
+
+    const menuMatch = html.match(/<div id="menu-conta-painel"[\s\S]*?<\/div><\/div><\/header>/);
+    expect(menuMatch).not.toBeNull();
+    const menuHtml = menuMatch?.[0] ?? '';
+    expect(menuHtml).toContain('Operador Logística');
+    expect(menuHtml).toContain('Sair');
+    expect(menuHtml).not.toContain('Usuários');
+    expect(menuHtml).not.toContain('Configurações');
+  });
+});
