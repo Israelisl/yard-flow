@@ -25,7 +25,14 @@ import {
   MFA_MAX_FALHAS,
   verificarCodigoTotp,
 } from './mfa-totp';
-import { compararEmTempoConstante, confereSenha, erroDeSenhaNova, hashFalso, hashSenha } from './senha';
+import {
+  compararEmTempoConstante,
+  confereSenha,
+  erroDeSenhaNova,
+  hashFalso,
+  hashSenha,
+  validarSenhaContraVazamentos,
+} from './senha';
 import { gerarTokenSessao, hashTokenSessao, LimitadorFalhasSessaoIp, parseTokenSessao } from './sessao-token';
 
 export const MSG_LOGIN_INVALIDO = 'Credenciais inválidas';
@@ -280,6 +287,26 @@ export class AuthService {
       if (erro) throw new BadRequestException(erro);
       if (novaSenha === senhaAtual) {
         throw new BadRequestException('A nova senha deve ser diferente da atual');
+      }
+
+      if (process.env.VERIFICAR_SENHA_VAZADA !== 'false' && process.env.NODE_ENV !== 'test') {
+        const erroVazamento = await validarSenhaContraVazamentos(novaSenha, {
+          aoIndisponivel: async () => {
+            this.logger.warn(formatarLogEstruturado('warn', 'auth.senha_vazada_servico_indisponivel', { usuarioId }));
+            await this.auditoria.registrar(
+              {
+                tenantId: usuario.tenantId,
+                autorUsuarioId: usuario.id,
+                autorTipo: 'SISTEMA',
+                acao: 'SENHA_VAZADA_VERIFICACAO_INDISPONIVEL',
+                alvoTipo: 'usuario',
+                alvoId: String(usuario.id),
+              },
+              tx,
+            );
+          },
+        });
+        if (erroVazamento) throw new BadRequestException(erroVazamento);
       }
 
       const novoHash = await hashSenha(novaSenha);
