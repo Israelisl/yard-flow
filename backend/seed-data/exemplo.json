@@ -19,7 +19,7 @@
     { "nome": "Pátio Misto", "funcao": "MISTO" },
     { "nome": "Fora de Operação", "funcao": "FORA_OPERACAO" }
   ],
-  "subcontratadas": ["Subcontratada 1", "Subcontratada 2", "Subcontratada 3"],
+  "subcontratadas": ["Unidade Externa 1", "Unidade Externa 2", "Unidade Externa 3"],
   "regrasColeta": [{ "de": "Material 1", "para": "Material 1 Contaminado" }],
   "cacambas": [
     {
@@ -55,7 +55,7 @@
       "perfilUso": "GIRO_SUBCONTRATADA",
       "taraPadraoKg": 2450,
       "proprietario": "Transportadora A",
-      "subcontratada": "Subcontratada 1",
+      "subcontratada": "Unidade Externa 1",
       "materialAtual": "Material 1",
       "statusCarga": "EM_ENCHIMENTO"
     },
@@ -65,7 +65,7 @@
       "perfilUso": "GIRO_SUBCONTRATADA",
       "taraPadraoKg": 2480,
       "proprietario": "Transportadora A",
-      "subcontratada": "Subcontratada 1",
+      "subcontratada": "Unidade Externa 1",
       "materialAtual": "Material 2",
       "statusCarga": "EM_ENCHIMENTO"
     },
@@ -75,7 +75,7 @@
       "perfilUso": "GIRO_SUBCONTRATADA",
       "taraPadraoKg": 980,
       "proprietario": "Transportadora B",
-      "subcontratada": "Subcontratada 2",
+      "subcontratada": "Unidade Externa 2",
       "materialAtual": "Material 3",
       "statusCarga": "EM_ENCHIMENTO"
     },
@@ -85,7 +85,7 @@
       "perfilUso": "GIRO_SUBCONTRATADA",
       "taraPadraoKg": 2500,
       "proprietario": "Transportadora A",
-      "subcontratada": "Subcontratada 3",
+      "subcontratada": "Unidade Externa 3",
       "materialAtual": "Material 1",
       "statusCarga": "EM_ENCHIMENTO"
     },
