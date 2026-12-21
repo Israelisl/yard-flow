@@ -2,14 +2,16 @@
 
 Sistema operacional para controle de caçambas **roll-on/roll-off** e **poliguindaste**: gestão de pátio, saídas para unidades externas (clientes, obras ou subcontratadas), pesagem rodoviária, conferência de nota fiscal com bloqueio automático por divergência, programação de coletas, exportação `.xlsx` e consulta em linguagem natural.
 
-O PostgreSQL é a fonte única da verdade; planilhas (Google Sheets e Excel) atuam apenas como espelho ou exportação.
+O PostgreSQL é a fonte única da verdade. Para integração com planilhas:
+- **Google Sheets (pronto):** espelho operacional assíncrono via fila no banco por empresa.
+- **Excel (planejado):** exportação pontual em `.xlsx` já disponível; sincronização contínua com Excel está no roadmap futuro.
 
 ## Ciclo operacional
 
-1. **Caçamba vazia no pátio** — baia demarcada, tipo de recipiente e tara padrão cadastrados.
-2. **Saída e pesagem** — expedição para unidade externa com material definido e validação de compatibilidade.
-3. **Retorno e conferência de NF** — pesagem rodoviária comparada ao peso da NF; divergência acima da tolerância bloqueia a venda automaticamente até correção auditada.
-4. **Venda, coleta e retorno** — agendamento diário de coleta, registro de venda/NF e retorno vazio para o pátio ou troca de caçamba fixa.
+1. **Caçamba vazia no pátio:** baia demarcada, tipo de recipiente e tara padrão cadastrados.
+2. **Saída e pesagem:** expedição para unidade externa com material definido e validação de compatibilidade.
+3. **Retorno e conferência de NF:** pesagem rodoviária comparada ao peso da NF; divergência acima da tolerância bloqueia a venda automaticamente até correção auditada.
+4. **Venda, coleta e retorno:** agendamento diário de coleta, registro de venda/NF e retorno vazio para o pátio ou troca de caçamba fixa.
 
 ## Arquitetura do repositório
 
@@ -17,9 +19,12 @@ O PostgreSQL é a fonte única da verdade; planilhas (Google Sheets e Excel) atu
 yard-flow/
 ├── backend/              API REST (NestJS 12, Drizzle ORM, PostgreSQL 16, Vitest)
 ├── frontend/             Interface web PWA (Next.js 16, BFF HttpOnly, CSP, Vitest)
+├── infra/                Scripts de backup, PITR e runbook de operação em produção
 ├── docs/                 Regras de negócio, decisões técnicas e guia de UX
 ├── docker-compose.yml    PostgreSQL 16 local (porta 5433)
 ├── SECURITY.md           Arquitetura de segurança e plano de resposta a incidentes
+├── CREDITS.md            Créditos de fotografias, capturas, SVGs e fontes
+├── LICENSE               Termos de direitos autorais do código-fonte
 └── README.md
 ```
 
@@ -42,16 +47,23 @@ cd ../frontend && cp .env.example .env.local && npm ci
 npm run dev
 ```
 
-## Documentação
+## Resposta a incidentes
 
-- [Backend — rotas, variáveis, migrações e testes](backend/README.md)
-- [Frontend — BFF, design system, vocabulário e scripts](frontend/README.md)
+O procedimento operacional de detecção, contenção, erradicação, recuperação (incluindo PITR), comunicação e pós-incidente está documentado em [SECURITY.md](SECURITY.md#playbook-de-resposta-a-incidentes) e [infra/OPERACAO-PRODUCAO.md](infra/OPERACAO-PRODUCAO.md).
+
+## Documentação e referências
+
+- [Backend: rotas, variáveis, migrações e testes](backend/README.md)
+- [Frontend: BFF, design system, vocabulário e scripts](frontend/README.md)
 - [Segurança e resposta a incidentes](SECURITY.md)
+- [Política de Privacidade (rota pública `/privacidade`)](frontend/src/app/privacidade/page.tsx)
+- [Termos de Uso (rota pública `/termos`)](frontend/src/app/termos/page.tsx)
+- [Créditos de ativos e fontes](CREDITS.md)
 - [Regras de negócio](docs/regras-de-negocio.md)
 - [Decisões técnicas](docs/decisoes-tecnicas.md)
 - [Guia de UX/UI](docs/ux-guia.md)
 
 ## Licença e autor
 
-Software proprietário. Todos os direitos reservados.
-Israel Lemes — [@Israelisl](https://github.com/Israelisl)
+Software proprietário. Todos os direitos reservados (ver [LICENSE](LICENSE)).
+Israel Lemes ([@Israelisl](https://github.com/Israelisl))
