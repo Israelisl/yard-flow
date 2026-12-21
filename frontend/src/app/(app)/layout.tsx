@@ -10,6 +10,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   const res = await chamarApiServidor<Usuario>('/auth/me', { token });
   if (!res.ok) redirect('/login');
+  if (res.dados.trocaSenhaObrigatoria || res.dados.mfaPendente) {
+    redirect('/primeiro-acesso');
+  }
 
   return <AppShell usuario={res.dados}>{children}</AppShell>;
 }

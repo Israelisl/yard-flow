@@ -1,4 +1,6 @@
 const PREFIXOS_PERMITIDOS = [
+  'auth/mfa',
+  'auth/reautenticar',
   'dashboard/resumo',
   'dashboard/subcontratadas',
   'dashboard/paradas',
