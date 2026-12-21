@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { CanalSuporteFeedback } from '@/components/CanalSuporteFeedback';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { YardFlowLogoHorizontal } from '@/components/YardFlowMarca';
 import type { Usuario } from '@/lib/tipos';
@@ -71,6 +72,24 @@ export function AppShell({ usuario, children }: { usuario: Usuario; children: Re
       </header>
 
       <main>{children}</main>
+
+      <footer
+        style={{
+          marginTop: '32px',
+          paddingTop: '16px',
+          borderTop: '1px solid var(--border)',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: '12px',
+          flexWrap: 'wrap',
+        }}
+      >
+        <span className="mono" style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+          YARD FLOW · Canal de suporte e feedback
+        </span>
+        <CanalSuporteFeedback perfil={usuario.perfil} />
+      </footer>
     </div>
   );
 }
