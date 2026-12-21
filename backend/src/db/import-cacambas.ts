@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { parse } from 'csv-parse/sync';
+import { eq } from 'drizzle-orm';
+import { lerArg } from './cli/comum';
 import { db, pool } from './index';
-import { cacambas, EMPRESA_DEMO_ID, locais, materiais, subcontratadas, transportadoras } from './schema';
+import { cacambas, EMPRESA_DEMO_CODIGO, empresas, locais, materiais, subcontratadas, transportadoras } from './schema';
 
 type Linha = Record<string, string>;
 type NovaCacamba = typeof cacambas.$inferInsert;
@@ -52,7 +54,20 @@ function lerData(texto: string): Date | null {
 async function main() {
   const args = process.argv.slice(2);
   const aplicar = args.includes('--aplicar');
-  const arquivo = args.find((a) => !a.startsWith('--')) ?? 'seed-data/cacambas-real.csv';
+  const codigoEmpresa = (lerArg(args, 'empresa') ?? EMPRESA_DEMO_CODIGO).trim().toLowerCase();
+  const arquivo =
+    args.find((a, idx) => !a.startsWith('--') && (idx === 0 || args[idx - 1] !== '--empresa')) ??
+    'seed-data/cacambas-real.csv';
+
+  const [empresa] = await db
+    .select({ id: empresas.id, codigo: empresas.codigo })
+    .from(empresas)
+    .where(eq(empresas.codigo, codigoEmpresa))
+    .limit(1);
+  if (!empresa) {
+    throw new Error(`Empresa "${codigoEmpresa}" não encontrada. Crie a empresa e rode o seed antes de importar o CSV.`);
+  }
+  const tenantId = empresa.id;
 
   const linhas: Linha[] = parse(readFileSync(arquivo, 'utf-8'), {
     columns: true,
@@ -60,13 +75,15 @@ async function main() {
     trim: true,
     bom: true,
   });
-  console.log(`${aplicar ? 'APLICANDO' : 'SIMULAÇÃO (nada será gravado)'} — ${arquivo}: ${linhas.length} linhas`);
+  console.log(
+    `${aplicar ? 'APLICANDO' : 'SIMULAÇÃO (nada será gravado)'} — empresa "${empresa.codigo}" — ${arquivo}: ${linhas.length} linhas`,
+  );
 
   const [transp, locs, subs, mats] = await Promise.all([
-    db.select().from(transportadoras),
-    db.select().from(locais),
-    db.select().from(subcontratadas),
-    db.select().from(materiais),
+    db.select().from(transportadoras).where(eq(transportadoras.tenantId, tenantId)),
+    db.select().from(locais).where(eq(locais.tenantId, tenantId)),
+    db.select().from(subcontratadas).where(eq(subcontratadas.tenantId, tenantId)),
+    db.select().from(materiais).where(eq(materiais.tenantId, tenantId)),
   ]);
   const mTransp = indexar(transp);
   const mLocais = indexar(locs);
@@ -139,7 +156,7 @@ async function main() {
 
     if (tipo && status && perfil && dono && data && (local || sub) && Number.isFinite(tara) && tara > 0) {
       validas.push({
-        tenantId: EMPRESA_DEMO_ID,
+        tenantId,
         numero: id,
         tipoRecipiente: tipo,
         perfilUso: perfil,
