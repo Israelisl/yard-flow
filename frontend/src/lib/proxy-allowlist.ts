@@ -6,6 +6,7 @@ const PREFIXOS_PERMITIDOS = [
   'dashboard/paradas',
   'dashboard/pendencias-operacionais',
   'configuracoes',
+  'usuarios',
   'suporte',
   'cacambas',
   'movimentacoes',
