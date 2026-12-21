@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { EstadoErro, SkeletonTabela } from '@/components/Estados';
+import { EstadoErro, EstadoVazio, SkeletonTabela } from '@/components/Estados';
 import { chamarProxyCliente, formatarDataPtBr } from '@/lib/erros-api';
 import type { PerfilUsuario } from '@/lib/tipos';
 
@@ -30,6 +30,7 @@ export default function UsuariosPage() {
   const [email, setEmail] = useState('');
   const [perfil, setPerfil] = useState<'CONTROLE' | 'LOGISTICA' | 'AUDITOR'>('LOGISTICA');
   const [enviando, setEnviando] = useState(false);
+  const [confirmarResetId, setConfirmarResetId] = useState<number | null>(null);
   const [senhaEmitida, setSenhaEmitida] = useState<SenhaTemporariaEmitida | null>(null);
 
   const carregar = useCallback(async () => {
@@ -65,6 +66,7 @@ export default function UsuariosPage() {
       corpo: { nome: nome.trim(), email: email.trim(), perfil },
     });
     setEnviando(false);
+    setConfirmarResetId(null);
     if (!res.ok) {
       setErro(res.mensagem);
       return;
@@ -88,6 +90,7 @@ export default function UsuariosPage() {
       { metodo: 'POST' },
     );
     setEnviando(false);
+    setConfirmarResetId(null);
     if (!res.ok) {
       setErro(res.mensagem);
       return;
@@ -179,6 +182,11 @@ export default function UsuariosPage() {
         </h2>
         {carregando ? (
           <SkeletonTabela linhas={4} />
+        ) : lista.length === 0 ? (
+          <EstadoVazio
+            titulo="Nenhum usuário cadastrado"
+            descricao="Use o formulário acima para criar a primeira conta operacional da empresa."
+          />
         ) : (
           <div className="table-wrap">
             <table className="data-table">
@@ -202,14 +210,40 @@ export default function UsuariosPage() {
                     <td>{u.ativo ? 'Ativo' : 'Inativo'}</td>
                     <td>
                       {u.perfil !== 'ADMIN' ? (
-                        <button
-                          type="button"
-                          className="btn-secondary"
-                          disabled={enviando}
-                          onClick={() => void resetarSenha(u)}
-                        >
-                          Resetar senha
-                        </button>
+                        confirmarResetId === u.id ? (
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                            <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
+                              Revoga sessões ativas e gera nova senha temporária.
+                            </span>
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                              <button
+                                type="button"
+                                className="btn-danger"
+                                disabled={enviando}
+                                onClick={() => void resetarSenha(u)}
+                              >
+                                Confirmar reset
+                              </button>
+                              <button
+                                type="button"
+                                className="btn-secondary"
+                                disabled={enviando}
+                                onClick={() => setConfirmarResetId(null)}
+                              >
+                                Cancelar
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            className="btn-secondary"
+                            disabled={enviando}
+                            onClick={() => setConfirmarResetId(u.id)}
+                          >
+                            Resetar senha
+                          </button>
+                        )
                       ) : (
                         <span className="mono" style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
                           Gerido por CLI do dono

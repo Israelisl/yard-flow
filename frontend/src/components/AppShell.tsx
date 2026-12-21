@@ -70,7 +70,7 @@ export function AppShell({ usuario, children }: { usuario: Usuario; children?: R
         <div className="brand">
           <Link
             href="/"
-            aria-label="Yard Flow — Voltar ao início"
+            aria-label="Yard Flow, voltar ao início"
             style={{ color: 'var(--text)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}
           >
             <YardFlowLogoHorizontal height={28} style={{ width: 'auto', display: 'block' }} />

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { AlertaOperacao, EstadoErro, EstadoVazio, SkeletonTabela } from '@/components/Estados';
-import { chamarProxyCliente } from '@/lib/erros-api';
+import { chamarProxyCliente, formatarDataSomentePtBr } from '@/lib/erros-api';
 import type { Cacamba, ItemResumo, Usuario } from '@/lib/tipos';
 
 interface ProgramacaoItem {
@@ -32,6 +32,7 @@ export default function ProgramacoesPage() {
   const [dataPrevista, setDataPrevista] = useState(() => new Date().toISOString().slice(0, 10));
   const [observacao, setObservacao] = useState('');
   const [enviando, setEnviando] = useState(false);
+  const [confirmarCancelamentoId, setConfirmarCancelamentoId] = useState<number | null>(null);
   const [retorno, setRetorno] = useState<{ tipo: 'ok' | 'danger'; mensagem: string } | null>(null);
 
   const recarregar = useCallback(() => {
@@ -102,6 +103,7 @@ export default function ProgramacoesPage() {
     setRetorno(null);
     const res = await chamarProxyCliente<ProgramacaoItem>(`/programacoes/${id}/cancelar`, { metodo: 'PATCH' });
     setEnviando(false);
+    setConfirmarCancelamentoId(null);
     if (!res.ok) {
       setRetorno({ tipo: 'danger', mensagem: res.mensagem });
       return;
@@ -220,13 +222,13 @@ export default function ProgramacoesPage() {
               <tbody>
                 {lista.map((p) => (
                   <tr key={p.id}>
-                    <td className="mono">{p.dataPrevista}</td>
+                    <td className="mono">{formatarDataSomentePtBr(p.dataPrevista)}</td>
                     <td className="mono" style={{ fontWeight: 700 }}>
                       {p.cacamba.numero}
                     </td>
                     <td>{p.compradora.nome}</td>
                     <td>
-                      {p.material?.nome ?? '—'} · {p.local?.nome ?? '—'}
+                      {p.material?.nome ?? '-'} · {p.local?.nome ?? '-'}
                     </td>
                     <td>
                       <span
@@ -238,22 +240,43 @@ export default function ProgramacoesPage() {
                               : 'badge badge-warn'
                         }
                       >
-                        {p.status}
+                        {p.status === 'CONCLUIDA' ? 'Concluída' : p.status === 'CANCELADA' ? 'Cancelada' : 'Agendada'}
                       </span>
                     </td>
                     {podeAgendar ? (
                       <td>
                         {p.status === 'AGENDADA' ? (
-                          <button
-                            type="button"
-                            className="btn-secondary"
-                            disabled={enviando}
-                            onClick={() => void cancelar(p.id)}
-                          >
-                            Cancelar
-                          </button>
+                          confirmarCancelamentoId === p.id ? (
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                              <button
+                                type="button"
+                                className="btn-danger"
+                                disabled={enviando}
+                                onClick={() => void cancelar(p.id)}
+                              >
+                                Confirmar
+                              </button>
+                              <button
+                                type="button"
+                                className="btn-secondary"
+                                disabled={enviando}
+                                onClick={() => setConfirmarCancelamentoId(null)}
+                              >
+                                Voltar
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              className="btn-secondary"
+                              disabled={enviando}
+                              onClick={() => setConfirmarCancelamentoId(p.id)}
+                            >
+                              Cancelar
+                            </button>
+                          )
                         ) : (
-                          '—'
+                          '-'
                         )}
                       </td>
                     ) : null}

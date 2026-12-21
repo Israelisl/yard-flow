@@ -57,7 +57,7 @@ function FormularioLogin() {
           <div className="brand" style={{ color: 'var(--text)' }}>
             <Link
               href="/"
-              aria-label="Yard Flow — Voltar ao início"
+              aria-label="Yard Flow, voltar ao início"
               style={{ color: 'inherit', textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}
             >
               <YardFlowLogoHorizontal height={34} style={{ width: 'auto', display: 'block' }} />
