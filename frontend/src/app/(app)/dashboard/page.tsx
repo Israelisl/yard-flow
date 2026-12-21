@@ -75,7 +75,7 @@ export default function DashboardPage() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
         <div>
-          <h1 style={{ margin: 0, fontSize: '1.5rem' }}>Painel operacional</h1>
+          <h1 className="page-title">Painel operacional</h1>
           <p style={{ margin: '4px 0 0', color: 'var(--text-muted)' }}>
             Situação atual das caçambas no pátio e em {VOCABULARIO.unidadesExternasMin}.
           </p>
@@ -89,12 +89,12 @@ export default function DashboardPage() {
 
       {carregando ? (
         <>
-          <SkeletonCards quantidade={4} />
+          <SkeletonCards quantidade={5} />
           <SkeletonTabela linhas={4} />
         </>
       ) : resumo ? (
         <>
-          <section aria-label="Resumo por situação" className="grid-status" style={{ marginTop: 0 }}>
+          <section aria-label="Resumo por situação" className="grid-status-5">
             <article className="card">
               <span className="badge badge-info">Total</span>
               <p className="mono" style={{ fontSize: '1.75rem', fontWeight: 700, margin: '10px 0 2px' }}>
@@ -112,6 +112,14 @@ export default function DashboardPage() {
             </article>
 
             <article className="card">
+              <span className="badge badge-info">Em unidades externas</span>
+              <p className="mono" style={{ fontSize: '1.75rem', fontWeight: 700, margin: '10px 0 2px' }}>
+                {resumo.porStatus.EM_ENCHIMENTO ?? 0}
+              </p>
+              <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--text-muted)' }}>Em giro / enchimento</p>
+            </article>
+
+            <article className="card">
               <span className="badge badge-warn">Cheias p/ venda</span>
               <p className="mono" style={{ fontSize: '1.75rem', fontWeight: 700, margin: '10px 0 2px' }}>
                 {resumo.porStatus.CHEIA_P_VENDA ?? 0}
@@ -124,7 +132,9 @@ export default function DashboardPage() {
               <p className="mono" style={{ fontSize: '1.75rem', fontWeight: 700, margin: '10px 0 2px' }}>
                 {resumo.bloqueadas ?? 0}
               </p>
-              <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--text-muted)' }}>Divergência de NF</p>
+              <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--text-muted)' }}>
+                Divergência de NF (entre as cheias)
+              </p>
             </article>
           </section>
 
@@ -133,7 +143,7 @@ export default function DashboardPage() {
               <h2 id="titulo-pendencias" style={{ fontSize: '1.25rem', marginBottom: '12px' }}>
                 Pendências operacionais
               </h2>
-              <div className="grid-status" style={{ marginTop: 0 }}>
+              <div className="grid-status-2">
                 <article className="card">
                   <span className="badge badge-info">Programações</span>
                   <p className="mono" style={{ fontSize: '1.5rem', fontWeight: 700, margin: '8px 0 2px' }}>

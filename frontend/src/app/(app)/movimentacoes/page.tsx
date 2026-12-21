@@ -281,7 +281,7 @@ function MovimentacoesConteudo() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
       <div>
-        <h1 style={{ margin: 0, fontSize: '1.5rem' }}>Movimentações</h1>
+        <h1 className="page-title">Movimentações</h1>
         <p style={{ margin: '4px 0 0', color: 'var(--text-muted)' }}>
           Lançamentos operacionais validados no servidor e trilha imutável de auditoria.
         </p>
@@ -543,6 +543,7 @@ function MovimentacoesConteudo() {
                               <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                                 <input
                                   aria-label="Número da NF da venda"
+                                  className="input-inline"
                                   type="text"
                                   placeholder="Número da NF"
                                   value={nfValor}
@@ -579,6 +580,7 @@ function MovimentacoesConteudo() {
                               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                                 <input
                                   aria-label="Justificativa para desfazer lançamento"
+                                  className="input-inline"
                                   type="text"
                                   placeholder="Justificativa obrigatória"
                                   value={estornoJustificativa}

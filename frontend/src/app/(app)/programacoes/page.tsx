@@ -113,7 +113,7 @@ export default function ProgramacoesPage() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
       <div>
-        <h1 style={{ margin: 0, fontSize: '1.75rem' }}>Programação diária de coletas</h1>
+        <h1 className="page-title">Programação diária de coletas</h1>
         <p style={{ margin: '4px 0 0', color: 'var(--text-muted)' }}>
           Agendamento de caçambas cheias e desbloqueadas por compradora. Ao concluir a venda/coleta, o agendamento fecha
           automaticamente.
@@ -184,7 +184,7 @@ export default function ProgramacoesPage() {
       ) : null}
 
       <section aria-label="Lista de programações">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '12px', marginBottom: '12px' }}>
           <h2 style={{ margin: 0, fontSize: '1.25rem' }}>Coletas programadas</h2>
           <div className="field" style={{ minWidth: '180px' }}>
             <label htmlFor="prog-filtro-status">Status</label>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import type { PerfilUsuario } from '@/lib/tipos';
 
 export function CanalSuporteFeedback({ perfil }: { perfil: PerfilUsuario }) {
@@ -12,6 +12,15 @@ export function CanalSuporteFeedback({ perfil }: { perfil: PerfilUsuario }) {
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [sucesso, setSucesso] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!aberto) return;
+    function aoTeclar(e: KeyboardEvent) {
+      if (e.key === 'Escape') setAberto(false);
+    }
+    document.addEventListener('keydown', aoTeclar);
+    return () => document.removeEventListener('keydown', aoTeclar);
+  }, [aberto]);
 
   async function enviar(e: FormEvent) {
     e.preventDefault();
@@ -62,6 +71,9 @@ export function CanalSuporteFeedback({ perfil }: { perfil: PerfilUsuario }) {
           role="dialog"
           aria-modal="true"
           aria-label={ehAdmin ? 'Falar com suporte' : 'Enviar feedback'}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setAberto(false);
+          }}
           style={{
             position: 'fixed',
             inset: 0,
@@ -83,9 +95,10 @@ export function CanalSuporteFeedback({ perfil }: { perfil: PerfilUsuario }) {
 
             <form onSubmit={enviar} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               {ehAdmin && (
-                <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.875rem' }}>
-                  Prioridade
+                <div className="field">
+                  <label htmlFor="suporte-prioridade">Prioridade</label>
                   <select
+                    id="suporte-prioridade"
                     value={prioridade}
                     onChange={(e) => setPrioridade(e.target.value as 'BAIXA' | 'NORMAL' | 'URGENTE')}
                   >
@@ -93,12 +106,13 @@ export function CanalSuporteFeedback({ perfil }: { perfil: PerfilUsuario }) {
                     <option value="NORMAL">Normal</option>
                     <option value="URGENTE">Urgente</option>
                   </select>
-                </label>
+                </div>
               )}
 
-              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.875rem' }}>
-                Assunto
+              <div className="field">
+                <label htmlFor="suporte-assunto">Assunto</label>
                 <input
+                  id="suporte-assunto"
                   type="text"
                   required
                   minLength={3}
@@ -107,11 +121,12 @@ export function CanalSuporteFeedback({ perfil }: { perfil: PerfilUsuario }) {
                   onChange={(e) => setAssunto(e.target.value)}
                   placeholder={ehAdmin ? 'Resumo do problema ou dúvida' : 'Resumo da sugestão'}
                 />
-              </label>
+              </div>
 
-              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.875rem' }}>
-                Mensagem ({mensagem.length}/2000)
+              <div className="field">
+                <label htmlFor="suporte-mensagem">Mensagem ({mensagem.length}/2000)</label>
                 <textarea
+                  id="suporte-mensagem"
                   required
                   minLength={5}
                   maxLength={2000}
@@ -120,7 +135,7 @@ export function CanalSuporteFeedback({ perfil }: { perfil: PerfilUsuario }) {
                   onChange={(e) => setMensagem(e.target.value)}
                   placeholder="Descreva os detalhes (sem incluir senhas ou dados pessoais desnecessários)."
                 />
-              </label>
+              </div>
 
               {erro && (
                 <p role="alert" style={{ color: 'var(--danger)', margin: 0, fontSize: '0.875rem' }}>
@@ -128,7 +143,7 @@ export function CanalSuporteFeedback({ perfil }: { perfil: PerfilUsuario }) {
                 </p>
               )}
               {sucesso && (
-                <p role="status" style={{ color: 'var(--success)', margin: 0, fontSize: '0.875rem' }}>
+                <p role="status" style={{ color: 'var(--ok)', margin: 0, fontSize: '0.875rem' }}>
                   {sucesso}
                 </p>
               )}
