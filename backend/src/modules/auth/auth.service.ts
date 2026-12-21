@@ -5,6 +5,7 @@ import {
   HttpStatus,
   Injectable,
   Logger,
+  Optional,
   UnauthorizedException,
 } from '@nestjs/common';
 import { and, eq, isNull, sql } from 'drizzle-orm';
@@ -59,7 +60,7 @@ export class AuthService {
   constructor(
     private readonly tenantDb: TenantDbService,
     private readonly auditoria: AuditoriaService,
-    limitadorSessaoIp?: LimitadorFalhasSessaoIp,
+    @Optional() limitadorSessaoIp?: LimitadorFalhasSessaoIp,
   ) {
     this.limitadorSessaoIp = limitadorSessaoIp ?? new LimitadorFalhasSessaoIp();
   }
