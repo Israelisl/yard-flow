@@ -142,3 +142,44 @@ jobs:
           done
           docker logs yf-web-ci
           exit 1
+      - name: Smoke test do container backend (migrar, roles, boot yard_flow_app e HTTP 200 em /api/health)
+        run: |
+          docker network create yf-ci-net
+          trap "docker rm -f yf-api-ci yf-pg-ci >/dev/null 2>&1 || true; docker network rm yf-ci-net >/dev/null 2>&1 || true" EXIT
+          docker run -d --name yf-pg-ci --network yf-ci-net \
+            -e POSTGRES_USER=ci \
+            -e POSTGRES_PASSWORD=ci \
+            -e POSTGRES_DB=yard_flow_ci \
+            postgres:16-alpine
+          for i in $(seq 1 20); do
+            if docker exec yf-pg-ci pg_isready -U ci -d yard_flow_ci >/dev/null 2>&1; then
+              break
+            fi
+            sleep 1
+          done
+          docker run --rm --network yf-ci-net \
+            -e DATABASE_URL_MIGRACAO=postgresql://ci:ci@yf-pg-ci:5432/yard_flow_ci \
+            yard-flow-api:ci node dist/db/migrar.js
+          docker run --rm --network yf-ci-net \
+            -e DATABASE_URL_MIGRACAO=postgresql://ci:ci@yf-pg-ci:5432/yard_flow_ci \
+            -e SENHA_ROLE_APP=ci \
+            -e SENHA_ROLE_MANUTENCAO=ci \
+            yard-flow-api:ci node dist/db/cli/roles.js
+          docker run -d --name yf-api-ci --network yf-ci-net -p 127.0.0.1:3000:3000 \
+            -e NODE_ENV=production \
+            -e PORT=3000 \
+            -e DATABASE_URL=postgresql://yard_flow_app:ci@yf-pg-ci:5432/yard_flow_ci \
+            -e JWT_SECRET=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa \
+            -e CORS_ORIGINS=http://127.0.0.1:3001 \
+            -e TRUST_PROXY=1 \
+            yard-flow-api:ci
+          for i in $(seq 1 20); do
+            status=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:3000/api/health || echo 000)
+            if [ "$status" = "200" ]; then
+              echo "Backend respondeu HTTP 200 em /api/health com yard_flow_app"
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs yf-api-ci
+          exit 1

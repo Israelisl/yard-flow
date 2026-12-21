@@ -29,6 +29,8 @@ describe('Invariantes de segurança da infraestrutura de produção', () => {
     expect(backup).not.toContain('aes-256-cbc');
     expect(restaurar).toContain('age -d -i');
     expect(restaurar).toContain('perder a chave privada');
+    expect(restaurar).toContain('não pode conter aspas');
+    expect(restaurar).toContain('cp \\"${WAL_ARCHIVE_DIR}/%f\\" \\"%p\\"');
     expect(enviarWal).toContain('WAL_DESTINO');
     expect(imut).toContain('delete-object');
     expect(imut).toContain('--version-id');

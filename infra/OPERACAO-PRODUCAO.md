@@ -5,7 +5,7 @@
 ## 1. Objetivos reais de recuperação (RPO e RTO)
 
 - **RPO no modo local (atual):** **24 horas** (intervalo do backup base diário). O arquivamento de WAL no mesmo disco protege contra erro lógico (PITR), mas não contra perda física do disco.
-- **Pré-requisito obrigatório antes de entrar dado real do trabalho:** ativar o agendamento de `infra/scripts/enviar-wal.sh` a cada 5 minutos copiando apenas WALs novos para um **segundo local** (outro disco, Drive montado ou bucket S3), sem apagar nem sobrescrever. Só com esse envio contínuo fora do host o RPO passa a ser de até **15 minutos**.
+- **Pré-requisito obrigatório antes de entrar dado real do trabalho:** ativar o agendamento de `infra/scripts/enviar-wal.sh` a cada 5 minutos copiando apenas WALs novos para um **segundo local** (outro disco, Drive montado ou bucket S3), sem apagar nem sobrescrever. O objetivo futuro de RPO de até 15 minutos **não é garantido** enquanto o envio externo contínuo não estiver ativo e validado.
 - **RTO (tempo máximo de restauração):** até **4 horas**, cobrindo subida de ambiente limpo, restauração do backup base com `age`, aplicação de WALs até o ponto desejado e conferência de contagens por tabela.
 
 ## 2. Sequência de inicialização em PostgreSQL limpo (sem `init` fixo)
@@ -56,7 +56,7 @@ FROM pg_stat_archiver;
 - `TRUST_PROXY` com o número inteiro exato de saltos confiáveis (nunca `true`; desligado sem proxy).
 - PostgreSQL restrito a `127.0.0.1:5432` e role `yard_flow_app` validada no boot (API recusa subir em produção com superusuário ou `BYPASSRLS`).
 - Monitoramento externo de `/api/health` e disco com notificação no celular.
-- Bucket S3 versionado para segunda cópia externa imutável, validado com `infra/scripts/testar-imutabilidade-backup.sh <bucket> <chave>`.
+- **Scripts de S3 (`enviar-wal.sh` em modo `s3://` e `testar-imutabilidade-backup.sh`):** **preparados, não validados em nuvem** (sem bucket S3 contratado no momento). Validar ao vivo antes da entrada do primeiro cliente.
 
 ## 6. Rollback, restauração em banco limpo, PITR e restauração isolada
 
