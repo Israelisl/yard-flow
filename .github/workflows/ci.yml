@@ -88,3 +88,42 @@ jobs:
       - uses: gitleaks/gitleaks-action@v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Validar sintaxe do docker-compose.prod.yml
+        env:
+          POSTGRES_ADMIN_USER: postgres
+          POSTGRES_ADMIN_PASSWORD: ci
+          DATABASE_URL_APP: postgresql://yard_flow_app:ci@postgres:5432/yard_flow
+          JWT_SECRET: teste
+          COFRE_CHAVE_V1: teste
+          CORS_ORIGINS: https://exemplo.local
+          APP_PUBLIC_ORIGIN: https://exemplo.local
+        run: docker compose -f docker-compose.prod.yml config > /dev/null
+      - name: Build das imagens de produção (backend e frontend)
+        run: |
+          docker build -t yard-flow-api:ci ./backend
+          docker build -t yard-flow-web:ci ./frontend
+      - name: Smoke test do container frontend (HTTP 200 em /)
+        run: |
+          docker run -d --name yf-web-ci -p 127.0.0.1:3001:3001 \
+            -e NODE_ENV=production \
+            -e COOKIE_SECURE=true \
+            -e API_INTERNAL_URL=http://127.0.0.1:3000 \
+            -e APP_PUBLIC_ORIGIN=http://127.0.0.1:3001 \
+            yard-flow-web:ci
+          trap "docker rm -f yf-web-ci >/dev/null 2>&1 || true" EXIT
+          for i in $(seq 1 20); do
+            status=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:3001/ || echo 000)
+            if [ "$status" = "200" ]; then
+              echo "Frontend respondeu HTTP 200 em /"
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs yf-web-ci
+          exit 1
