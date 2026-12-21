@@ -2,11 +2,13 @@ import { Body, Controller, Get, HttpCode, Ip, Post } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { PermitirPendenciaAuth } from '../../common/decorators/permitir-pendencia-auth.decorator';
 import { Public } from '../../common/decorators/public.decorator';
 import { AuthService } from './auth.service';
 import { UsuarioAutenticado } from './auth.types';
 import { LoginResponseDto, UsuarioResponseDto } from './dto/auth-response.dto';
 import { LoginDto } from './dto/login.dto';
+import { CodigoTotpDto, ReautenticarDto, RecuperarMfaDto } from './dto/mfa.dto';
 import { TrocarSenhaDto } from './dto/trocar-senha.dto';
 
 /** 5 tentativas por minuto (por IP) nas rotas que testam senha */
@@ -26,6 +28,7 @@ export class AuthController {
     return this.auth.login(dto.codigoEmpresa, dto.email, dto.senha, ip);
   }
 
+  @PermitirPendenciaAuth('TROCA_SENHA', 'MFA')
   @Get('me')
   @ApiOperation({ summary: 'Dados do usuário logado' })
   me(@CurrentUser() usuario: UsuarioAutenticado): UsuarioResponseDto {
@@ -37,6 +40,7 @@ export class AuthController {
     };
   }
 
+  @PermitirPendenciaAuth('TROCA_SENHA', 'MFA')
   @HttpCode(200)
   @Post('logout')
   @ApiOperation({ summary: 'Revoga a sessão atual no servidor' })
@@ -44,6 +48,7 @@ export class AuthController {
     return this.auth.logout(usuario);
   }
 
+  @PermitirPendenciaAuth('TROCA_SENHA', 'MFA')
   @Throttle(LIMITE_SENHA)
   @HttpCode(200)
   @Post('trocar-senha')
@@ -57,5 +62,51 @@ export class AuthController {
     @Ip() ip: string,
   ): Promise<LoginResponseDto> {
     return this.auth.trocarSenha(usuario.id, dto.senhaAtual, dto.novaSenha, ip);
+  }
+
+  @PermitirPendenciaAuth('MFA')
+  @HttpCode(200)
+  @Post('mfa/iniciar')
+  @ApiOperation({ summary: 'Inicia cadastro de MFA (TOTP) gerando segredo e URI otpauth' })
+  iniciarMfa(@CurrentUser() usuario: UsuarioAutenticado) {
+    return this.auth.iniciarMfa(usuario);
+  }
+
+  @PermitirPendenciaAuth('MFA')
+  @HttpCode(200)
+  @Post('mfa/confirmar')
+  @ApiOperation({ summary: 'Confirma cadastro de MFA com código TOTP e gera códigos de recuperação' })
+  confirmarMfa(@CurrentUser() usuario: UsuarioAutenticado, @Body() dto: CodigoTotpDto) {
+    return this.auth.confirmarMfa(usuario, dto.codigo);
+  }
+
+  @PermitirPendenciaAuth('MFA')
+  @HttpCode(200)
+  @Post('mfa/verificar')
+  @ApiOperation({ summary: 'Verifica o segundo fator TOTP na sessão atual' })
+  verificarMfa(@CurrentUser() usuario: UsuarioAutenticado, @Body() dto: CodigoTotpDto) {
+    return this.auth.verificarMfa(usuario, dto.codigo);
+  }
+
+  @PermitirPendenciaAuth('MFA')
+  @HttpCode(200)
+  @Post('mfa/recuperar')
+  @ApiOperation({ summary: 'Verifica o segundo fator com código de recuperação de uso único' })
+  recuperarMfa(@CurrentUser() usuario: UsuarioAutenticado, @Body() dto: RecuperarMfaDto) {
+    return this.auth.recuperarMfa(usuario, dto.codigoRecuperacao);
+  }
+
+  @HttpCode(200)
+  @Post('reautenticar')
+  @ApiOperation({ summary: 'Confirma senha (e TOTP se ativo) para liberar ações sensíveis por 5 minutos' })
+  reautenticar(@CurrentUser() usuario: UsuarioAutenticado, @Body() dto: ReautenticarDto) {
+    return this.auth.reautenticar(usuario, dto.senha, dto.codigoTotp);
+  }
+
+  @HttpCode(200)
+  @Post('mfa/reconfigurar')
+  @ApiOperation({ summary: 'Reconfigura MFA exigindo reautenticação recente e revogando outras sessões' })
+  reconfigurarMfa(@CurrentUser() usuario: UsuarioAutenticado) {
+    return this.auth.reconfigurarMfa(usuario);
   }
 }

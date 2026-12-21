@@ -20,6 +20,10 @@ export interface UsuarioAutenticado {
   nome: string;
   email: string;
   perfil: PerfilUsuario;
+  trocaSenhaObrigatoria: boolean;
+  mfaAtivo: boolean;
+  mfaPendente: boolean;
+  reautenticadoEm: Date | null;
 }
 
 export type RequisicaoAutenticada = Request & { user: UsuarioAutenticado };
