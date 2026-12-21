@@ -1,43 +1,50 @@
-# Política e Arquitetura de Segurança — Yard Flow
+# Política e Arquitetura de Segurança do Yard Flow
 
 Este documento descreve os controles de segurança aplicados no backend (`yard-flow-api`) e no frontend (`yard-flow-web`), bem como o procedimento padrão de resposta a incidentes.
 
 ## Controles na API (`backend/`)
 
-- **Autenticação e autorização:** todas as rotas (exceto `POST /api/auth/login` e `GET /api/health`) exigem JWT (`HS256` com `iss` e `aud` validados) e autorização explícita por perfil (`ADMIN`, `BALANCA`, `CAMPO`).
-- **Força bruta e rate limit:** limite global de requisições por IP (com suporte a `TRUST_PROXY`), rate limit dedicado em login, exportação `.xlsx` (`10/min`) e consulta em linguagem natural (`15/min`), além de bloqueio progressivo por conta no login.
-- **Validação e integridade:** `ValidationPipe` com `whitelist: true` e `forbidNonWhitelisted: true`, limite de payload (`100kb`), neutralização de Unicode invisível/BiDi, consultas SQL parametrizadas pelo Drizzle, travas transacionais (`FOR UPDATE`) contra corrida e restrições `CHECK` no PostgreSQL.
-- **Cabeçalhos e superfície reduzida:** `helmet`, CORS com lista explícita de origens (`CORS_ORIGINS`), Swagger (`/docs`) desabilitado em produção e logs sem e-mail em claro.
-- **Exportação Excel (`.xlsx`):** gerador próprio em memória (`node:zlib`, zero dependências externas vulneráveis), neutralização de *Formula Injection* (`=`, `+`, `-`, `@`, `\t`, `\r`) e limite rígido de linhas por exportação.
-- **Espelho Google Sheets:** validação anti-SSRF restrita a `https://script.google.com/macros/s/...`, token enviado apenas em cabeçalho HTTP (nunca em querystring), comparação em tempo constante (`timingSafeEqual`), `redirect: 'manual'`, timeout, retry com backoff e circuit breaker.
-- **Consulta em linguagem natural (`POST /api/consulta-ia`):** estritamente somente leitura com catálogo fechado de consultas tipadas, guarda anti prompt-injection e sem acesso à tabela `usuarios`.
-- **Banco de dados:** usuário de aplicação separado do usuário de migrações, sem privilégio de superusuário nem `DROP`; testes de integração recusam rodar contra qualquer banco cujo nome não termine em `_test`.
+- **Isolamento multi-tenant com defesa em profundidade:**
+  - Todas as tabelas de negócio possuem `tenant_id`, chaves únicas compostas por empresa, chaves estrangeiras compostas `(tenant_id, id)` e `ENABLE` + `FORCE ROW LEVEL SECURITY` no PostgreSQL.
+  - A role de runtime (`yard_flow_app`) não é superusuário, não cria objetos e não possui `BYPASSRLS`.
+  - O `DatabaseModule` não usa `@Global()` e não exporta `DRIZZLE` nem `PG_POOL`; todo módulo de negócio acessa o banco exclusivamente via `TenantDbService`, que aplica `set_config('app.tenant_id', $1, true)` dentro de cada transação (verificado por teste estático no CI).
+- **Sessões revogáveis, MFA e onboarding:**
+  - Contrato de token `<tenant_uuid>.<segredo_base64url>` (80 caracteres exatos) validado por parser estrito antes de consultar o banco, salvo apenas em hash `SHA-256` na tabela `sessoes`.
+  - Expiração por inatividade (2h, com `ultimo_acesso_em` atualizado no máximo 1x/min), expiração absoluta (12h), conferência de empresa ativa a cada requisição, revogação total na troca/reset de senha e faxina em lotes via role dedicada `yard_flow_manutencao` (restrita por RLS a registros com mais de 30 dias).
+  - Senha temporária de 72h (hash bcrypt, exibida uma única vez) com troca obrigatória no primeiro acesso; MFA TOTP (RFC 6238) obrigatório para `ADMIN` com códigos de recuperação de uso único, proteção contra replay e bloqueio após 5 falhas; reautenticação recente exigida em ações sensíveis.
+  - Perfis estáveis (`ADMIN`, `CONTROLE`, `LOGISTICA`, `AUDITOR`); rótulos são apenas cosméticos. `AUDITOR` recebe pseudônimo estável de motorista por empresa via helper único no backend (API, `.xlsx` e chat), salvo liberação auditada pelo `ADMIN`.
+- **Auditoria e logs estruturados:**
+  - Tabela `auditoria` somente de acréscimo (role de runtime possui apenas `SELECT, INSERT`, sem `UPDATE` nem `DELETE`), protegida por `FORCE RLS`.
+  - Logs estruturados com `X-Request-Id`, retenção operacional de 90 dias e redação automática de senhas, senhas temporárias, tokens, cookies e e-mails em claro.
+- **Força bruta, validação e integrações:**
+  - Rate limit por empresa nas rotas autenticadas (`TenantThrottlerGuard`), limitador de falhas `401` de sessão por IP antes do banco, bloqueio progressivo persistido por `(empresa, e-mail)` no login e `TRUST_PROXY` aceitando apenas número inteiro explícito de saltos (nunca `true`).
+  - `ValidationPipe` (`whitelist: true`, `forbidNonWhitelisted: true`), payload máximo de `100kb`, remoção de Unicode invisível/BiDi, exportação `.xlsx` síncrona em memória com anti *Formula Injection* e teto de linhas por empresa, cofre AES-256-GCM com AAD por empresa e IV de 96 bits para credenciais do espelho Google Sheets com fila `FOR UPDATE SKIP LOCKED`, e chat somente leitura com catálogo fechado de 9 consultas.
 
 ## Controles no Frontend (`frontend/`)
 
-- **Sessão via BFF (`HttpOnly`):** o JWT nunca é armazenado em `localStorage`, `sessionStorage` ou cookies acessíveis por JavaScript; fica exclusivamente em cookie `HttpOnly`, `SameSite=Lax` (e `Secure` em produção).
-- **Proxy com allowlist:** `/api/proxy/[...caminho]` aceita apenas prefixos explicitamente autorizados, bloqueia *path traversal* (`..`, `%`) e não permite encaminhamento arbitrário (anti-SSRF).
-- **CSP e cabeçalhos:** `Content-Security-Policy` sem `unsafe-eval` em produção, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` e proteção anti Open Redirect no parâmetro `retorno` do login.
-- **Prevenção de XSS:** nenhuma renderização via `dangerouslySetInnerHTML`; entradas e respostas textuais são renderizadas como texto puro pelo React.
+- **Sessão via BFF (`HttpOnly` + `__Host-`):** o token de sessão nunca é exposto ao JavaScript do navegador; fica em cookie `HttpOnly`, `SameSite=Lax`, `Path=/`, `Secure` e prefixo `__Host-` em HTTPS/produção (`COOKIE_SECURE=true` para Tailscale HTTPS).
+- **CSRF completo e anti-cache:** todas as mutações no BFF (`POST`, `PATCH`, `PUT`, `DELETE`) exigem `Origin` ou `Referer` idêntico à origem da aplicação e `Sec-Fetch-Site: same-origin`. Todas as respostas autenticadas e downloads `.xlsx` enviam `Cache-Control: private, no-store` e `Vary: Cookie`.
+- **Proxy com allowlist e CSP:** `/api/proxy/[...caminho]` aceita apenas prefixos autorizados, bloqueia *path traversal* e repassa o IP real do cliente; `Content-Security-Policy` sem `unsafe-eval` em produção, `X-Frame-Options: DENY` e proteção anti Open Redirect.
 
 ## CI e gestão de segredos
 
-- Segredos ficam apenas em arquivos `.env` locais (ignorados pelo Git) ou em secrets do ambiente de deploy.
-- O workflow de CI executa `npm audit --omit=dev --audit-level=high` em `backend/` e `frontend/`, além de varredura de segredos com `gitleaks` em todo o histórico.
+- Segredos ficam apenas em `.env` locais (ignorados pelo Git) ou secrets do ambiente de deploy.
+- O CI executa `npm audit --omit=dev --audit-level=high`, `gitleaks` em todo o histórico, CodeQL (`javascript-typescript` e `actions`), cobertura mínima de 85% em branches e testes de integração executados com a role de runtime (`yard_flow_app`) e manutenção (`yard_flow_manutencao`).
 
-## Resposta a incidentes
+## Playbook de resposta a incidentes
 
-Fluxo padrão em 6 passos para os cenários mais prováveis (**vazamento de `JWT_SECRET` ou credencial**, **abuso/força bruta em conta** e **indisponibilidade ou corrupção do banco**):
+Fluxo padrão em 6 passos cobrindo: **segredo vazado no Git**, **entrada maliciosa ou abuso de conta**, **suspeita de vazamento entre empresas** e **indisponibilidade ou corrupção do banco**:
 
-1. **Detecção:** identificar o evento nos logs da API (`401`/`403`/`429` em sequência, bloqueio por conta), no alerta do CI (`gitleaks`/`npm audit`) ou em falha de `/api/health`.
-2. **Contenção:**
-   - *Credencial ou `JWT_SECRET` vazado:* rotacionar imediatamente `JWT_SECRET` (invalida todas as sessões) ou desativar o usuário (`ativo = false`) e redefinir a senha.
-   - *Abuso de conta ou IP:* bloquear a origem no proxy reverso e manter o bloqueio progressivo ativo.
-   - *Banco comprometido:* revogar acesso da role afetada e isolar a instância.
-3. **Erradicação:** remover o vetor (revogar chave antiga no provedor, atualizar dependência vulnerável, corrigir regra ou rota afetada).
-4. **Recuperação:** subir nova build após CI verde ou restaurar o último backup íntegro testado, validando `/api/health` e fluxos críticos.
-5. **Comunicação:** avisar operadores afetados (ex.: necessidade de novo login ou troca de senha) e, se houver vazamento de dado pessoal com risco relevante, seguir o art. 48 da LGPD (ANPD e titulares).
-6. **Pós-incidente:** registrar causa raiz, impacto, correção aplicada e teste de regressão para evitar recorrência.
+1. **Detecção:** identificar via alertas do CI (`gitleaks`, CodeQL, `npm audit`), logs estruturados (`requestId`, picos de `401`/`403`/`429`), tabela `auditoria` ou falha de `/api/health`.
+2. **Contenção imediata:**
+   - *Segredo no Git:* revogar e rotacionar imediatamente a credencial/chave exposta (`COFRE_CHAVE_V1`, senha de banco, webhook) antes de limpar histórico; revalidar com `gitleaks detect`.
+   - *Entrada maliciosa ou abuso de conta:* bloquear origem no proxy reverso, verificar se o payload foi barrado por `ValidationPipe`/guarda de consulta e revogar sessões suspeitas.
+   - *Suspeita de vazamento entre empresas:* suspender imediatamente a empresa afetada via `suspenderEmpresaDono` (bloqueia login, revoga sessões abertas, pausa fila do espelho e grava auditoria) e preservar logs pelo `requestId`.
+   - *Banco comprometido:* revogar privilégios da role afetada e isolar a instância.
+3. **Erradicação:** corrigir a causa raiz (regra de negócio, política RLS, filtro de consulta ou dependência) e adicionar teste negativo de regressão sob `yard_flow_app`.
+4. **Recuperação:** publicar nova build após todos os checks do CI verdes; se envolver restauração de banco, seguir o procedimento documentado de restauração isolada (PITR) conferindo contagens por tabela antes de religar o tráfego.
+5. **Comunicação:** notificar o administrador da empresa afetada (troca de senha, reconfiguração de MFA ou reativação) e, havendo incidente de dado pessoal com risco relevante, cumprir o art. 48 da LGPD.
+6. **Pós-incidente:** registrar causa raiz, janela de impacto, evidência de auditoria e teste automatizado que impeça recorrência.
 
 ## Reporte de vulnerabilidades
 
