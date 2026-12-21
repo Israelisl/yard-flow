@@ -6,12 +6,12 @@ Este documento descreve os controles de segurança aplicados no backend (`yard-f
 
 - **Isolamento multi-tenant com defesa em profundidade:**
   - Todas as tabelas de negócio possuem `tenant_id`, chaves únicas compostas por empresa, chaves estrangeiras compostas `(tenant_id, id)` e `ENABLE` + `FORCE ROW LEVEL SECURITY` no PostgreSQL.
-  - A role de runtime (`yard_flow_app`) não é superusuário, não cria objetos e não possui `BYPASSRLS`.
+  - A role de runtime (`yard_flow_app`) não é superusuário, não cria objetos e não possui `BYPASSRLS`; em produção, a API verifica `rolsuper` e `rolbypassrls` no boot e recusa iniciar se a role ignorar RLS.
   - O `DatabaseModule` não usa `@Global()` e não exporta `DRIZZLE` nem `PG_POOL`; todo módulo de negócio acessa o banco exclusivamente via `TenantDbService`, que aplica `set_config('app.tenant_id', $1, true)` dentro de cada transação (verificado por teste estático no CI).
 - **Sessões revogáveis, MFA e onboarding:**
   - Contrato de token `<tenant_uuid>.<segredo_base64url>` (80 caracteres exatos) validado por parser estrito antes de consultar o banco, salvo apenas em hash `SHA-256` na tabela `sessoes`.
   - Expiração por inatividade (2h, com `ultimo_acesso_em` atualizado no máximo 1x/min), expiração absoluta (12h), conferência de empresa ativa a cada requisição, revogação total na troca/reset de senha e faxina em lotes via role dedicada `yard_flow_manutencao` (restrita por RLS a registros com mais de 30 dias).
-  - Senha temporária de 72h (hash bcrypt, exibida uma única vez) com troca obrigatória no primeiro acesso; MFA TOTP (RFC 6238) obrigatório para `ADMIN` com códigos de recuperação de uso único, proteção contra replay e bloqueio após 5 falhas; reautenticação recente exigida em ações sensíveis.
+  - Senha temporária de 72h (hash bcrypt, exibida uma única vez) com troca obrigatória no primeiro acesso; verificação de senhas vazadas por k-anonymity (prefixo de 5 chars do SHA-1 com `Add-Padding`, fail-open auditado quando o serviço externo está indisponível); MFA TOTP (RFC 6238) obrigatório para `ADMIN` com códigos de recuperação de uso único, proteção contra replay e bloqueio após 5 falhas; reautenticação recente exigida em ações sensíveis.
   - Perfis estáveis (`ADMIN`, `CONTROLE`, `LOGISTICA`, `AUDITOR`); rótulos são apenas cosméticos. `AUDITOR` recebe pseudônimo estável de motorista por empresa via helper único no backend (API, `.xlsx` e chat), salvo liberação auditada pelo `ADMIN`.
 - **Auditoria e logs estruturados:**
   - Tabela `auditoria` somente de acréscimo (role de runtime possui apenas `SELECT, INSERT`, sem `UPDATE` nem `DELETE`), protegida por `FORCE RLS`.
@@ -23,7 +23,7 @@ Este documento descreve os controles de segurança aplicados no backend (`yard-f
 ## Controles no Frontend (`frontend/`)
 
 - **Sessão via BFF (`HttpOnly` + `__Host-`):** o token de sessão nunca é exposto ao JavaScript do navegador; fica em cookie `HttpOnly`, `SameSite=Lax`, `Path=/`, `Secure` e prefixo `__Host-` em HTTPS/produção (`COOKIE_SECURE=true` para Tailscale HTTPS).
-- **CSRF completo e anti-cache:** todas as mutações no BFF (`POST`, `PATCH`, `PUT`, `DELETE`) exigem `Origin` ou `Referer` idêntico à origem da aplicação e `Sec-Fetch-Site: same-origin`. Todas as respostas autenticadas e downloads `.xlsx` enviam `Cache-Control: private, no-store` e `Vary: Cookie`.
+- **CSRF completo e anti-cache:** todas as mutações no BFF (`POST`, `PATCH`, `PUT`, `DELETE`) exigem `Origin` ou `Referer` idêntico a `APP_PUBLIC_ORIGIN` (obrigatória no boot em produção; nunca deriva de `Host`/`X-Forwarded-Host`), recusam `Origin: null` e exigem `Sec-Fetch-Site: same-origin`. Todas as respostas autenticadas e downloads `.xlsx` enviam `Cache-Control: private, no-store` e `Vary: Cookie`.
 - **Proxy com allowlist e CSP:** `/api/proxy/[...caminho]` aceita apenas prefixos autorizados, bloqueia *path traversal* e repassa o IP real do cliente; `Content-Security-Policy` sem `unsafe-eval` em produção, `X-Frame-Options: DENY` e proteção anti Open Redirect.
 
 ## CI e gestão de segredos

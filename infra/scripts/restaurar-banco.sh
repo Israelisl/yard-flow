@@ -1,29 +1,41 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Restauração de backup base criptografado em diretório limpo de dados PostgreSQL,
+# Restauração de backup base criptografado com age em diretório limpo de dados PostgreSQL,
 # com suporte opcional a recuperação pontual (PITR via RECOVERY_TARGET_TIME).
 #
+# ATENÇÃO CRÍTICA:
+#   A criptografia age é autenticada por chave pública/privada.
+#   PERDER A CHAVE PRIVADA EQUIVALE A PERDER DEFINITIVAMENTE O BACKUP.
+#   Qualquer adulteração (até 1 único byte) faz a decriptação falhar imediatamente.
+#
 # Uso:
-#   BACKUP_PASSPHRASE="..." ./restaurar-banco.sh /caminho/base_YYYYMMDDTHHMMSSZ.tar.gz.enc /caminho/pgdata_limpo
+#   BACKUP_AGE_IDENTITY_FILE=/caminho/chave-privada.txt ./restaurar-banco.sh /caminho/base.tar.gz.age /caminho/pgdata_limpo
 #
 # Para PITR até um instante específico (UTC):
 #   WAL_ARCHIVE_DIR=/caminho/wal RECOVERY_TARGET_TIME="2026-12-21 15:30:00+00" \
-#   BACKUP_PASSPHRASE="..." ./restaurar-banco.sh /caminho/base.tar.gz.enc /caminho/pgdata_limpo
+#   BACKUP_AGE_IDENTITY_FILE=/caminho/chave-privada.txt ./restaurar-banco.sh /caminho/base.tar.gz.age /caminho/pgdata_limpo
 
-: "${BACKUP_PASSPHRASE:?Defina BACKUP_PASSPHRASE no ambiente}"
+echo "[restauracao] AVISO: perder a chave privada age significa perder definitivamente todos os backups cifrados com ela."
 
-ARQUIVO_ENC="${1:?Informe o caminho do backup .tar.gz.enc}"
-DESTINO_PGDATA="${2:?Informe o diretório limpo de destino para o PGDATA}"
+: "${BACKUP_AGE_IDENTITY_FILE:?Defina BACKUP_AGE_IDENTITY_FILE apontando para a chave privada age (mantida offline)}"
 
-if [[ ! -f "${ARQUIVO_ENC}" ]]; then
-  echo "[restauracao] arquivo não encontrado: ${ARQUIVO_ENC}" >&2
+if ! command -v age >/dev/null 2>&1; then
+  echo "[restauracao] comando 'age' não encontrado. Instale o pacote age antes de executar." >&2
   exit 1
 fi
 
-if [[ -f "${ARQUIVO_ENC}.sha256" ]]; then
-  echo "[restauracao] conferindo integridade SHA-256"
-  sha256sum -c "${ARQUIVO_ENC}.sha256"
+ARQUIVO_AGE="${1:?Informe o caminho do backup .tar.gz.age}"
+DESTINO_PGDATA="${2:?Informe o diretório limpo de destino para o PGDATA}"
+
+if [[ ! -f "${BACKUP_AGE_IDENTITY_FILE}" ]]; then
+  echo "[restauracao] chave privada não encontrada: ${BACKUP_AGE_IDENTITY_FILE}" >&2
+  exit 1
+fi
+
+if [[ ! -f "${ARQUIVO_AGE}" ]]; then
+  echo "[restauracao] arquivo não encontrado: ${ARQUIVO_AGE}" >&2
+  exit 1
 fi
 
 if [[ -d "${DESTINO_PGDATA}" && -n "$(ls -A "${DESTINO_PGDATA}")" ]]; then
@@ -34,8 +46,8 @@ fi
 mkdir -p "${DESTINO_PGDATA}"
 chmod 700 "${DESTINO_PGDATA}"
 
-echo "[restauracao] decifrando e extraindo backup base"
-openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:BACKUP_PASSPHRASE -in "${ARQUIVO_ENC}" \
+echo "[restauracao] validando autenticidade, decifrando (age) e extraindo backup base"
+age -d -i "${BACKUP_AGE_IDENTITY_FILE}" "${ARQUIVO_AGE}" \
   | tar -xzf - -C "${DESTINO_PGDATA}"
 
 if [[ -n "${RECOVERY_TARGET_TIME:-}" ]]; then

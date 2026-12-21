@@ -5,9 +5,11 @@ import { describe, expect, it } from 'vitest';
 const RAIZ_REPO = resolve(__dirname, '../../..');
 
 describe('Invariantes de segurança da infraestrutura de produção', () => {
-  it('docker-compose.prod.yml mantém Postgres fechado em loopback, WAL contínuo e TRUST_PROXY numérico', () => {
+  it('docker-compose.prod.yml mantém Postgres fechado em loopback, wal-init, WAL contínuo e TRUST_PROXY numérico', () => {
     const compose = readFileSync(resolve(RAIZ_REPO, 'docker-compose.prod.yml'), 'utf8');
 
+    expect(compose).toContain('wal-init:');
+    expect(compose).toContain('condition: service_completed_successfully');
     expect(compose).toContain('"127.0.0.1:5432:5432"');
     expect(compose).not.toMatch(/^\s*-\s*"?5432:5432"?\s*$/m);
     expect(compose).toContain('wal_level=replica');
@@ -15,6 +17,22 @@ describe('Invariantes de segurança da infraestrutura de produção', () => {
     expect(compose).toContain('archive_timeout=300');
     expect(compose).not.toMatch(/TRUST_PROXY:\s*["']?true["']?/i);
     expect(compose).toContain('COOKIE_SECURE: "true"');
+  });
+
+  it('scripts de backup usam criptografia autenticada (age), envio separado de WAL e teste versionado de imutabilidade', () => {
+    const backup = readFileSync(resolve(RAIZ_REPO, 'infra/scripts/backup-criptografado.sh'), 'utf8');
+    const restaurar = readFileSync(resolve(RAIZ_REPO, 'infra/scripts/restaurar-banco.sh'), 'utf8');
+    const enviarWal = readFileSync(resolve(RAIZ_REPO, 'infra/scripts/enviar-wal.sh'), 'utf8');
+    const imut = readFileSync(resolve(RAIZ_REPO, 'infra/scripts/testar-imutabilidade-backup.sh'), 'utf8');
+
+    expect(backup).toContain('age -r');
+    expect(backup).not.toContain('aes-256-cbc');
+    expect(restaurar).toContain('age -d -i');
+    expect(restaurar).toContain('perder a chave privada');
+    expect(enviarWal).toContain('WAL_DESTINO');
+    expect(imut).toContain('delete-object');
+    expect(imut).toContain('--version-id');
+    expect(imut).toContain('list-object-versions');
   });
 
   it('Dockerfiles rodam sem root, usam npm ci --ignore-scripts e não rodam migração no boot', () => {
