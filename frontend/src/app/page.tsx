@@ -1,7 +1,13 @@
 import { cookies } from 'next/headers';
 import Link from 'next/link';
 import { FluxoEditorial, type EtapaFluxo } from '@/components/FluxoEditorial';
+import { ResumoOperacaoAnimado } from '@/components/ResumoOperacaoAnimado';
 import { SecaoChatConsulta } from '@/components/SecaoChatConsulta';
+import { SecaoConviteFinal } from '@/components/SecaoConviteFinal';
+import { SecaoOQueImpede } from '@/components/SecaoOQueImpede';
+import { SecaoPainelPorDentro } from '@/components/SecaoPainelPorDentro';
+import { SecaoPerfis } from '@/components/SecaoPerfis';
+import { SecaoRastreabilidade } from '@/components/SecaoRastreabilidade';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { YardFlowLogoHorizontal, YardFlowSimbolo } from '@/components/YardFlowMarca';
 import { chamarApiServidor, nomeCookieSessao } from '@/lib/api-client';
@@ -108,7 +114,7 @@ export default async function HomePage() {
             <div className="brand">
               <Link
                 href="/"
-                aria-label="Yard Flow — Início"
+                aria-label="Yard Flow, início"
                 style={{ color: '#f4f2ec', textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}
               >
                 <YardFlowLogoHorizontal height={52} style={{ width: 'auto', display: 'block' }} />
@@ -187,34 +193,12 @@ export default async function HomePage() {
             </Link>
           </div>
 
-          <div className="summary-strip summary-strip-band">
-            <div className="summary-cell">
-              <p className="summary-label mono">Total de caçambas</p>
-              <p className="summary-value mono">{indicadores.total}</p>
-            </div>
-            <div className="summary-cell">
-              <p className="summary-label mono">Vazias no pátio</p>
-              <p className="summary-value mono" style={{ color: 'var(--ok)' }}>
-                {indicadores.vazias}
-              </p>
-            </div>
-            <div className="summary-cell">
-              <p className="summary-label mono">Cheias p/ venda</p>
-              <p className="summary-value mono" style={{ color: 'var(--warn)' }}>
-                {indicadores.cheias}
-              </p>
-            </div>
-            <div className="summary-cell">
-              <p className="summary-label mono">Bloqueadas por NF</p>
-              <p className="summary-value mono" style={{ color: 'var(--danger)' }}>
-                {indicadores.bloqueadas}
-              </p>
-            </div>
-          </div>
+          <ResumoOperacaoAnimado indicadores={indicadores} />
 
           <p className="summary-highlight">
-            Controle saídas para {VOCABULARIO.unidadesExternasMin}, pesagem rodoviária, divergência de nota fiscal com bloqueio automático
-            e histórico completo de movimentações em uma fonte única da verdade — sem planilhas paralelas.
+            Controle saídas para {VOCABULARIO.unidadesExternasMin}, pesagem rodoviária, divergência de nota fiscal com
+            bloqueio automático e histórico completo de movimentações em uma fonte única, reduzindo controles espalhados
+            em planilhas.
           </p>
         </div>
       </section>
@@ -239,6 +223,11 @@ export default async function HomePage() {
           </section>
 
           <SecaoChatConsulta />
+          <SecaoOQueImpede />
+          <SecaoPerfis />
+          <SecaoRastreabilidade />
+          <SecaoPainelPorDentro />
+          <SecaoConviteFinal autenticado={autenticado} />
         </main>
 
         <footer
@@ -248,6 +237,7 @@ export default async function HomePage() {
             display: 'flex',
             flexWrap: 'wrap',
             justifyContent: 'space-between',
+            alignItems: 'center',
             gap: '12px',
             fontSize: '0.8125rem',
             color: 'var(--text-muted)',
@@ -256,16 +246,24 @@ export default async function HomePage() {
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: '10px' }}>
             <Link
               href="/"
-              aria-label="Yard Flow — Voltar ao início"
+              aria-label="Yard Flow, voltar ao início"
               style={{ color: 'var(--text)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}
             >
               <YardFlowSimbolo height={38} aria-hidden="true" style={{ width: 'auto', display: 'block' }} />
             </Link>
             <span className="mono">YARD FLOW · Controle operacional de caçambas e pátio</span>
           </div>
-          <Link href={autenticado ? '/dashboard' : '/login'} style={{ color: 'var(--text)', textDecoration: 'none' }}>
-            {autenticado ? 'Ir para o painel operacional' : 'Acessar área operacional'}
-          </Link>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
+            <Link href="/privacidade" style={{ color: 'var(--text-muted)', textDecoration: 'none' }}>
+              Privacidade
+            </Link>
+            <Link href="/termos" style={{ color: 'var(--text-muted)', textDecoration: 'none' }}>
+              Termos de uso
+            </Link>
+            <Link href={autenticado ? '/dashboard' : '/login'} style={{ color: 'var(--text)', textDecoration: 'none' }}>
+              {autenticado ? 'Ir para o painel operacional' : 'Acessar área operacional'}
+            </Link>
+          </div>
         </footer>
       </div>
     </div>

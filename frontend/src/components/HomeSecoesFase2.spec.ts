@@ -1,0 +1,63 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import { ResumoOperacaoAnimado } from './ResumoOperacaoAnimado';
+import { SecaoConviteFinal } from './SecaoConviteFinal';
+import { SecaoOQueImpede } from './SecaoOQueImpede';
+import { SecaoPainelPorDentro } from './SecaoPainelPorDentro';
+import { SecaoPerfis } from './SecaoPerfis';
+import { SecaoRastreabilidade } from './SecaoRastreabilidade';
+
+describe('Seções da Fase 2 da página inicial (render)', () => {
+  it('ResumoOperacaoAnimado renderiza os 4 indicadores numéricos', () => {
+    const html = renderToStaticMarkup(
+      createElement(ResumoOperacaoAnimado, {
+        indicadores: { total: 107, vazias: 14, cheias: 6, bloqueadas: 2 },
+      }),
+    );
+    expect(html).toContain('Total de caçambas');
+    expect(html).toContain('107');
+    expect(html).toContain('14');
+    expect(html).toContain('6');
+    expect(html).toContain('2');
+  });
+
+  it('SecaoOQueImpede renderiza 6 linhas expansíveis com selo de estado', () => {
+    const html = renderToStaticMarkup(createElement(SecaoOQueImpede));
+    const botoes = html.match(/class="impede-trigger"/g) ?? [];
+    expect(botoes).toHaveLength(6);
+    expect(html).toContain('aria-expanded="true"');
+    expect(html).toContain('CONFERÊNCIA');
+    expect(html).toContain('IMUTÁVEL');
+  });
+
+  it('SecaoPerfis renderiza os 4 perfis reais do backend', () => {
+    const html = renderToStaticMarkup(createElement(SecaoPerfis));
+    expect(html).toContain('ADMIN');
+    expect(html).toContain('CONTROLE');
+    expect(html).toContain('LOGISTICA');
+    expect(html).toContain('AUDITOR');
+  });
+
+  it('SecaoRastreabilidade renderiza linha do tempo vertical da caçamba de exemplo', () => {
+    const html = renderToStaticMarkup(createElement(SecaoRastreabilidade));
+    expect(html).toContain('R014');
+    expect(html).toContain('Bloqueio automático por divergência');
+    expect(html).toContain('Correção de NF pelo Controle');
+  });
+
+  it('SecaoPainelPorDentro renderiza print do dashboard com width, height e alt', () => {
+    const html = renderToStaticMarkup(createElement(SecaoPainelPorDentro));
+    expect(html).toContain('/images/print-dashboard-painel.webp');
+    expect(html).toContain('width="1344"');
+    expect(html).toContain('height="756"');
+    expect(html).toContain('alt="');
+  });
+
+  it('SecaoConviteFinal renderiza CTA sem detalhes técnicos de segurança', () => {
+    const html = renderToStaticMarkup(createElement(SecaoConviteFinal, { autenticado: false }));
+    expect(html).toContain('Acessar painel');
+    expect(html).toContain('href="/login"');
+    expect(html).not.toMatch(/RLS|bcrypt|AES|PostgreSQL|HttpOnly/i);
+  });
+});
