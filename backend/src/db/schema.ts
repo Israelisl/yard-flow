@@ -67,6 +67,7 @@ export const empresas = pgTable('empresas', {
   codigo: varchar('codigo', { length: 50 }).notNull().unique(),
   nome: varchar('nome', { length: 120 }).notNull(),
   estado: estadoEmpresaEnum('estado').default('ATIVA').notNull(),
+  limiteUsuarios: integer('limite_usuarios').default(25).notNull(),
   criadoEm: timestamp('criado_em', { withTimezone: true }).defaultNow().notNull(),
   atualizadoEm: timestamp('atualizado_em', { withTimezone: true })
     .defaultNow()
@@ -214,6 +215,15 @@ export const usuarios = pgTable(
     senhaHash: varchar('senha_hash', { length: 255 }).notNull(),
     perfil: perfilUsuarioEnum('perfil').notNull(),
     ativo: boolean('ativo').default(true).notNull(),
+    trocaSenhaObrigatoria: boolean('troca_senha_obrigatoria').default(false).notNull(),
+    senhaTemporariaExpiraEm: timestamp('senha_temporaria_expira_em', { withTimezone: true }),
+    mfaObrigatorio: boolean('mfa_obrigatorio').default(false).notNull(),
+    mfaAtivo: boolean('mfa_ativo').default(false).notNull(),
+    mfaSegredo: varchar('mfa_segredo', { length: 128 }),
+    mfaUltimoPassoUsado: integer('mfa_ultimo_passo_usado'),
+    mfaFalhas: integer('mfa_falhas').default(0).notNull(),
+    mfaBloqueadoAte: timestamp('mfa_bloqueado_ate', { withTimezone: true }),
+    mfaCodigosRecuperacao: jsonb('mfa_codigos_recuperacao').$type<string[]>().default([]).notNull(),
     criadoEm: timestamp('criado_em', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
@@ -470,6 +480,8 @@ export const sessoes = pgTable(
     ultimoAcessoEm: timestamp('ultimo_acesso_em', { withTimezone: true }).defaultNow().notNull(),
     expiraEm: timestamp('expira_em', { withTimezone: true }).notNull(),
     revogadaEm: timestamp('revogada_em', { withTimezone: true }),
+    mfaVerificadoEm: timestamp('mfa_verificado_em', { withTimezone: true }),
+    reautenticadoEm: timestamp('reautenticado_em', { withTimezone: true }),
     ipCriacao: varchar('ip_criacao', { length: 64 }),
   },
   (t) => [
