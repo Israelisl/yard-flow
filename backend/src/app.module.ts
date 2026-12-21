@@ -1,7 +1,9 @@
 import { Module } from '@nestjs/common';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
-import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { TenantThrottlerGuard } from './common/guards/tenant-throttler.guard';
+import { TenantContextInterceptor } from './common/interceptors/tenant-context.interceptor';
 import { validateEnv } from './config/env.validation';
 import { DatabaseModule } from './db/db.module';
 import { AuthModule } from './modules/auth/auth.module';
@@ -45,9 +47,11 @@ import { SheetsMirrorModule } from './modules/integracoes/sheets/sheets-mirror.m
     SheetsMirrorModule,
   ],
   providers: [
-    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    // JwtAuthGuard primeiro para expor req.user.tenantId ao TenantThrottlerGuard nas rotas autenticadas
     { provide: APP_GUARD, useClass: JwtAuthGuard },
+    { provide: APP_GUARD, useClass: TenantThrottlerGuard },
     { provide: APP_GUARD, useClass: PerfisGuard },
+    { provide: APP_INTERCEPTOR, useClass: TenantContextInterceptor },
   ],
 })
 export class AppModule {}

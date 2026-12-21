@@ -1,7 +1,7 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { asc, eq, isNotNull } from 'drizzle-orm';
-import { DRIZZLE, Database } from '../../db/db.module';
 import { cacambas, locais, materiais, subcontratadas } from '../../db/schema';
+import { TenantDbService } from '../../db/tenant-db.service';
 import { DashboardService } from '../dashboard/dashboard.service';
 import { classificarPergunta, type IntencaoConsulta } from './consulta-ia.guard';
 
@@ -16,7 +16,7 @@ export interface RespostaConsultaIa {
 export class ConsultaIaService {
   // Nunca importa a tabela `usuarios` e expõe apenas consultas SELECT fechadas e tipadas.
   constructor(
-    @Inject(DRIZZLE) private readonly db: Database,
+    private readonly tenantDb: TenantDbService,
     private readonly dashboardService: DashboardService,
   ) {}
 
@@ -33,19 +33,21 @@ export class ConsultaIaService {
     }
 
     if (intencao === 'CACAMBAS_BLOQUEADAS') {
-      const lista = await this.db
-        .select({
-          numero: cacambas.numero,
-          local: locais.nome,
-          material: materiais.nome,
-          dataAtualizacao: cacambas.dataAtualizacao,
-        })
-        .from(cacambas)
-        .leftJoin(locais, eq(cacambas.localId, locais.id))
-        .leftJoin(materiais, eq(cacambas.materialAtualId, materiais.id))
-        .where(eq(cacambas.bloqueada, true))
-        .orderBy(asc(cacambas.dataAtualizacao))
-        .limit(50);
+      const lista = await this.tenantDb.emTransacao((tx) =>
+        tx
+          .select({
+            numero: cacambas.numero,
+            local: locais.nome,
+            material: materiais.nome,
+            dataAtualizacao: cacambas.dataAtualizacao,
+          })
+          .from(cacambas)
+          .leftJoin(locais, eq(cacambas.localId, locais.id))
+          .leftJoin(materiais, eq(cacambas.materialAtualId, materiais.id))
+          .where(eq(cacambas.bloqueada, true))
+          .orderBy(asc(cacambas.dataAtualizacao))
+          .limit(50),
+      );
 
       const resposta =
         lista.length === 0
@@ -55,19 +57,21 @@ export class ConsultaIaService {
     }
 
     if (intencao === 'MAIS_TEMPO_FORA') {
-      const lista = await this.db
-        .select({
-          numero: cacambas.numero,
-          unidadeExterna: subcontratadas.nome,
-          material: materiais.nome,
-          desde: cacambas.dataAtualizacao,
-        })
-        .from(cacambas)
-        .innerJoin(subcontratadas, eq(cacambas.subcontratadaId, subcontratadas.id))
-        .leftJoin(materiais, eq(cacambas.materialAtualId, materiais.id))
-        .where(isNotNull(cacambas.subcontratadaId))
-        .orderBy(asc(cacambas.dataAtualizacao))
-        .limit(20);
+      const lista = await this.tenantDb.emTransacao((tx) =>
+        tx
+          .select({
+            numero: cacambas.numero,
+            unidadeExterna: subcontratadas.nome,
+            material: materiais.nome,
+            desde: cacambas.dataAtualizacao,
+          })
+          .from(cacambas)
+          .innerJoin(subcontratadas, eq(cacambas.subcontratadaId, subcontratadas.id))
+          .leftJoin(materiais, eq(cacambas.materialAtualId, materiais.id))
+          .where(isNotNull(cacambas.subcontratadaId))
+          .orderBy(asc(cacambas.dataAtualizacao))
+          .limit(20),
+      );
 
       const resposta =
         lista.length === 0
@@ -92,19 +96,21 @@ export class ConsultaIaService {
 
     if (intencao === 'CACAMBAS_VAZIAS' || intencao === 'CACAMBAS_CHEIAS') {
       const statusAlvo = intencao === 'CACAMBAS_VAZIAS' ? 'VAZIA' : 'CHEIA_P_VENDA';
-      const lista = await this.db
-        .select({
-          numero: cacambas.numero,
-          local: locais.nome,
-          material: materiais.nome,
-          bloqueada: cacambas.bloqueada,
-        })
-        .from(cacambas)
-        .leftJoin(locais, eq(cacambas.localId, locais.id))
-        .leftJoin(materiais, eq(cacambas.materialAtualId, materiais.id))
-        .where(eq(cacambas.statusCarga, statusAlvo))
-        .orderBy(asc(cacambas.numero))
-        .limit(50);
+      const lista = await this.tenantDb.emTransacao((tx) =>
+        tx
+          .select({
+            numero: cacambas.numero,
+            local: locais.nome,
+            material: materiais.nome,
+            bloqueada: cacambas.bloqueada,
+          })
+          .from(cacambas)
+          .leftJoin(locais, eq(cacambas.localId, locais.id))
+          .leftJoin(materiais, eq(cacambas.materialAtualId, materiais.id))
+          .where(eq(cacambas.statusCarga, statusAlvo))
+          .orderBy(asc(cacambas.numero))
+          .limit(50),
+      );
 
       const rotulo = statusAlvo === 'VAZIA' ? 'vazia(s) no pátio' : 'cheia(s) para venda';
       const resposta =

@@ -3,15 +3,14 @@ import {
   BadRequestException,
   HttpException,
   HttpStatus,
-  Inject,
   Injectable,
   Logger,
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { and, eq, sql } from 'drizzle-orm';
-import { DRIZZLE, Database } from '../../db/db.module';
+import { and, eq } from 'drizzle-orm';
 import { empresas, tentativasLogin, usuarios } from '../../db/schema';
+import { TenantDbService } from '../../db/tenant-db.service';
 import { JwtPayload, UsuarioAutenticado } from './auth.types';
 import {
   compararEmTempoConstante,
@@ -60,7 +59,7 @@ export class AuthService {
   private readonly hashParaEmailInexistente = hashFalso();
 
   constructor(
-    @Inject(DRIZZLE) private readonly db: Database,
+    private readonly tenantDb: TenantDbService,
     private readonly jwt: JwtService,
   ) {}
 
@@ -73,11 +72,13 @@ export class AuthService {
 
     await this.verificarBloqueioConta(chaveConta, contaResumo, ipLimpo);
 
-    const [empresa] = await this.db
-      .select({ id: empresas.id, estado: empresas.estado })
-      .from(empresas)
-      .where(eq(empresas.codigo, codigoNorm))
-      .limit(1);
+    const [empresa] = await this.tenantDb.semContextoGlobal((db) =>
+      db
+        .select({ id: empresas.id, estado: empresas.estado })
+        .from(empresas)
+        .where(eq(empresas.codigo, codigoNorm))
+        .limit(1),
+    );
 
     if (!empresa || empresa.estado !== 'ATIVA') {
       // Executa bcrypt falso para igualar o tempo de resposta e evitar oráculo de empresas.
@@ -88,15 +89,14 @@ export class AuthService {
     }
 
     // Abre transação com o contexto da empresa antes de ler `usuarios` (compatível com FORCE RLS).
-    const usuario = await this.db.transaction(async (tx) => {
-      await tx.execute(sql`SELECT set_config('app.tenant_id', ${empresa.id}, true)`);
+    const usuario = await this.tenantDb.emTransacao(async (tx) => {
       const [encontrado] = await tx
         .select()
         .from(usuarios)
         .where(and(eq(usuarios.tenantId, empresa.id), eq(usuarios.email, emailNorm)))
         .limit(1);
       return encontrado ?? null;
-    });
+    }, empresa.id);
 
     const senhaConfere = await confereSenha(senha, usuario?.senhaHash ?? this.hashParaEmailInexistente);
 
@@ -127,25 +127,26 @@ export class AuthService {
       throw new UnauthorizedException(MSG_SESSAO_INVALIDA);
     }
 
-    const [empresa] = await this.db
-      .select({ id: empresas.id, estado: empresas.estado })
-      .from(empresas)
-      .where(eq(empresas.id, payload.tenantId))
-      .limit(1);
+    const [empresa] = await this.tenantDb.semContextoGlobal((db) =>
+      db
+        .select({ id: empresas.id, estado: empresas.estado })
+        .from(empresas)
+        .where(eq(empresas.id, payload.tenantId))
+        .limit(1),
+    );
 
     if (!empresa || empresa.estado !== 'ATIVA') {
       throw new UnauthorizedException(MSG_SESSAO_INVALIDA);
     }
 
-    const usuario = await this.db.transaction(async (tx) => {
-      await tx.execute(sql`SELECT set_config('app.tenant_id', ${empresa.id}, true)`);
+    const usuario = await this.tenantDb.emTransacao(async (tx) => {
       const [encontrado] = await tx
         .select()
         .from(usuarios)
         .where(and(eq(usuarios.tenantId, empresa.id), eq(usuarios.id, payload.sub)))
         .limit(1);
       return encontrado ?? null;
-    });
+    }, empresa.id);
 
     if (!usuario || !usuario.ativo || !compararEmTempoConstante(impressaoDaSenha(usuario.senhaHash), payload.sv)) {
       throw new UnauthorizedException(MSG_SESSAO_INVALIDA);
@@ -161,31 +162,36 @@ export class AuthService {
   }
 
   async trocarSenha(usuarioId: number, senhaAtual: string, novaSenha: string) {
-    const [usuario] = await this.db.select().from(usuarios).where(eq(usuarios.id, usuarioId)).limit(1);
-    if (!usuario) throw new UnauthorizedException(MSG_SESSAO_INVALIDA);
+    const atualizado = await this.tenantDb.emTransacao(async (tx) => {
+      const [usuario] = await tx.select().from(usuarios).where(eq(usuarios.id, usuarioId)).limit(1);
+      if (!usuario) throw new UnauthorizedException(MSG_SESSAO_INVALIDA);
 
-    if (!(await confereSenha(senhaAtual, usuario.senhaHash))) {
-      throw new BadRequestException('Senha atual incorreta');
-    }
-    const erro = erroDeSenhaNova(novaSenha);
-    if (erro) throw new BadRequestException(erro);
-    if (novaSenha === senhaAtual) {
-      throw new BadRequestException('A nova senha deve ser diferente da atual');
-    }
+      if (!(await confereSenha(senhaAtual, usuario.senhaHash))) {
+        throw new BadRequestException('Senha atual incorreta');
+      }
+      const erro = erroDeSenhaNova(novaSenha);
+      if (erro) throw new BadRequestException(erro);
+      if (novaSenha === senhaAtual) {
+        throw new BadRequestException('A nova senha deve ser diferente da atual');
+      }
 
-    const novoHash = await hashSenha(novaSenha);
-    await this.db.update(usuarios).set({ senhaHash: novoHash }).where(eq(usuarios.id, usuario.id));
-    this.logger.log(`Senha alterada: usuario #${usuario.id}`);
+      const novoHash = await hashSenha(novaSenha);
+      await tx.update(usuarios).set({ senhaHash: novoHash }).where(eq(usuarios.id, usuario.id));
+      return { ...usuario, senhaHash: novoHash };
+    });
 
-    return this.montarResposta({ ...usuario, senhaHash: novoHash });
+    this.logger.log(`Senha alterada: usuario #${atualizado.id}`);
+    return this.montarResposta(atualizado);
   }
 
   private async verificarBloqueioConta(chaveConta: string, contaResumo: string, ipLimpo: string) {
-    const [estado] = await this.db
-      .select({ bloqueadoAte: tentativasLogin.bloqueadoAte })
-      .from(tentativasLogin)
-      .where(eq(tentativasLogin.chaveConta, chaveConta))
-      .limit(1);
+    const [estado] = await this.tenantDb.semContextoGlobal((db) =>
+      db
+        .select({ bloqueadoAte: tentativasLogin.bloqueadoAte })
+        .from(tentativasLogin)
+        .where(eq(tentativasLogin.chaveConta, chaveConta))
+        .limit(1),
+    );
 
     if (estado?.bloqueadoAte && estado.bloqueadoAte.getTime() > Date.now()) {
       this.logger.warn(`Login bloqueado por tentativas repetidas: conta ${contaResumo} (ip ${ipLimpo})`);
@@ -194,31 +200,35 @@ export class AuthService {
   }
 
   private async registrarFalhaConta(chaveConta: string) {
-    const [atual] = await this.db
-      .select({ falhas: tentativasLogin.falhas })
-      .from(tentativasLogin)
-      .where(eq(tentativasLogin.chaveConta, chaveConta))
-      .limit(1);
+    await this.tenantDb.semContextoGlobal(async (db) => {
+      const [atual] = await db
+        .select({ falhas: tentativasLogin.falhas })
+        .from(tentativasLogin)
+        .where(eq(tentativasLogin.chaveConta, chaveConta))
+        .limit(1);
 
-    const falhas = (atual?.falhas ?? 0) + 1;
-    let bloqueadoAte: Date | null = null;
-    if (falhas >= FALHAS_PARA_BLOQUEIO) {
-      const expoente = falhas - FALHAS_PARA_BLOQUEIO;
-      const duracao = Math.min(BLOQUEIO_BASE_MS * 2 ** expoente, BLOQUEIO_MAX_MS);
-      bloqueadoAte = new Date(Date.now() + duracao);
-    }
+      const falhas = (atual?.falhas ?? 0) + 1;
+      let bloqueadoAte: Date | null = null;
+      if (falhas >= FALHAS_PARA_BLOQUEIO) {
+        const expoente = falhas - FALHAS_PARA_BLOQUEIO;
+        const duracao = Math.min(BLOQUEIO_BASE_MS * 2 ** expoente, BLOQUEIO_MAX_MS);
+        bloqueadoAte = new Date(Date.now() + duracao);
+      }
 
-    await this.db
-      .insert(tentativasLogin)
-      .values({ chaveConta, falhas, bloqueadoAte, atualizadoEm: new Date() })
-      .onConflictDoUpdate({
-        target: tentativasLogin.chaveConta,
-        set: { falhas, bloqueadoAte, atualizadoEm: new Date() },
-      });
+      await db
+        .insert(tentativasLogin)
+        .values({ chaveConta, falhas, bloqueadoAte, atualizadoEm: new Date() })
+        .onConflictDoUpdate({
+          target: tentativasLogin.chaveConta,
+          set: { falhas, bloqueadoAte, atualizadoEm: new Date() },
+        });
+    });
   }
 
   private async limparFalhasConta(chaveConta: string) {
-    await this.db.delete(tentativasLogin).where(eq(tentativasLogin.chaveConta, chaveConta));
+    await this.tenantDb.semContextoGlobal((db) =>
+      db.delete(tentativasLogin).where(eq(tentativasLogin.chaveConta, chaveConta)),
+    );
   }
 
   private async montarResposta(usuario: typeof usuarios.$inferSelect) {

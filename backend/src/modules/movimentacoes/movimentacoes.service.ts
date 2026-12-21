@@ -1,9 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { Inject, Injectable, Optional } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { and, asc, desc, eq, inArray, isNotNull, max, ne, notExists, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
-import { DRIZZLE, Database } from '../../db/db.module';
 import {
   cacambas,
   compradoras,
@@ -15,6 +14,7 @@ import {
   usuarios,
   type EstadoAnteriorCacamba,
 } from '../../db/schema';
+import { TenantDbService, type Transacao } from '../../db/tenant-db.service';
 import { CacambasService } from '../cacambas/cacambas.service';
 import { SheetsMirrorService } from '../integracoes/sheets/sheets-mirror.service';
 import { CorrecaoNfDto } from './dto/correcao-nf.dto';
@@ -40,8 +40,6 @@ import { validarSaidaVazia } from './regras/saida-vazia.regras';
 import { estado } from './regras/tipos';
 import { avaliarVendaColeta } from './regras/venda-coleta.regras';
 
-type Transacao = Parameters<Parameters<Database['transaction']>[0]>[0];
-
 const localOrigem = alias(locais, 'local_origem');
 const localDestino = alias(locais, 'local_destino');
 const materialNaColeta = alias(materiais, 'material_na_coleta');
@@ -52,14 +50,14 @@ const estornoRelacionado = alias(movimentacoes, 'estorno_relacionado');
 @Injectable()
 export class MovimentacoesService {
   constructor(
-    @Inject(DRIZZLE) private readonly db: Database,
+    private readonly tenantDb: TenantDbService,
     private readonly cacambasService: CacambasService,
     private readonly config: ConfigService,
     @Optional() private readonly sheetsMirror?: SheetsMirrorService,
   ) {}
 
-  private consulta() {
-    return this.db
+  private consulta(tx: Transacao) {
+    return tx
       .select({
         id: movimentacoes.id,
         tipoOperacao: movimentacoes.tipoOperacao,
@@ -96,28 +94,30 @@ export class MovimentacoesService {
   }
 
   listar(f: ListarMovimentacoesQuery) {
-    return this.consulta()
-      .where(
-        and(
-          f.cacambaId ? eq(movimentacoes.cacambaId, f.cacambaId) : undefined,
-          f.subcontratadaId ? eq(movimentacoes.subcontratadaId, f.subcontratadaId) : undefined,
-          f.tipoOperacao ? eq(movimentacoes.tipoOperacao, f.tipoOperacao) : undefined,
-        ),
-      )
-      .orderBy(desc(movimentacoes.dataHora), desc(movimentacoes.criadoEm), desc(movimentacoes.id))
-      .limit(f.limite ?? LIMITE_PADRAO)
-      .offset(f.deslocamento ?? 0);
+    return this.tenantDb.emTransacao((tx) =>
+      this.consulta(tx)
+        .where(
+          and(
+            f.cacambaId ? eq(movimentacoes.cacambaId, f.cacambaId) : undefined,
+            f.subcontratadaId ? eq(movimentacoes.subcontratadaId, f.subcontratadaId) : undefined,
+            f.tipoOperacao ? eq(movimentacoes.tipoOperacao, f.tipoOperacao) : undefined,
+          ),
+        )
+        .orderBy(desc(movimentacoes.dataHora), desc(movimentacoes.criadoEm), desc(movimentacoes.id))
+        .limit(f.limite ?? LIMITE_PADRAO)
+        .offset(f.deslocamento ?? 0),
+    );
   }
 
   private async buscarPorId(id: string) {
-    const [linha] = await this.consulta().where(eq(movimentacoes.id, id));
+    const [linha] = await this.tenantDb.emTransacao((tx) => this.consulta(tx).where(eq(movimentacoes.id, id)));
     return linha;
   }
 
   async registrarSaidaVazia(dto: SaidaVaziaDto, usuarioId: number, agora = new Date()) {
     const dataHora = this.resolverDataHora(dto.dataHora, agora);
 
-    const movimentacaoId = await this.db.transaction(async (tx) => {
+    const movimentacaoId = await this.tenantDb.emTransacao(async (tx) => {
       const cacamba = await this.buscarCacambaComTrava(tx, dto.cacambaId);
 
       const [subcontratada] = await tx.select().from(subcontratadas).where(eq(subcontratadas.id, dto.subcontratadaId));
@@ -188,7 +188,7 @@ export class MovimentacoesService {
     const dataHora = this.resolverDataHora(dto.dataHora, agora);
     const toleranciaPercent = Number(this.config.getOrThrow('TOLERANCIA_PESO_PERCENT'));
 
-    const { movimentacaoId, avisos } = await this.db.transaction(async (tx) => {
+    const { movimentacaoId, avisos } = await this.tenantDb.emTransacao(async (tx) => {
       // Mesma trava da saída: lançamentos simultâneos para a mesma caçamba esperam um ao outro.
       const cacamba = await this.buscarCacambaComTrava(tx, dto.cacambaId);
 
@@ -273,7 +273,7 @@ export class MovimentacoesService {
     const dataHora = this.resolverDataHora(dto.dataHora, agora);
     const toleranciaPercent = Number(this.config.getOrThrow('TOLERANCIA_PESO_PERCENT'));
 
-    const { movimentacaoId, avisos } = await this.db.transaction(async (tx) => {
+    const { movimentacaoId, avisos } = await this.tenantDb.emTransacao(async (tx) => {
       const cacamba = await this.buscarCacambaComTrava(tx, dto.cacambaId);
       const origem = cacamba.bloqueada ? await this.buscarOrigemDaNf(tx, cacamba.id) : null;
       const ultima = await this.buscarUltimaMovimentacao(tx, cacamba.id);
@@ -327,7 +327,7 @@ export class MovimentacoesService {
   async registrarVendaColeta(dto: VendaColetaDto, usuarioId: number, agora = new Date()) {
     const dataHora = this.resolverDataHora(dto.dataHora, agora);
 
-    const { movimentacaoId, avisos } = await this.db.transaction(async (tx) => {
+    const { movimentacaoId, avisos } = await this.tenantDb.emTransacao(async (tx) => {
       const cacamba = await this.buscarCacambaComTrava(tx, dto.cacambaId);
 
       const material = await this.buscarMaterial(tx, dto.materialId);
@@ -414,7 +414,7 @@ export class MovimentacoesService {
   async registrarRetornoCompradora(dto: RetornoCompradoraDto, usuarioId: number, agora = new Date()) {
     const dataHora = this.resolverDataHora(dto.dataHora, agora);
 
-    const { movimentacaoId, troca, avisos } = await this.db.transaction(async (tx) => {
+    const { movimentacaoId, troca, avisos } = await this.tenantDb.emTransacao(async (tx) => {
       const previa = await this.buscarCacamba(tx, dto.cacambaId);
 
       // a somente-fixa sem substituída nem local informados: o sistema escolhe se houver uma única fixa possível
@@ -546,7 +546,7 @@ export class MovimentacoesService {
   async registrarMovimentacaoInterna(dto: MovimentacaoInternaDto, usuarioId: number, agora = new Date()) {
     const dataHora = this.resolverDataHora(dto.dataHora, agora);
 
-    const movimentacaoId = await this.db.transaction(async (tx) => {
+    const movimentacaoId = await this.tenantDb.emTransacao(async (tx) => {
       const cacamba = await this.buscarCacambaComTrava(tx, dto.cacambaId);
       const localDestino = (await this.buscarLocalInformado(tx, dto.localDestinoId))!;
       const subcontratadaAtual = await this.buscarSubcontratadaAtual(tx, cacamba.subcontratadaId);
@@ -598,7 +598,7 @@ export class MovimentacoesService {
   }
 
   async preencherNfVenda(movimentacaoId: string, dto: PreencherNfVendaDto, usuarioId: number, agora = new Date()) {
-    await this.db.transaction(async (tx) => {
+    await this.tenantDb.emTransacao(async (tx) => {
       const [mov] = await tx.select().from(movimentacoes).where(eq(movimentacoes.id, movimentacaoId)).for('update');
       if (!mov) {
         throw naoEncontrado('MOVIMENTACAO_NAO_ENCONTRADA', `Movimentação ${movimentacaoId} não encontrada.`);
@@ -630,7 +630,7 @@ export class MovimentacoesService {
   }
 
   async estornarMovimentacao(movimentacaoId: string, dto: EstornoDto, usuarioId: number, agora = new Date()) {
-    const { principal, par } = await this.db.transaction(async (tx) => {
+    const { principal, par } = await this.tenantDb.emTransacao(async (tx) => {
       const [previa] = await tx.select().from(movimentacoes).where(eq(movimentacoes.id, movimentacaoId));
       if (!previa) {
         throw naoEncontrado('MOVIMENTACAO_NAO_ENCONTRADA', `Movimentação ${movimentacaoId} não encontrada.`);
@@ -763,7 +763,7 @@ export class MovimentacoesService {
   }
 
   async listarFixasSubstituiveis(cacambaId: number) {
-    const ids = await this.db.transaction(async (tx) => {
+    const ids = await this.tenantDb.emTransacao(async (tx) => {
       const cacamba = await this.buscarCacamba(tx, cacambaId);
       const violacao = avaliarCacambaQueChega(cacamba);
       if (violacao) throw excecaoDaViolacao(violacao);
