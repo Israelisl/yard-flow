@@ -29,9 +29,8 @@ describe('API de movimentações — retorno cheia (HTTP, banco de testes)', () 
     token = ((await resposta.json()) as { accessToken: string }).accessToken;
   });
   beforeEach(async () => {
-    // o usuário volta com o mesmo id e a mesma senha, então o token continua valendo
     await banco.limpar();
-    c = await criarCenario(banco.db);
+    c = await criarCenario(banco.db, token);
   });
   afterAll(async () => {
     await app?.close();

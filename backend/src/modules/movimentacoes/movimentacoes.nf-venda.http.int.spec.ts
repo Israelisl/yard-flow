@@ -32,7 +32,7 @@ describe('API de movimentações — preenchimento da NF da venda (HTTP, banco d
   });
   beforeEach(async () => {
     await banco.limpar();
-    c = await criarCenario(banco.db);
+    c = await criarCenario(banco.db, tokenAdmin);
   });
   afterAll(async () => {
     await app?.close();

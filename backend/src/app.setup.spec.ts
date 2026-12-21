@@ -101,4 +101,23 @@ describe('helpers de configuração HTTP', () => {
     expect(deveHabilitarSwagger({ NODE_ENV: 'development' })).toBe(true);
     expect(deveHabilitarSwagger({ NODE_ENV: 'development', SWAGGER_ENABLED: 'false' })).toBe(false);
   });
+
+  it('TRUST_PROXY=true nunca é aceito: mantém trust proxy desligado e ignora X-Forwarded-For forjado', async () => {
+    const modulo = await Test.createTestingModule({
+      controllers: [TesteSegurancaController],
+    }).compile();
+    const app = modulo.createNestApplication();
+    configurarApp(app, { NODE_ENV: 'production', TRUST_PROXY: 'true' });
+    await app.listen(0, '127.0.0.1');
+    const url = await app.getUrl();
+    try {
+      const res = await fetch(`${url}/api/teste-seguranca/ip`, {
+        headers: { 'X-Forwarded-For': '203.0.113.99' },
+      });
+      const body = (await res.json()) as { ip: string };
+      expect(body.ip).not.toBe('203.0.113.99');
+    } finally {
+      await app.close();
+    }
+  });
 });

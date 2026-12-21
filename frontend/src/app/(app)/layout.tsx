@@ -1,11 +1,11 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { AppShell } from '@/components/AppShell';
-import { chamarApiServidor, NOME_COOKIE_SESSAO } from '@/lib/api-client';
+import { chamarApiServidor, nomeCookieSessao } from '@/lib/api-client';
 import type { Usuario } from '@/lib/tipos';
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const token = (await cookies()).get(NOME_COOKIE_SESSAO)?.value;
+  const token = (await cookies()).get(nomeCookieSessao())?.value;
   if (!token) redirect('/login');
 
   const res = await chamarApiServidor<Usuario>('/auth/me', { token });

@@ -1,27 +1,46 @@
-import { NextResponse } from 'next/server';
-import { chamarApiServidor, NOME_COOKIE_SESSAO, opcoesCookieSessao } from '@/lib/api-client';
+import { NextRequest, NextResponse } from 'next/server';
+import {
+  CABECALHOS_PRIVADOS,
+  chamarApiServidor,
+  extrairIpCliente,
+  nomeCookieSessao,
+  opcoesCookieSessao,
+} from '@/lib/api-client';
+import { validarCsrfMutacao } from '@/lib/csrf';
 import type { Usuario } from '@/lib/tipos';
 
-export async function POST(req: Request) {
+export async function POST(req: NextRequest) {
+  const csrf = validarCsrfMutacao(req);
+  if (!csrf.ok) {
+    return NextResponse.json({ message: 'Origem da requisição não permitida.' }, { status: 403, headers: CABECALHOS_PRIVADOS });
+  }
+
   const corpo = (await req.json().catch(() => null)) as {
     codigoEmpresa?: string;
     email?: string;
     senha?: string;
   } | null;
   if (!corpo?.codigoEmpresa || !corpo?.email || !corpo?.senha) {
-    return NextResponse.json({ message: 'Informe código da empresa, e-mail e senha.' }, { status: 400 });
+    return NextResponse.json(
+      { message: 'Informe código da empresa, e-mail e senha.' },
+      { status: 400, headers: CABECALHOS_PRIVADOS },
+    );
   }
 
   const res = await chamarApiServidor<{ accessToken: string; usuario: Usuario }>('/auth/login', {
     metodo: 'POST',
     corpo: { codigoEmpresa: corpo.codigoEmpresa, email: corpo.email, senha: corpo.senha },
+    ipCliente: extrairIpCliente(req.headers),
   });
 
   if (!res.ok) {
-    return NextResponse.json({ message: 'Credenciais inválidas ou conta temporariamente bloqueada.' }, { status: res.status });
+    return NextResponse.json(
+      { message: 'Credenciais inválidas ou conta temporariamente bloqueada.' },
+      { status: res.status, headers: CABECALHOS_PRIVADOS },
+    );
   }
 
-  const resposta = NextResponse.json({ usuario: res.dados.usuario }, { status: 200 });
-  resposta.cookies.set(NOME_COOKIE_SESSAO, res.dados.accessToken, opcoesCookieSessao());
+  const resposta = NextResponse.json({ usuario: res.dados.usuario }, { status: 200, headers: CABECALHOS_PRIVADOS });
+  resposta.cookies.set(nomeCookieSessao(), res.dados.accessToken, opcoesCookieSessao());
   return resposta;
 }

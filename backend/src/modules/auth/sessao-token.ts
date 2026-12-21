@@ -1,0 +1,70 @@
+import { createHash, randomBytes } from 'node:crypto';
+
+export const TAMANHO_TOKEN_SESSAO = 80;
+
+// UUID (36 chars) + '.' + 32 bytes em base64url (43 chars) = 80 caracteres exatos
+const TOKEN_SESSAO_REGEX = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.([A-Za-z0-9_-]{43})$/;
+
+export interface TokenSessaoAnalisado {
+  tenantId: string;
+  segredo: string;
+}
+
+export function gerarTokenSessao(tenantId: string): string {
+  const segredo = randomBytes(32).toString('base64url');
+  return `${tenantId.toLowerCase()}.${segredo}`;
+}
+
+export function parseTokenSessao(token: string): TokenSessaoAnalisado | null {
+  if (typeof token !== 'string' || token.length !== TAMANHO_TOKEN_SESSAO) {
+    return null;
+  }
+  const match = TOKEN_SESSAO_REGEX.exec(token);
+  if (!match) return null;
+  return { tenantId: match[1], segredo: match[2] };
+}
+
+export function hashTokenSessao(token: string): string {
+  return createHash('sha256').update(token).digest('hex');
+}
+
+/**
+ * Limitador em memória por IP para falhas 401 de validação de sessão,
+ * verificado antes de abrir transação no Postgres para conter tokens bem formados gerados em massa.
+ */
+export class LimitadorFalhasSessaoIp {
+  private readonly registros = new Map<string, { falhas: number; expiraEm: number }>();
+
+  constructor(
+    private readonly limite = 20,
+    private readonly janelaMs = 60_000,
+  ) {}
+
+  estaBloqueado(ip: string, agora = Date.now()): boolean {
+    const chave = ip.trim() || 'desconhecido';
+    const reg = this.registros.get(chave);
+    if (!reg) return false;
+    if (reg.expiraEm <= agora) {
+      this.registros.delete(chave);
+      return false;
+    }
+    return reg.falhas >= this.limite;
+  }
+
+  registrarFalha(ip: string, agora = Date.now()): void {
+    const chave = ip.trim() || 'desconhecido';
+    const reg = this.registros.get(chave);
+    if (!reg || reg.expiraEm <= agora) {
+      if (this.registros.size > 10_000) {
+        this.registros.clear();
+      }
+      this.registros.set(chave, { falhas: 1, expiraEm: agora + this.janelaMs });
+      return;
+    }
+    reg.falhas += 1;
+  }
+
+  limpar(): void {
+    this.registros.clear();
+  }
+}

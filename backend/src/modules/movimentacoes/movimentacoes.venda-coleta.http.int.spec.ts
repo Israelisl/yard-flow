@@ -29,9 +29,8 @@ describe('API de movimentações — venda/coleta (HTTP, banco de testes)', () =
     token = ((await resposta.json()) as { accessToken: string }).accessToken;
   });
   beforeEach(async () => {
-    // o usuário volta com o mesmo id e a mesma senha, então o token continua valendo
     await banco.limpar();
-    c = await criarCenario(banco.db);
+    c = await criarCenario(banco.db, token);
   });
   afterAll(async () => {
     await app?.close();
@@ -143,7 +142,7 @@ describe('API de movimentações — venda/coleta (HTTP, banco de testes)', () =
   it('sem número de NF (ou só com espaços), registra e avisa que a NF está pendente', async () => {
     for (const numeroNf of [undefined, null, '   ']) {
       await banco.limpar();
-      c = await criarCenario(banco.db);
+      c = await criarCenario(banco.db, token);
       const r = await chamar('POST', ROTA, { ...venda(), numeroNf });
 
       expect(r.status).toBe(201);

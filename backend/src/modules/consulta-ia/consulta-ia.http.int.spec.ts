@@ -27,7 +27,7 @@ describe('API de consulta em linguagem natural (HTTP, somente leitura)', () => {
   });
   beforeEach(async () => {
     await banco.limpar();
-    await criarCenario(banco.db);
+    await criarCenario(banco.db, token);
   });
   afterAll(async () => {
     await app?.close();

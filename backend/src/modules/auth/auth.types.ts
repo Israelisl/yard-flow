@@ -16,6 +16,7 @@ export interface JwtPayload {
 export interface UsuarioAutenticado {
   id: number;
   tenantId: string;
+  sessaoId: string;
   nome: string;
   email: string;
   perfil: PerfilUsuario;
