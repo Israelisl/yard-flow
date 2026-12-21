@@ -23,6 +23,7 @@ import { MovimentacoesModule } from './modules/movimentacoes/movimentacoes.modul
 import { ProgramacoesModule } from './modules/programacoes/programacoes.module';
 import { RelatoriosModule } from './modules/relatorios/relatorios.module';
 import { SheetsMirrorModule } from './modules/integracoes/sheets/sheets-mirror.module';
+import { UsuariosModule } from './modules/usuarios/usuarios.module';
 
 @Module({
   imports: [
@@ -47,6 +48,7 @@ import { SheetsMirrorModule } from './modules/integracoes/sheets/sheets-mirror.m
     ProgramacoesModule,
     RelatoriosModule,
     SheetsMirrorModule,
+    UsuariosModule,
   ],
   providers: [
     // JwtAuthGuard primeiro para expor req.user.tenantId ao TenantThrottlerGuard nas rotas autenticadas
