@@ -202,6 +202,7 @@ describe('MovimentacoesService — saída vazia (banco de testes)', () => {
 
     it('data anterior à última movimentação da caçamba → 422', async () => {
       await banco.db.insert(movimentacoes).values({
+        tenantId: c.empresa.id,
         tipoOperacao: 'RETORNO_CHEIA',
         cacambaId: c.cacambas.r2.id,
         usuarioId: c.usuario.id,

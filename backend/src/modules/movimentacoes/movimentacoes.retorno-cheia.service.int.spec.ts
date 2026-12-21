@@ -62,6 +62,7 @@ describe('MovimentacoesService — retorno cheia (banco de testes)', () => {
     const [nova] = await banco.db
       .insert(cacambas)
       .values({
+        tenantId: c.empresa.id,
         numero: 'X001',
         tipoRecipiente: 'ROLL_ON_ECOLOGICA',
         perfilUso: 'GIRO_SUBCONTRATADA',
@@ -268,7 +269,7 @@ describe('MovimentacoesService — retorno cheia (banco de testes)', () => {
     });
 
     it('sem local e com mais de um local misto, exige que o operador escolha', async () => {
-      await banco.db.insert(locais).values({ nome: 'Misto 2', funcao: 'MISTO' });
+      await banco.db.insert(locais).values({ tenantId: c.empresa.id, nome: 'Misto 2', funcao: 'MISTO' });
       await esperarErro(
         registrar({ ...acima, justificativa: 'NF errada', localDestinoId: undefined }),
         UnprocessableEntityException,
@@ -470,6 +471,7 @@ describe('MovimentacoesService — retorno cheia (banco de testes)', () => {
 
     it('data anterior à última movimentação da caçamba → 422', async () => {
       await banco.db.insert(movimentacoes).values({
+        tenantId: c.empresa.id,
         tipoOperacao: 'SAIDA_VAZIA',
         cacambaId: c.cacambas.naSub.id,
         usuarioId: c.usuario.id,

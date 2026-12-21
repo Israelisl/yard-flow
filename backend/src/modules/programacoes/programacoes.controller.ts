@@ -31,7 +31,7 @@ export class ProgramacoesController {
   }
 
   @Post()
-  @Perfis('ADMIN', 'BALANCA')
+  @Perfis('ADMIN', 'CONTROLE')
   @ApiOperation({
     summary: 'Agenda a coleta de uma caçamba cheia e não bloqueada',
     description:
@@ -52,7 +52,7 @@ export class ProgramacoesController {
   }
 
   @Patch(':id/cancelar')
-  @Perfis('ADMIN', 'BALANCA')
+  @Perfis('ADMIN', 'CONTROLE')
   @ApiOperation({ summary: 'Cancela uma programação de coleta agendada' })
   @ApiOkResponse({ type: ProgramacaoResponseDto })
   @ApiNotFoundResponse({ description: 'Programação não encontrada (PROGRAMACAO_NAO_ENCONTRADA)' })

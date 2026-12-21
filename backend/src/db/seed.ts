@@ -1,7 +1,16 @@
 import { readFileSync } from 'node:fs';
 import { eq } from 'drizzle-orm';
 import { db, pool } from './index';
-import { transportadoras, compradoras, materiais, locais, subcontratadas } from './schema';
+import {
+  EMPRESA_DEMO_CODIGO,
+  EMPRESA_DEMO_ID,
+  empresas,
+  transportadoras,
+  compradoras,
+  materiais,
+  locais,
+  subcontratadas,
+} from './schema';
 
 type SeedData = {
   transportadoras: string[];
@@ -18,30 +27,36 @@ async function main() {
   console.log(`Usando ${arquivo}`);
 
   await db
-    .insert(transportadoras)
-    .values(dados.transportadoras.map((nome) => ({ nome })))
+    .insert(empresas)
+    .values({ id: EMPRESA_DEMO_ID, codigo: EMPRESA_DEMO_CODIGO, nome: 'Empresa Demo', estado: 'ATIVA' })
     .onConflictDoNothing();
-  const transp = await db.select().from(transportadoras);
+  const tenantId = EMPRESA_DEMO_ID;
+
+  await db
+    .insert(transportadoras)
+    .values(dados.transportadoras.map((nome) => ({ tenantId, nome })))
+    .onConflictDoNothing();
+  const transp = await db.select().from(transportadoras).where(eq(transportadoras.tenantId, tenantId));
 
   for (const c of dados.compradoras) {
     const t = transp.find((x) => x.nome === c.transportadora);
     if (!t) throw new Error(`Transportadora não encontrada: ${c.transportadora}`);
-    await db.insert(compradoras).values({ nome: c.nome, transportadoraId: t.id }).onConflictDoNothing();
+    await db.insert(compradoras).values({ tenantId, nome: c.nome, transportadoraId: t.id }).onConflictDoNothing();
   }
-  const comp = await db.select().from(compradoras);
+  const comp = await db.select().from(compradoras).where(eq(compradoras.tenantId, tenantId));
 
   for (const c of dados.compradoras) {
     const compradoraId = comp.find((x) => x.nome === c.nome)!.id;
     if (c.materiais.length) {
       await db
         .insert(materiais)
-        .values(c.materiais.map((nome) => ({ nome, compradoraId })))
+        .values(c.materiais.map((nome) => ({ tenantId, nome, compradoraId })))
         .onConflictDoNothing();
     }
   }
 
   // regra de coleta: o material "de" sai como "para" (devem ser da mesma compradora)
-  const mats = await db.select().from(materiais);
+  const mats = await db.select().from(materiais).where(eq(materiais.tenantId, tenantId));
   for (const r of dados.regrasColeta ?? []) {
     const de = mats.find((m) => m.nome === r.de);
     const para = mats.find((m) => m.nome === r.para);
@@ -58,10 +73,13 @@ async function main() {
     await db.update(materiais).set({ permitePoli: false }).where(eq(materiais.id, m.id));
   }
 
-  await db.insert(locais).values(dados.locais).onConflictDoNothing();
+  await db
+    .insert(locais)
+    .values(dados.locais.map((l) => ({ tenantId, ...l })))
+    .onConflictDoNothing();
   await db
     .insert(subcontratadas)
-    .values(dados.subcontratadas.map((nome) => ({ nome })))
+    .values(dados.subcontratadas.map((nome) => ({ tenantId, nome })))
     .onConflictDoNothing();
 }
 

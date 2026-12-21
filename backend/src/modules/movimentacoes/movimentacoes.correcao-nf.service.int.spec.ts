@@ -70,6 +70,7 @@ describe('MovimentacoesService — correção de NF (banco de testes)', () => {
     const [nova] = await banco.db
       .insert(cacambas)
       .values({
+        tenantId: c.empresa.id,
         numero: 'X001',
         tipoRecipiente: 'ROLL_ON_ECOLOGICA',
         perfilUso: 'GIRO_SUBCONTRATADA',

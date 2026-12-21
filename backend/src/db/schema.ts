@@ -12,7 +12,9 @@ import {
   text,
   jsonb,
   index,
+  unique,
   uniqueIndex,
+  foreignKey,
   check,
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
@@ -52,14 +54,14 @@ export interface EstadoAnteriorCacamba {
   materialAtualId: number | null;
   bloqueada: boolean;
 }
-export const perfilUsuarioEnum = pgEnum('perfil_usuario', ['ADMIN', 'BALANCA', 'CAMPO']);
+export const perfilUsuarioEnum = pgEnum('perfil_usuario', ['ADMIN', 'CONTROLE', 'LOGISTICA', 'AUDITOR']);
 export const statusProgramacaoEnum = pgEnum('status_programacao', ['AGENDADA', 'CONCLUIDA', 'CANCELADA']);
 export const estadoEmpresaEnum = pgEnum('estado_empresa', ['ATIVA', 'SUSPENSA', 'EM_EXCLUSAO', 'ENCERRADA']);
 
 export const EMPRESA_DEMO_ID = '00000000-0000-4000-8000-000000000000';
 export const EMPRESA_DEMO_CODIGO = 'demo';
 
-// ───────── Empresas e controle de login (lista explicita de tabelas globais) ─────────
+// ───────── Empresas e controle de login (lista explícita de tabelas globais) ─────────
 export const empresas = pgTable('empresas', {
   id: uuid('id').defaultRandom().primaryKey(),
   codigo: varchar('codigo', { length: 50 }).notNull().unique(),
@@ -82,51 +84,84 @@ export const tentativasLogin = pgTable('tentativas_login', {
     .$onUpdate(() => new Date()),
 });
 
-// chave_nome() vem da migration 0006: ignora maiúsculas, acentos e espaços repetidos
-const nomeUnico = (tabela: string, nome: AnyPgColumn) =>
-  uniqueIndex(`${tabela}_chave_nome_idx`).on(sql`chave_nome(${nome})`);
+// chave_nome() vem da migration 0006: ignora maiúsculas, acentos e espaços repetidos (isolado por tenant_id)
+const nomeUnicoPorEmpresa = (tabela: string, tenantId: AnyPgColumn, nome: AnyPgColumn) =>
+  uniqueIndex(`${tabela}_chave_nome_idx`).on(tenantId, sql`chave_nome(${nome})`);
 
 // ───────── Cadastros ─────────
 export const transportadoras = pgTable(
   'transportadoras',
   {
     id: serial('id').primaryKey(),
-    nome: varchar('nome', { length: 100 }).notNull().unique(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => empresas.id),
+    nome: varchar('nome', { length: 100 }).notNull(),
     ativo: boolean('ativo').default(true).notNull(),
   },
-  (t) => [nomeUnico('transportadoras', t.nome)],
+  (t) => [
+    unique('transportadoras_tenant_id_uniq').on(t.tenantId, t.id),
+    uniqueIndex('transportadoras_tenant_nome_unique').on(t.tenantId, t.nome),
+    nomeUnicoPorEmpresa('transportadoras', t.tenantId, t.nome),
+    index('transportadoras_tenant_idx').on(t.tenantId),
+  ],
 );
 
 export const compradoras = pgTable(
   'compradoras',
   {
     id: serial('id').primaryKey(),
-    nome: varchar('nome', { length: 100 }).notNull().unique(),
-    transportadoraId: integer('transportadora_id')
+    tenantId: uuid('tenant_id')
       .notNull()
-      .references(() => transportadoras.id),
+      .references(() => empresas.id),
+    nome: varchar('nome', { length: 100 }).notNull(),
+    transportadoraId: integer('transportadora_id').notNull(),
     ativo: boolean('ativo').default(true).notNull(),
   },
-  (t) => [nomeUnico('compradoras', t.nome)],
+  (t) => [
+    unique('compradoras_tenant_id_uniq').on(t.tenantId, t.id),
+    uniqueIndex('compradoras_tenant_nome_unique').on(t.tenantId, t.nome),
+    nomeUnicoPorEmpresa('compradoras', t.tenantId, t.nome),
+    foreignKey({
+      columns: [t.tenantId, t.transportadoraId],
+      foreignColumns: [transportadoras.tenantId, transportadoras.id],
+      name: 'compradoras_tenant_transportadora_fk',
+    }),
+    index('compradoras_tenant_idx').on(t.tenantId),
+  ],
 );
 
 export const materiais = pgTable(
   'materiais',
   {
     id: serial('id').primaryKey(),
-    nome: varchar('nome', { length: 100 }).notNull().unique(),
-    compradoraId: integer('compradora_id')
+    tenantId: uuid('tenant_id')
       .notNull()
-      .references(() => compradoras.id),
+      .references(() => empresas.id),
+    nome: varchar('nome', { length: 100 }).notNull(),
+    compradoraId: integer('compradora_id').notNull(),
     // material com que ele sai na coleta (ex.: titânio -> titânio contaminado); vazio = sai como é
-    materialNaColetaId: integer('material_na_coleta_id').references((): AnyPgColumn => materiais.id),
+    materialNaColetaId: integer('material_na_coleta_id'),
     ativo: boolean('ativo').default(true).notNull(),
     // false = só pode ir em roll-on (ex.: Fios de Cobre); poli não oferece esse material
     permitePoli: boolean('permite_poli').default(true).notNull(),
   },
   (t) => [
-    nomeUnico('materiais', t.nome),
+    unique('materiais_tenant_id_uniq').on(t.tenantId, t.id),
+    uniqueIndex('materiais_tenant_nome_unique').on(t.tenantId, t.nome),
+    nomeUnicoPorEmpresa('materiais', t.tenantId, t.nome),
+    foreignKey({
+      columns: [t.tenantId, t.compradoraId],
+      foreignColumns: [compradoras.tenantId, compradoras.id],
+      name: 'materiais_tenant_compradora_fk',
+    }),
+    foreignKey({
+      columns: [t.tenantId, t.materialNaColetaId],
+      foreignColumns: [t.tenantId, t.id],
+      name: 'materiais_tenant_coleta_fk',
+    }),
     check('material_coleta_diferente', sql`${t.materialNaColetaId} IS NULL OR ${t.materialNaColetaId} <> ${t.id}`),
+    index('materiais_tenant_idx').on(t.tenantId),
   ],
 );
 
@@ -134,21 +169,37 @@ export const locais = pgTable(
   'locais',
   {
     id: serial('id').primaryKey(),
-    nome: varchar('nome', { length: 100 }).notNull().unique(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => empresas.id),
+    nome: varchar('nome', { length: 100 }).notNull(),
     funcao: funcaoLocalEnum('funcao').notNull(),
     ativo: boolean('ativo').default(true).notNull(),
   },
-  (t) => [nomeUnico('locais', t.nome)],
+  (t) => [
+    unique('locais_tenant_id_uniq').on(t.tenantId, t.id),
+    uniqueIndex('locais_tenant_nome_unique').on(t.tenantId, t.nome),
+    nomeUnicoPorEmpresa('locais', t.tenantId, t.nome),
+    index('locais_tenant_idx').on(t.tenantId),
+  ],
 );
 
 export const subcontratadas = pgTable(
   'subcontratadas',
   {
     id: serial('id').primaryKey(),
-    nome: varchar('nome', { length: 100 }).notNull().unique(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => empresas.id),
+    nome: varchar('nome', { length: 100 }).notNull(),
     ativo: boolean('ativo').default(true).notNull(),
   },
-  (t) => [nomeUnico('subcontratadas', t.nome)],
+  (t) => [
+    unique('subcontratadas_tenant_id_uniq').on(t.tenantId, t.id),
+    uniqueIndex('subcontratadas_tenant_nome_unique').on(t.tenantId, t.nome),
+    nomeUnicoPorEmpresa('subcontratadas', t.tenantId, t.nome),
+    index('subcontratadas_tenant_idx').on(t.tenantId),
+  ],
 );
 
 export const usuarios = pgTable(
@@ -166,6 +217,7 @@ export const usuarios = pgTable(
     criadoEm: timestamp('criado_em', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
+    unique('usuarios_tenant_id_uniq').on(t.tenantId, t.id),
     uniqueIndex('usuarios_tenant_email_idx').on(t.tenantId, t.email),
     index('usuarios_tenant_idx').on(t.tenantId),
   ],
@@ -176,17 +228,18 @@ export const cacambas = pgTable(
   'cacambas',
   {
     id: serial('id').primaryKey(),
-    numero: varchar('numero', { length: 50 }).notNull().unique(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => empresas.id),
+    numero: varchar('numero', { length: 50 }).notNull(),
     tipoRecipiente: tipoRecipienteEnum('tipo_recipiente').notNull(),
     perfilUso: perfilUsoEnum('perfil_uso').notNull(),
     taraPadraoKg: decimal('tara_padrao_kg', { precision: 10, scale: 2 }).notNull(),
-    proprietarioId: integer('proprietario_id')
-      .notNull()
-      .references(() => transportadoras.id),
-    localId: integer('local_id').references(() => locais.id),
-    subcontratadaId: integer('subcontratada_id').references(() => subcontratadas.id),
-    materialAtualId: integer('material_atual_id').references(() => materiais.id),
-    materialPadraoId: integer('material_padrao_id').references(() => materiais.id),
+    proprietarioId: integer('proprietario_id').notNull(),
+    localId: integer('local_id'),
+    subcontratadaId: integer('subcontratada_id'),
+    materialAtualId: integer('material_atual_id'),
+    materialPadraoId: integer('material_padrao_id'),
     statusCarga: statusCargaEnum('status_carga').notNull(),
     bloqueada: boolean('bloqueada').default(false).notNull(),
     dataAtualizacao: timestamp('data_atualizacao', { withTimezone: true })
@@ -196,7 +249,35 @@ export const cacambas = pgTable(
     versaoBackend: integer('versao_backend').default(1).notNull(),
   },
   (t) => [
+    unique('cacambas_tenant_id_uniq').on(t.tenantId, t.id),
+    uniqueIndex('cacambas_tenant_numero_unique').on(t.tenantId, t.numero),
+    foreignKey({
+      columns: [t.tenantId, t.proprietarioId],
+      foreignColumns: [transportadoras.tenantId, transportadoras.id],
+      name: 'cacambas_tenant_proprietario_fk',
+    }),
+    foreignKey({
+      columns: [t.tenantId, t.localId],
+      foreignColumns: [locais.tenantId, locais.id],
+      name: 'cacambas_tenant_local_fk',
+    }),
+    foreignKey({
+      columns: [t.tenantId, t.subcontratadaId],
+      foreignColumns: [subcontratadas.tenantId, subcontratadas.id],
+      name: 'cacambas_tenant_subcontratada_fk',
+    }),
+    foreignKey({
+      columns: [t.tenantId, t.materialAtualId],
+      foreignColumns: [materiais.tenantId, materiais.id],
+      name: 'cacambas_tenant_material_atual_fk',
+    }),
+    foreignKey({
+      columns: [t.tenantId, t.materialPadraoId],
+      foreignColumns: [materiais.tenantId, materiais.id],
+      name: 'cacambas_tenant_material_padrao_fk',
+    }),
     check('cacamba_em_um_unico_lugar', sql`(${t.localId} IS NULL) <> (${t.subcontratadaId} IS NULL)`),
+    index('cacambas_tenant_status_idx').on(t.tenantId, t.statusCarga),
     index('cacambas_status_idx').on(t.statusCarga),
     index('cacambas_local_idx').on(t.localId),
     index('cacambas_subcontratada_idx').on(t.subcontratadaId),
@@ -209,35 +290,75 @@ export const movimentacoes = pgTable(
   'movimentacoes',
   {
     id: uuid('id').defaultRandom().primaryKey(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => empresas.id),
     dataHora: timestamp('data_hora', { withTimezone: true }).defaultNow().notNull(), // quando aconteceu
     criadoEm: timestamp('criado_em', { withTimezone: true }).defaultNow().notNull(), // quando foi lançado
     tipoOperacao: tipoOperacaoEnum('tipo_operacao').notNull(),
-    cacambaId: integer('cacamba_id')
-      .notNull()
-      .references(() => cacambas.id),
-    localOrigemId: integer('local_origem_id').references(() => locais.id),
-    localDestinoId: integer('local_destino_id').references(() => locais.id),
-    subcontratadaId: integer('subcontratada_id').references(() => subcontratadas.id),
-    materialId: integer('material_id').references(() => materiais.id),
-    usuarioId: integer('usuario_id')
-      .notNull()
-      .references(() => usuarios.id),
+    cacambaId: integer('cacamba_id').notNull(),
+    localOrigemId: integer('local_origem_id'),
+    localDestinoId: integer('local_destino_id'),
+    subcontratadaId: integer('subcontratada_id'),
+    materialId: integer('material_id'),
+    usuarioId: integer('usuario_id').notNull(),
     motorista: varchar('motorista', { length: 100 }),
     taraKg: decimal('tara_kg', { precision: 10, scale: 2 }).notNull(), // snapshot da tara no dia
     pesoBrutoKg: decimal('peso_bruto_kg', { precision: 10, scale: 2 }),
     pesoLiquidoKg: decimal('peso_liquido_kg', { precision: 10, scale: 2 }),
     numeroNf: varchar('numero_nf', { length: 50 }),
-    nfPreenchidaPorId: integer('nf_preenchida_por_id').references(() => usuarios.id),
+    nfPreenchidaPorId: integer('nf_preenchida_por_id'),
     nfPreenchidaEm: timestamp('nf_preenchida_em', { withTimezone: true }),
     pesoNfKg: decimal('peso_nf_kg', { precision: 10, scale: 2 }),
     divergenciaPercentual: decimal('divergencia_percentual', { precision: 10, scale: 2 }),
     justificativa: text('justificativa'),
     grupoTrocaId: uuid('grupo_troca_id'),
-    estornaMovimentacaoId: uuid('estorna_movimentacao_id').references((): AnyPgColumn => movimentacoes.id),
+    estornaMovimentacaoId: uuid('estorna_movimentacao_id'),
     estadoAnteriorCacamba: jsonb('estado_anterior_cacamba').$type<EstadoAnteriorCacamba>(),
     observacao: text('observacao'),
   },
   (t) => [
+    unique('movimentacoes_tenant_id_uniq').on(t.tenantId, t.id),
+    foreignKey({
+      columns: [t.tenantId, t.cacambaId],
+      foreignColumns: [cacambas.tenantId, cacambas.id],
+      name: 'movimentacoes_tenant_cacamba_fk',
+    }),
+    foreignKey({
+      columns: [t.tenantId, t.localOrigemId],
+      foreignColumns: [locais.tenantId, locais.id],
+      name: 'movimentacoes_tenant_local_origem_fk',
+    }),
+    foreignKey({
+      columns: [t.tenantId, t.localDestinoId],
+      foreignColumns: [locais.tenantId, locais.id],
+      name: 'movimentacoes_tenant_local_destino_fk',
+    }),
+    foreignKey({
+      columns: [t.tenantId, t.subcontratadaId],
+      foreignColumns: [subcontratadas.tenantId, subcontratadas.id],
+      name: 'movimentacoes_tenant_subcontratada_fk',
+    }),
+    foreignKey({
+      columns: [t.tenantId, t.materialId],
+      foreignColumns: [materiais.tenantId, materiais.id],
+      name: 'movimentacoes_tenant_material_fk',
+    }),
+    foreignKey({
+      columns: [t.tenantId, t.usuarioId],
+      foreignColumns: [usuarios.tenantId, usuarios.id],
+      name: 'movimentacoes_tenant_usuario_fk',
+    }),
+    foreignKey({
+      columns: [t.tenantId, t.nfPreenchidaPorId],
+      foreignColumns: [usuarios.tenantId, usuarios.id],
+      name: 'movimentacoes_tenant_nf_usuario_fk',
+    }),
+    foreignKey({
+      columns: [t.tenantId, t.estornaMovimentacaoId],
+      foreignColumns: [t.tenantId, t.id],
+      name: 'movimentacoes_tenant_estorna_fk',
+    }),
     check(
       'pesagem_consistente',
       sql`(
@@ -250,9 +371,10 @@ export const movimentacoes = pgTable(
     ),
     check('peso_nf_positivo', sql`${t.pesoNfKg} IS NULL OR ${t.pesoNfKg} > 0`),
     check('divergencia_exige_peso_nf', sql`${t.divergenciaPercentual} IS NULL OR ${t.pesoNfKg} IS NOT NULL`),
-    uniqueIndex('mov_estorna_movimentacao_unico_idx').on(t.estornaMovimentacaoId),
+    uniqueIndex('mov_estorna_movimentacao_unico_idx').on(t.tenantId, t.estornaMovimentacaoId),
     index('mov_grupo_troca_idx').on(t.grupoTrocaId),
     index('mov_cacamba_data_idx').on(t.cacambaId, t.dataHora),
+    index('mov_tenant_data_idx').on(t.tenantId, t.dataHora),
     index('mov_data_idx').on(t.dataHora),
   ],
 );
@@ -262,26 +384,44 @@ export const programacoesColeta = pgTable(
   'programacoes_coleta',
   {
     id: serial('id').primaryKey(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => empresas.id),
     dataPrevista: date('data_prevista').notNull(),
-    cacambaId: integer('cacamba_id')
-      .notNull()
-      .references(() => cacambas.id),
-    compradoraId: integer('compradora_id')
-      .notNull()
-      .references(() => compradoras.id),
+    cacambaId: integer('cacamba_id').notNull(),
+    compradoraId: integer('compradora_id').notNull(),
     status: statusProgramacaoEnum('status').default('AGENDADA').notNull(),
     observacao: text('observacao'),
-    criadoPorId: integer('criado_por_id')
-      .notNull()
-      .references(() => usuarios.id),
+    criadoPorId: integer('criado_por_id').notNull(),
     criadoEm: timestamp('criado_em', { withTimezone: true }).defaultNow().notNull(),
-    concluidaPorMovimentacaoId: uuid('concluida_por_movimentacao_id').references(() => movimentacoes.id),
+    concluidaPorMovimentacaoId: uuid('concluida_por_movimentacao_id'),
     atualizadoEm: timestamp('atualizado_em', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
+    foreignKey({
+      columns: [t.tenantId, t.cacambaId],
+      foreignColumns: [cacambas.tenantId, cacambas.id],
+      name: 'programacoes_tenant_cacamba_fk',
+    }),
+    foreignKey({
+      columns: [t.tenantId, t.compradoraId],
+      foreignColumns: [compradoras.tenantId, compradoras.id],
+      name: 'programacoes_tenant_compradora_fk',
+    }),
+    foreignKey({
+      columns: [t.tenantId, t.criadoPorId],
+      foreignColumns: [usuarios.tenantId, usuarios.id],
+      name: 'programacoes_tenant_usuario_fk',
+    }),
+    foreignKey({
+      columns: [t.tenantId, t.concluidaPorMovimentacaoId],
+      foreignColumns: [movimentacoes.tenantId, movimentacoes.id],
+      name: 'programacoes_tenant_movimentacao_fk',
+    }),
     uniqueIndex('programacoes_cacamba_ativa_uniq')
-      .on(t.cacambaId)
+      .on(t.tenantId, t.cacambaId)
       .where(sql`${t.status} = 'AGENDADA'`),
+    index('programacoes_tenant_data_status_idx').on(t.tenantId, t.dataPrevista, t.status),
     index('programacoes_data_status_idx').on(t.dataPrevista, t.status),
   ],
 );

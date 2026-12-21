@@ -66,20 +66,26 @@ describe('API de movimentações — estorno (HTTP, banco de testes)', () => {
     expect((await estornar(id, { justificativa: 'Erro operacional' })).status).toBe(401);
   });
 
-  it('recusa BALANCA e CAMPO (403) e permite apenas ADMIN (201) com sanitização Unicode', async () => {
+  it('recusa LOGISTICA e AUDITOR (403) e permite ADMIN e CONTROLE (201) com sanitização Unicode', async () => {
     const senha = 'senha-perfil-teste-123';
     const senhaHash = await hashSenha(senha);
     await banco.db.insert(usuarios).values([
-      { tenantId: c.empresa.id, nome: 'Operador Balança', email: 'balanca@teste.local', senhaHash, perfil: 'BALANCA' },
-      { tenantId: c.empresa.id, nome: 'Operador Campo', email: 'campo@teste.local', senhaHash, perfil: 'CAMPO' },
+      {
+        tenantId: c.empresa.id,
+        nome: 'Operador Logística',
+        email: 'logistica@teste.local',
+        senhaHash,
+        perfil: 'LOGISTICA',
+      },
+      { tenantId: c.empresa.id, nome: 'Auditor', email: 'auditor@teste.local', senhaHash, perfil: 'AUDITOR' },
     ]);
-    const tokenBalanca = await login('balanca@teste.local', senha);
-    const tokenCampo = await login('campo@teste.local', senha);
+    const tokenLogistica = await login('logistica@teste.local', senha);
+    const tokenAuditor = await login('auditor@teste.local', senha);
 
     const id = await criarMovimentacao();
 
-    expect((await estornar(id, { justificativa: 'Erro operacional' }, tokenBalanca)).status).toBe(403);
-    expect((await estornar(id, { justificativa: 'Erro operacional' }, tokenCampo)).status).toBe(403);
+    expect((await estornar(id, { justificativa: 'Erro operacional' }, tokenLogistica)).status).toBe(403);
+    expect((await estornar(id, { justificativa: 'Erro operacional' }, tokenAuditor)).status).toBe(403);
 
     const rAdmin = await estornar(id, { justificativa: '  Erro\u200B operacional\u202E  ' }, tokenAdmin);
     expect(rAdmin.status).toBe(201);

@@ -67,7 +67,7 @@ export default function ProgramacoesPage() {
     };
   }, [filtroStatus, versao]);
 
-  const podeAgendar = usuario?.perfil === 'ADMIN' || usuario?.perfil === 'BALANCA';
+  const podeAgendar = usuario?.perfil === 'ADMIN' || usuario?.perfil === 'CONTROLE';
 
   async function agendar(e: React.FormEvent) {
     e.preventDefault();

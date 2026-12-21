@@ -85,6 +85,13 @@
       "when": 1797819117663,
       "tag": "0011_empresas_e_login_por_codigo",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797822309849,
+      "tag": "0012_modelo_multitenant_e_perfis",
+      "breakpoints": true
     }
   ]
 }

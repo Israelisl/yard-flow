@@ -4,7 +4,7 @@ import { PERFIS_KEY } from '../../common/decorators/perfis.decorator';
 import { IS_PUBLIC_KEY } from '../../common/decorators/public.decorator';
 import type { PerfilUsuario, RequisicaoAutenticada } from './auth.types';
 
-const PERFIS_VALIDOS: ReadonlySet<PerfilUsuario> = new Set(['ADMIN', 'BALANCA', 'CAMPO']);
+const PERFIS_VALIDOS: ReadonlySet<PerfilUsuario> = new Set(['ADMIN', 'CONTROLE', 'LOGISTICA', 'AUDITOR']);
 
 @Injectable()
 export class PerfisGuard implements CanActivate {

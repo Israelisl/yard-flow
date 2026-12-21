@@ -38,13 +38,15 @@ describe('persistência dos cadastros (banco de testes)', () => {
         const parecido = `  ${existente.toUpperCase().replace(' ', '   ')} `;
         const extra =
           tabela === 'compradoras'
-            ? `, transportadora_id) VALUES ($1, ${c.transportadoras.A.id})`
+            ? `, tenant_id, transportadora_id) VALUES ($1, $2, ${c.transportadoras.A.id})`
             : tabela === 'materiais'
-              ? `, compradora_id) VALUES ($1, ${c.compradoras.A.id})`
+              ? `, tenant_id, compradora_id) VALUES ($1, $2, ${c.compradoras.A.id})`
               : tabela === 'locais'
-                ? ", funcao) VALUES ($1, 'MISTO')"
-                : ') VALUES ($1)';
-        const erro = await banco.pool.query(`INSERT INTO ${tabela} (nome${extra}`, [parecido]).catch((e: unknown) => e);
+                ? ", tenant_id, funcao) VALUES ($1, $2, 'MISTO')"
+                : ', tenant_id) VALUES ($1, $2)';
+        const erro = await banco.pool
+          .query(`INSERT INTO ${tabela} (nome${extra}`, [parecido, c.empresa.id])
+          .catch((e: unknown) => e);
         expect(erro).toMatchObject({ code: '23505', constraint: `${tabela}_chave_nome_idx` });
       },
     );
@@ -74,12 +76,12 @@ describe('persistência dos cadastros (banco de testes)', () => {
     it('reconhece o erro do índice de nome, vindo pelo Drizzle', async () => {
       const erro = await banco.db
         .insert(materiais)
-        .values({ nome: 'MATERIAL 1', compradoraId: c.compradoras.A.id })
+        .values({ tenantId: c.empresa.id, nome: 'MATERIAL 1', compradoraId: c.compradoras.A.id })
         .catch((e: unknown) => e);
       expect(ehNomeDuplicadoNoBanco(erro)).toBe(true);
       const exato = await banco.db
         .insert(transportadoras)
-        .values({ nome: 'Transportadora A' })
+        .values({ tenantId: c.empresa.id, nome: 'Transportadora A' })
         .catch((e: unknown) => e);
       expect(ehNomeDuplicadoNoBanco(exato)).toBe(true);
     });
@@ -87,7 +89,7 @@ describe('persistência dos cadastros (banco de testes)', () => {
     it('não confunde com outro erro', async () => {
       const erro = await banco.db
         .insert(materiais)
-        .values({ nome: 'Novo', compradoraId: 99999 })
+        .values({ tenantId: c.empresa.id, nome: 'Novo', compradoraId: 99999 })
         .catch((e: unknown) => e);
       expect(ehNomeDuplicadoNoBanco(erro)).toBe(false);
       expect(ehNomeDuplicadoNoBanco(new Error('x'))).toBe(false);

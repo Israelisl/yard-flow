@@ -44,15 +44,27 @@ describe('API de programações de coleta (HTTP, banco de testes)', () => {
     expect(r.status).toBe(401);
   });
 
-  it('CAMPO pode ler (200) mas recebe 403 ao criar ou cancelar; BALANCA e ADMIN criam e cancelam', async () => {
+  it('LOGISTICA pode ler (200) mas recebe 403 ao criar ou cancelar; CONTROLE e ADMIN criam e cancelam', async () => {
     const senha = 'senha-perfil-teste-123';
     const senhaHash = await hashSenha(senha);
     await banco.db.insert(usuarios).values([
-      { tenantId: c.empresa.id, nome: 'Operador Balança', email: 'balanca@teste.local', senhaHash, perfil: 'BALANCA' },
-      { tenantId: c.empresa.id, nome: 'Operador Campo', email: 'campo@teste.local', senhaHash, perfil: 'CAMPO' },
+      {
+        tenantId: c.empresa.id,
+        nome: 'Operador Controle',
+        email: 'controle@teste.local',
+        senhaHash,
+        perfil: 'CONTROLE',
+      },
+      {
+        tenantId: c.empresa.id,
+        nome: 'Operador Logística',
+        email: 'logistica@teste.local',
+        senhaHash,
+        perfil: 'LOGISTICA',
+      },
     ]);
-    const tokenBalanca = await login('balanca@teste.local', senha);
-    const tokenCampo = await login('campo@teste.local', senha);
+    const tokenBalanca = await login('controle@teste.local', senha);
+    const tokenCampo = await login('logistica@teste.local', senha);
 
     const rGetCampo = await fetch(`${base}/api/programacoes`, {
       headers: { authorization: `Bearer ${tokenCampo}` },

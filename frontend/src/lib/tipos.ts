@@ -1,4 +1,4 @@
-export type PerfilUsuario = 'ADMIN' | 'BALANCA' | 'CAMPO';
+export type PerfilUsuario = 'ADMIN' | 'CONTROLE' | 'LOGISTICA' | 'AUDITOR';
 
 export interface Usuario {
   id: number;
@@ -83,14 +83,14 @@ export type AcaoOperacional =
   | 'ESTORNO';
 
 const PERFIS_POR_ACAO: Record<AcaoOperacional, readonly PerfilUsuario[]> = {
-  SAIDA_VAZIA: ['ADMIN', 'BALANCA', 'CAMPO'],
-  RETORNO_CHEIA: ['ADMIN', 'BALANCA'],
-  CORRECAO_NF: ['ADMIN', 'BALANCA'],
-  VENDA_COLETA: ['ADMIN', 'BALANCA'],
-  PREENCHER_NF_VENDA: ['ADMIN', 'BALANCA'],
-  RETORNO_COMPRADORA: ['ADMIN', 'BALANCA', 'CAMPO'],
-  MOVIMENTACAO_INTERNA: ['ADMIN', 'BALANCA', 'CAMPO'],
-  ESTORNO: ['ADMIN'],
+  SAIDA_VAZIA: ['ADMIN', 'CONTROLE', 'LOGISTICA'],
+  RETORNO_CHEIA: ['ADMIN', 'CONTROLE', 'LOGISTICA'],
+  CORRECAO_NF: ['ADMIN', 'CONTROLE'],
+  VENDA_COLETA: ['ADMIN', 'CONTROLE', 'LOGISTICA'],
+  PREENCHER_NF_VENDA: ['ADMIN', 'CONTROLE', 'LOGISTICA'],
+  RETORNO_COMPRADORA: ['ADMIN', 'CONTROLE', 'LOGISTICA'],
+  MOVIMENTACAO_INTERNA: ['ADMIN', 'CONTROLE', 'LOGISTICA'],
+  ESTORNO: ['ADMIN', 'CONTROLE'],
 };
 
 export function podeExecutar(perfil: PerfilUsuario, acao: AcaoOperacional): boolean {
