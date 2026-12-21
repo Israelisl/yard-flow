@@ -5,6 +5,9 @@ export interface Usuario {
   nome: string;
   email: string;
   perfil: PerfilUsuario;
+  trocaSenhaObrigatoria?: boolean;
+  mfaAtivo?: boolean;
+  mfaPendente?: boolean;
 }
 
 export interface ItemResumo {

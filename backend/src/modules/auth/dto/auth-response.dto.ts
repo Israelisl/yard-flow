@@ -4,7 +4,10 @@ export class UsuarioResponseDto {
   @ApiProperty() id: number;
   @ApiProperty() nome: string;
   @ApiProperty() email: string;
-  @ApiProperty({ enum: ['ADMIN', 'BALANCA', 'CAMPO'] }) perfil: string;
+  @ApiProperty({ enum: ['ADMIN', 'CONTROLE', 'LOGISTICA', 'AUDITOR'] }) perfil: string;
+  @ApiProperty({ required: false }) trocaSenhaObrigatoria?: boolean;
+  @ApiProperty({ required: false }) mfaAtivo?: boolean;
+  @ApiProperty({ required: false }) mfaPendente?: boolean;
 }
 
 export class LoginResponseDto {
