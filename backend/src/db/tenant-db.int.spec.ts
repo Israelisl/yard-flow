@@ -119,7 +119,14 @@ describe('TenantDbService e isolamento HTTP sob FORCE RLS (role de runtime)', ()
       expect(loginA.status).toBe(200);
       const { accessToken: tokenA } = (await loginA.json()) as { accessToken: string };
 
-      const resLocaisA = await fetch(`${base}/api/locais?tenantId=${empB.id}`, {
+      // Query ?tenantId= desconhecida é rejeitada pela validação estrita (forbidNonWhitelisted)
+      const resQueryForjada = await fetch(`${base}/api/locais?tenantId=${empB.id}`, {
+        headers: { authorization: `Bearer ${tokenA}` },
+      });
+      expect(resQueryForjada.status).toBe(400);
+
+      // Cabeçalho x-tenant-id forjado é ignorado e retorna apenas dados da empresa A (sob RLS)
+      const resLocaisA = await fetch(`${base}/api/locais`, {
         headers: {
           authorization: `Bearer ${tokenA}`,
           'x-tenant-id': empB.id,
