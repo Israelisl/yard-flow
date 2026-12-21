@@ -27,8 +27,9 @@
   --info: #1d4ed8;
   --info-bg: #eaf1fe;
 
-  --radius-sm: 2px;
-  --radius-md: 4px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-input: 2px;
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -155,6 +156,7 @@ h2 {
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   *,
   *::before,
   *::after {
@@ -384,11 +386,11 @@ h2 {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
+  width: 34px;
   height: 34px;
   padding: 0;
   border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
+  border-radius: 999px;
   background: var(--surface);
   color: var(--text);
   cursor: pointer;
@@ -743,6 +745,7 @@ h2 {
   from {
     clip-path: inset(0 100% 0 0);
   }
+
   to {
     clip-path: inset(0 0 0 0);
   }
@@ -753,6 +756,7 @@ h2 {
     transform: translateX(80px);
     opacity: 0;
   }
+
   to {
     transform: translateX(0);
     opacity: 1;
@@ -764,6 +768,7 @@ h2 {
     transform: scale(1.16);
     opacity: 0.2;
   }
+
   to {
     transform: scale(1);
     opacity: 1;
@@ -774,6 +779,7 @@ h2 {
   from {
     clip-path: inset(100% 0 0 0);
   }
+
   to {
     clip-path: inset(0 0 0 0);
   }
@@ -1042,7 +1048,7 @@ h2 {
   min-height: var(--touch-min);
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-input);
   background: var(--surface);
   color: var(--text);
   font: inherit;
@@ -1300,6 +1306,7 @@ h2 {
     opacity: 0;
     transform: scale(0.94);
   }
+
   to {
     opacity: 1;
     transform: scale(1);
@@ -1518,6 +1525,7 @@ h2 {
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   .fab-topo-wrap,
   .fab-consulta-snap,
   .fab-tooltip,
@@ -1804,6 +1812,7 @@ h2 {
 }
 
 @media (max-width: 960px) {
+
   .fluxo-secao,
   .fluxo-secao-invertida,
   .chat-demo-grid {
@@ -1817,6 +1826,7 @@ h2 {
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   .fluxo-foto-anim-01,
   .fluxo-foto-anim-02,
   .fluxo-foto-anim-03,
@@ -2152,6 +2162,7 @@ h2 {
 }
 
 @media (max-width: 960px) {
+
   .perfil-linha,
   .perfil-linha-invertida {
     grid-template-columns: 1fr;
@@ -2171,6 +2182,7 @@ h2 {
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   .impede-painel,
   .perfil-sublinhado,
   .perfil-foto,
