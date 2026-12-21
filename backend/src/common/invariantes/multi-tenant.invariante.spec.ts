@@ -20,7 +20,7 @@ const TABELAS_NEGOCIO_ESPERADAS = [
   'usuarios',
 ].sort();
 
-const TABELAS_GLOBAIS_PERMITIDAS = new Set<string>(['empresas', '__drizzle_migrations']);
+const TABELAS_GLOBAIS_PERMITIDAS = new Set<string>(['empresas', 'tentativas_login', '__drizzle_migrations']);
 
 // Inventário congelado na M0: será reduzido módulo a módulo até ficar vazio na M4
 // (exceto health.controller.ts, que só executa SELECT 1).

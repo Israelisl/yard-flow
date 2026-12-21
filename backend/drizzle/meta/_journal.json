@@ -78,6 +78,13 @@
       "when": 1797736896865,
       "tag": "0010_programacoes_coleta",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797819117663,
+      "tag": "0011_empresas_e_login_por_codigo",
+      "breakpoints": true
     }
   ]
 }

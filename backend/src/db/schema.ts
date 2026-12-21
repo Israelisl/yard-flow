@@ -54,6 +54,33 @@ export interface EstadoAnteriorCacamba {
 }
 export const perfilUsuarioEnum = pgEnum('perfil_usuario', ['ADMIN', 'BALANCA', 'CAMPO']);
 export const statusProgramacaoEnum = pgEnum('status_programacao', ['AGENDADA', 'CONCLUIDA', 'CANCELADA']);
+export const estadoEmpresaEnum = pgEnum('estado_empresa', ['ATIVA', 'SUSPENSA', 'EM_EXCLUSAO', 'ENCERRADA']);
+
+export const EMPRESA_DEMO_ID = '00000000-0000-4000-8000-000000000000';
+export const EMPRESA_DEMO_CODIGO = 'demo';
+
+// ───────── Empresas e controle de login (lista explicita de tabelas globais) ─────────
+export const empresas = pgTable('empresas', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  codigo: varchar('codigo', { length: 50 }).notNull().unique(),
+  nome: varchar('nome', { length: 120 }).notNull(),
+  estado: estadoEmpresaEnum('estado').default('ATIVA').notNull(),
+  criadoEm: timestamp('criado_em', { withTimezone: true }).defaultNow().notNull(),
+  atualizadoEm: timestamp('atualizado_em', { withTimezone: true })
+    .defaultNow()
+    .notNull()
+    .$onUpdate(() => new Date()),
+});
+
+export const tentativasLogin = pgTable('tentativas_login', {
+  chaveConta: varchar('chave_conta', { length: 64 }).primaryKey(),
+  falhas: integer('falhas').default(0).notNull(),
+  bloqueadoAte: timestamp('bloqueado_ate', { withTimezone: true }),
+  atualizadoEm: timestamp('atualizado_em', { withTimezone: true })
+    .defaultNow()
+    .notNull()
+    .$onUpdate(() => new Date()),
+});
 
 // chave_nome() vem da migration 0006: ignora maiúsculas, acentos e espaços repetidos
 const nomeUnico = (tabela: string, nome: AnyPgColumn) =>
@@ -124,15 +151,25 @@ export const subcontratadas = pgTable(
   (t) => [nomeUnico('subcontratadas', t.nome)],
 );
 
-export const usuarios = pgTable('usuarios', {
-  id: serial('id').primaryKey(),
-  nome: varchar('nome', { length: 100 }).notNull(),
-  email: varchar('email', { length: 150 }).notNull().unique(),
-  senhaHash: varchar('senha_hash', { length: 255 }).notNull(),
-  perfil: perfilUsuarioEnum('perfil').notNull(),
-  ativo: boolean('ativo').default(true).notNull(),
-  criadoEm: timestamp('criado_em', { withTimezone: true }).defaultNow().notNull(),
-});
+export const usuarios = pgTable(
+  'usuarios',
+  {
+    id: serial('id').primaryKey(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => empresas.id),
+    nome: varchar('nome', { length: 100 }).notNull(),
+    email: varchar('email', { length: 150 }).notNull(),
+    senhaHash: varchar('senha_hash', { length: 255 }).notNull(),
+    perfil: perfilUsuarioEnum('perfil').notNull(),
+    ativo: boolean('ativo').default(true).notNull(),
+    criadoEm: timestamp('criado_em', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex('usuarios_tenant_email_idx').on(t.tenantId, t.email),
+    index('usuarios_tenant_idx').on(t.tenantId),
+  ],
+);
 
 // ───────── Caçambas ─────────
 export const cacambas = pgTable(
