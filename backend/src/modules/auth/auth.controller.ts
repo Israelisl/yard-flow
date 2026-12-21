@@ -29,7 +29,19 @@ export class AuthController {
   @Get('me')
   @ApiOperation({ summary: 'Dados do usuário logado' })
   me(@CurrentUser() usuario: UsuarioAutenticado): UsuarioResponseDto {
-    return usuario;
+    return {
+      id: usuario.id,
+      nome: usuario.nome,
+      email: usuario.email,
+      perfil: usuario.perfil,
+    };
+  }
+
+  @HttpCode(200)
+  @Post('logout')
+  @ApiOperation({ summary: 'Revoga a sessão atual no servidor' })
+  logout(@CurrentUser() usuario: UsuarioAutenticado) {
+    return this.auth.logout(usuario);
   }
 
   @Throttle(LIMITE_SENHA)
@@ -37,9 +49,13 @@ export class AuthController {
   @Post('trocar-senha')
   @ApiOperation({
     summary: 'Troca a senha do usuário logado',
-    description: 'Os tokens antigos deixam de valer; a resposta traz um token novo.',
+    description: 'As sessões antigas são revogadas no servidor; a resposta traz uma sessão nova.',
   })
-  trocarSenha(@CurrentUser() usuario: UsuarioAutenticado, @Body() dto: TrocarSenhaDto): Promise<LoginResponseDto> {
-    return this.auth.trocarSenha(usuario.id, dto.senhaAtual, dto.novaSenha);
+  trocarSenha(
+    @CurrentUser() usuario: UsuarioAutenticado,
+    @Body() dto: TrocarSenhaDto,
+    @Ip() ip: string,
+  ): Promise<LoginResponseDto> {
+    return this.auth.trocarSenha(usuario.id, dto.senhaAtual, dto.novaSenha, ip);
   }
 }

@@ -25,7 +25,7 @@ export class JwtAuthGuard implements CanActivate {
       throw new UnauthorizedException('Faça login para continuar');
     }
 
-    req.user = await this.auth.validarToken(token);
+    req.user = await this.auth.validarToken(token, req.ip ?? '');
     return true;
   }
 }
