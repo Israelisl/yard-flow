@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { EstadoErro, EstadoVazio, SkeletonCards, SkeletonTabela } from '@/components/Estados';
-import { chamarProxyCliente, formatarDataPtBr } from '@/lib/erros-api';
+import { chamarProxyCliente, formatarDataPtBr, rotuloStatusCarga } from '@/lib/erros-api';
 import type { EstoqueSubcontratadas, ResumoDashboard } from '@/lib/tipos';
 import { VOCABULARIO } from '@/lib/vocabulario';
 
@@ -237,7 +237,7 @@ export default function DashboardPage() {
                           <td className="mono" style={{ fontWeight: 600 }}>
                             {item.numero}
                           </td>
-                          <td>{item.statusCarga}</td>
+                          <td>{rotuloStatusCarga(item.statusCarga)}</td>
                           <td>{item.unidadeExterna ?? item.local ?? '-'}</td>
                           <td>{item.material ?? '-'}</td>
                           <td className="mono">{formatarDataPtBr(item.ultimaAtualizacao)}</td>

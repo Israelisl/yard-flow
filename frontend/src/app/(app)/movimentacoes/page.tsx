@@ -3,7 +3,13 @@
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import { AlertaOperacao, EstadoErro, EstadoVazio, SkeletonTabela } from '@/components/Estados';
-import { chamarProxyCliente, formatarDataPtBr, formatarKgPtBr } from '@/lib/erros-api';
+import {
+  chamarProxyCliente,
+  formatarDataPtBr,
+  formatarKgPtBr,
+  rotuloStatusCarga,
+  rotuloTipoOperacao,
+} from '@/lib/erros-api';
 import { VOCABULARIO } from '@/lib/vocabulario';
 import {
   podeExecutar,
@@ -221,7 +227,7 @@ function MovimentacoesConteudo() {
 
     setRetornoOp({
       tipo: 'ok',
-      mensagem: `Movimentação ${res.dados.movimentacao.tipoOperacao} registrada para a caçamba ${res.dados.movimentacao.cacamba.numero}.`,
+      mensagem: `Movimentação (${rotuloTipoOperacao(res.dados.movimentacao.tipoOperacao)}) registrada para a caçamba ${res.dados.movimentacao.cacamba.numero}.`,
       avisos: res.dados.avisos,
     });
     setPesoBrutoKg('');
@@ -319,8 +325,8 @@ function MovimentacoesConteudo() {
                 <option value="">Selecione...</option>
                 {cacambas.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.numero} ({c.statusCarga}
-                    {c.bloqueada ? ' · BLOQUEADA' : ''})
+                    {c.numero} ({rotuloStatusCarga(c.statusCarga)}
+                    {c.bloqueada ? ' · Bloqueada' : ''})
                   </option>
                 ))}
               </select>
@@ -343,7 +349,7 @@ function MovimentacoesConteudo() {
             {aba === 'SAIDA_VAZIA' || aba === 'RETORNO_CHEIA' || aba === 'VENDA_COLETA' ? (
               <div className="field">
                 <label htmlFor="mov-material">
-                  Material {aba === 'RETORNO_CHEIA' ? '(opcional — padrão: o da saída)' : ''}
+                  Material {aba === 'RETORNO_CHEIA' ? '(opcional, padrão: o da saída)' : ''}
                 </label>
                 <select
                   id="mov-material"
@@ -406,7 +412,7 @@ function MovimentacoesConteudo() {
 
             {aba === 'RETORNO_COMPRADORA' ? (
               <div className="field">
-                <label htmlFor="mov-fixa">Fixa substituída (troca na baia — opcional)</label>
+                <label htmlFor="mov-fixa">Fixa substituída (troca na baia, opcional)</label>
                 <select
                   id="mov-fixa"
                   value={cacambaSubstituidaId}
@@ -520,20 +526,20 @@ function MovimentacoesConteudo() {
                     <tr key={m.id}>
                       <td className="mono">{formatarDataPtBr(m.dataHora)}</td>
                       <td>
-                        <span className="badge mono">{m.tipoOperacao}</span>
+                        <span className="badge">{rotuloTipoOperacao(m.tipoOperacao)}</span>
                       </td>
                       <td className="mono" style={{ fontWeight: 700 }}>
                         {m.cacamba.numero}
                       </td>
                       <td>
-                        {(m.localOrigem?.nome ?? m.subcontratada?.nome ?? '—') +
+                        {(m.localOrigem?.nome ?? m.subcontratada?.nome ?? '-') +
                           ' → ' +
-                          (m.localDestino?.nome ?? m.subcontratada?.nome ?? '—')}
+                          (m.localDestino?.nome ?? m.subcontratada?.nome ?? '-')}
                       </td>
                       <td className="mono">
                         <div>{formatarKgPtBr(m.pesoLiquidoKg)}</div>
                         <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
-                          {m.numeroNf ? `NF ${m.numeroNf}` : m.tipoOperacao === 'VENDA_COLETA' ? 'NF pendente' : '—'}
+                          {m.numeroNf ? `NF ${m.numeroNf}` : m.tipoOperacao === 'VENDA_COLETA' ? 'NF pendente' : '-'}
                         </div>
                       </td>
                       <td>

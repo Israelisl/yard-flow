@@ -9,16 +9,28 @@ interface RespostaConsulta {
   ferramenta: string;
   bloqueada: boolean;
   resposta: string;
-  dados: unknown;
 }
+
+const ROTULOS_FERRAMENTA: Record<string, string> = {
+  RESUMO_GERAL: 'Resumo geral',
+  CACAMBAS_BLOQUEADAS: 'Bloqueadas por NF',
+  MAIS_TEMPO_FORA: 'Há mais tempo fora',
+  ESTOQUE_EXTERNO: `Estoque em ${VOCABULARIO.unidadesExternasMin}`,
+  CACAMBAS_VAZIAS: 'Caçambas vazias',
+  CACAMBAS_CHEIAS: 'Cheias para venda',
+  COLETAS_PROGRAMADAS: 'Coletas programadas',
+  PARADAS_HA_MAIS_DE_N_DIAS: 'Paradas há mais dias',
+  COLETADAS_SEM_NF_VENDA: 'Coletadas sem NF de venda',
+};
 
 const PERGUNTAS_SUGERIDAS = [
   'Resumo geral das caçambas agora',
   'Quais caçambas estão bloqueadas por divergência de NF?',
   `Qual o estoque atual em ${VOCABULARIO.unidadesExternasMin}?`,
   'Quais caçambas estão há mais tempo fora do pátio?',
-  'Quantas caçambas vazias estão no pátio?',
-  'Quais caçambas cheias estão prontas para venda?',
+  'Quais coletas estão programadas?',
+  'Quais caçambas estão paradas há mais de 15 dias?',
+  'Quais caçambas coletadas estão sem NF de venda?',
 ];
 
 export default function ConsultaPage() {
@@ -131,34 +143,14 @@ export default function ConsultaPage() {
       {resultado ? (
         <section className="card" aria-live="polite" aria-label="Resposta da consulta">
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
-            <span className={resultado.bloqueada ? 'badge badge-danger mono' : 'badge badge-ok mono'}>
-              {resultado.bloqueada ? 'BLOQUEADA' : resultado.ferramenta}
+            <span className={resultado.bloqueada ? 'badge badge-danger' : 'badge badge-ok'}>
+              {resultado.bloqueada
+                ? 'Consulta não permitida'
+                : (ROTULOS_FERRAMENTA[resultado.ferramenta] ?? 'Resultado da consulta')}
             </span>
           </div>
 
           <p style={{ margin: 0, fontSize: '1rem', lineHeight: 1.6 }}>{resultado.resposta}</p>
-
-          {!resultado.bloqueada && resultado.dados !== null ? (
-            <details style={{ marginTop: '16px' }}>
-              <summary className="mono" style={{ cursor: 'pointer', fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
-                Ver dados estruturados (JSON)
-              </summary>
-              <pre
-                className="mono"
-                style={{
-                  marginTop: '10px',
-                  padding: '12px',
-                  background: 'var(--surface-subtle)',
-                  border: '1px solid var(--border)',
-                  borderRadius: '4px',
-                  overflowX: 'auto',
-                  fontSize: '0.8125rem',
-                }}
-              >
-                {JSON.stringify(resultado.dados, null, 2)}
-              </pre>
-            </details>
-          ) : null}
         </section>
       ) : null}
     </div>

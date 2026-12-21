@@ -7,8 +7,44 @@ export function formatarDataPtBr(iso: string): string {
   }).format(data);
 }
 
+export function formatarDataSomentePtBr(iso: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso.trim());
+  if (match) {
+    return `${match[3]}/${match[2]}/${match[1]}`;
+  }
+  const data = new Date(iso);
+  if (Number.isNaN(data.getTime())) return iso;
+  return new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short' }).format(data);
+}
+
+const ROTULOS_STATUS_CARGA: Record<string, string> = {
+  VAZIA: 'Vazia',
+  EM_ENCHIMENTO: 'Em enchimento',
+  CHEIA_P_VENDA: 'Cheia p/ venda',
+  COLETADA: 'Coletada',
+};
+
+export function rotuloStatusCarga(status: string): string {
+  return ROTULOS_STATUS_CARGA[status] ?? status;
+}
+
+const ROTULOS_TIPO_OPERACAO: Record<string, string> = {
+  SAIDA_VAZIA: 'Saída vazia',
+  RETORNO_CHEIA: 'Retorno cheia',
+  CORRECAO_NF: 'Correção de NF',
+  VENDA_COLETA: 'Venda / coleta',
+  RETORNO_COMPRADORA: 'Retorno compradora',
+  MOVIMENTACAO_INTERNA: 'Movimentação interna',
+  PREENCHER_NF_VENDA: 'NF de venda',
+  ESTORNO: 'Estorno',
+};
+
+export function rotuloTipoOperacao(tipo: string): string {
+  return ROTULOS_TIPO_OPERACAO[tipo] ?? tipo;
+}
+
 export function formatarKgPtBr(valor: string | number | null | undefined): string {
-  if (valor === null || valor === undefined || valor === '') return '—';
+  if (valor === null || valor === undefined || valor === '') return '-';
   const numero = Number(valor);
   if (Number.isNaN(numero)) return String(valor);
   return `${new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(numero)} kg`;
