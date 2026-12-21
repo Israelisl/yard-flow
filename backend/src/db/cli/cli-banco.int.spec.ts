@@ -3,7 +3,7 @@ import { criarAppDeTeste } from '../../test-utils/app-teste';
 import { abrirBancoDeTeste } from '../../test-utils/banco-teste';
 import { mainMigrar } from '../migrar';
 import { ROLE_MANUTENCAO, ROLE_RUNTIME, urlComoRole } from '../roles';
-import { auditoria } from '../schema';
+import { auditoria, empresas, suporteRegistros, usuarios } from '../schema';
 import { mainFaxinaSessoes } from './faxina-sessoes';
 import { mainProvisionarEmpresa } from './provisionar-empresa';
 import { mainReativarEmpresa } from './reativar-empresa';
@@ -127,9 +127,49 @@ describe('CLIs compiladas de banco (integração ponta a ponta)', () => {
     );
     expect(linhasFaxina[0]).toContain('Faxina concluída');
 
+    // Faxina sem flags opcionais usa padrões
+    await mainFaxinaSessoes([], { DATABASE_URL_MANUTENCAO: urlComoRole(banco.url, ROLE_MANUTENCAO, SENHA_MANUT) });
+
+    // Provisionar sem --limite-usuarios usa limite padrão
+    await mainProvisionarEmpresa(
+      [
+        '--codigo',
+        'cli-padrao',
+        '--nome',
+        'Empresa Padrão',
+        '--admin-nome',
+        'Admin Padrão',
+        '--admin-email',
+        'admin@padrao.cli.local',
+      ],
+      envAdmin,
+    );
+
     const linhasSuporte: string[] = [];
-    await mainSuporteDono(['--acao', 'listar'], envAdmin, (l) => linhasSuporte.push(l));
+    await mainSuporteDono([], envAdmin, (l) => linhasSuporte.push(l));
     expect(linhasSuporte[0]).toBe('[]');
+
+    const [emp] = await banco.db.select().from(empresas);
+    const [usr] = await banco.db.select().from(usuarios);
+    const [chamado] = await banco.db
+      .insert(suporteRegistros)
+      .values({
+        tenantId: emp.id,
+        autorUsuarioId: usr.id,
+        tipo: 'SUPORTE',
+        assunto: 'Teste CLI',
+        mensagem: 'Mensagem de teste para reclassificação via CLI',
+      })
+      .returning();
+
+    const linhasReclass: string[] = [];
+    await mainSuporteDono(
+      ['--acao', 'reclassificar', '--id', chamado.id, '--prioridade', 'URGENTE', '--motivo', 'Escalonado via CLI'],
+      envAdmin,
+      (l) => linhasReclass.push(l),
+    );
+    expect(linhasReclass[0]).toContain('URGENTE');
+
     await expect(mainSuporteDono(['--acao', 'invalida'], envAdmin)).rejects.toThrow(/Ação inválida/);
   });
 });
