@@ -390,14 +390,14 @@ export class AuthService {
   }
 
   async verificarMfa(usuario: UsuarioAutenticado, codigo: string) {
-    return this.tenantDb.emTransacao(async (tx) => {
+    const desfecho = await this.tenantDb.emTransacao(async (tx) => {
       const [atual] = await tx.select().from(usuarios).where(eq(usuarios.id, usuario.id)).limit(1);
       if (!atual || !atual.mfaAtivo || !atual.mfaSegredo) {
         throw new BadRequestException('MFA não está configurado para este usuário.');
       }
 
       if (atual.mfaBloqueadoAte && atual.mfaBloqueadoAte.getTime() > Date.now()) {
-        throw new HttpException(MSG_MFA_BLOQUEADO, HttpStatus.TOO_MANY_REQUESTS);
+        return { ok: false as const, bloqueado: true };
       }
 
       const resultado = verificarCodigoTotp(atual.mfaSegredo, codigo, atual.mfaUltimoPassoUsado);
@@ -408,10 +408,8 @@ export class AuthService {
           .update(usuarios)
           .set({ mfaFalhas: falhas, mfaBloqueadoAte: bloqueadoAte })
           .where(eq(usuarios.id, usuario.id));
-        if (bloqueadoAte) {
-          throw new HttpException(MSG_MFA_BLOQUEADO, HttpStatus.TOO_MANY_REQUESTS);
-        }
-        throw new UnauthorizedException(MSG_MFA_INVALIDO);
+        // Retorna em vez de lançar para a transação commitar o contador de falhas/bloqueio
+        return { ok: false as const, bloqueado: Boolean(bloqueadoAte) };
       }
 
       const agora = new Date();
@@ -434,19 +432,28 @@ export class AuthService {
         tx,
       );
 
-      return { ok: true };
+      return { ok: true as const };
     });
+
+    if (!desfecho.ok) {
+      if (desfecho.bloqueado) {
+        throw new HttpException(MSG_MFA_BLOQUEADO, HttpStatus.TOO_MANY_REQUESTS);
+      }
+      throw new UnauthorizedException(MSG_MFA_INVALIDO);
+    }
+
+    return { ok: true };
   }
 
   async recuperarMfa(usuario: UsuarioAutenticado, codigoRecuperacao: string) {
-    return this.tenantDb.emTransacao(async (tx) => {
+    const desfecho = await this.tenantDb.emTransacao(async (tx) => {
       const [atual] = await tx.select().from(usuarios).where(eq(usuarios.id, usuario.id)).limit(1);
       if (!atual || !atual.mfaAtivo) {
         throw new BadRequestException('MFA não está configurado para este usuário.');
       }
 
       if (atual.mfaBloqueadoAte && atual.mfaBloqueadoAte.getTime() > Date.now()) {
-        throw new HttpException(MSG_MFA_BLOQUEADO, HttpStatus.TOO_MANY_REQUESTS);
+        return { ok: false as const, bloqueado: true };
       }
 
       const hashInformado = hashCodigoRecuperacao(codigoRecuperacao);
@@ -458,7 +465,7 @@ export class AuthService {
           .update(usuarios)
           .set({ mfaFalhas: falhas, mfaBloqueadoAte: bloqueadoAte })
           .where(eq(usuarios.id, usuario.id));
-        throw new UnauthorizedException(MSG_MFA_INVALIDO);
+        return { ok: false as const, bloqueado: Boolean(bloqueadoAte) };
       }
 
       const restantes = atual.mfaCodigosRecuperacao.filter((_, i) => i !== indice);
@@ -484,8 +491,17 @@ export class AuthService {
         tx,
       );
 
-      return { ok: true, codigosRestantes: restantes.length };
+      return { ok: true as const, codigosRestantes: restantes.length };
     });
+
+    if (!desfecho.ok) {
+      if (desfecho.bloqueado) {
+        throw new HttpException(MSG_MFA_BLOQUEADO, HttpStatus.TOO_MANY_REQUESTS);
+      }
+      throw new UnauthorizedException(MSG_MFA_INVALIDO);
+    }
+
+    return { ok: true, codigosRestantes: desfecho.codigosRestantes };
   }
 
   async reautenticar(usuario: UsuarioAutenticado, senha: string, codigoTotp?: string) {
