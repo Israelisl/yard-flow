@@ -1,32 +1,31 @@
 import type { Metadata, Viewport } from 'next';
-import { Big_Shoulders, IBM_Plex_Sans, JetBrains_Mono } from 'next/font/google';
+import localFont from 'next/font/local';
 import { AcoesFlutuantes } from '@/components/AcoesFlutuantes';
 import '../styles/tokens.css';
 
-const bigShoulders = Big_Shoulders({
-  subsets: ['latin'],
-  weight: ['700', '800'],
+const bigShoulders = localFont({
+  src: './fonts/big-shoulders-variable.woff2',
+  weight: '700 800',
   variable: '--font-display',
   display: 'swap',
-  adjustFontFallback: false,
 });
 
-const ibmPlexSans = IBM_Plex_Sans({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
+const ibmPlexSans = localFont({
+  src: './fonts/ibm-plex-sans-variable.woff2',
+  weight: '400 700',
   variable: '--font-sans',
   display: 'swap',
 });
 
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
+const jetbrainsMono = localFont({
+  src: './fonts/jetbrains-mono-variable.woff2',
+  weight: '400 700',
   variable: '--font-mono',
   display: 'swap',
 });
 
 export const metadata: Metadata = {
-  title: 'Yard Flow — Controle de Caçambas e Pátio Industrial',
+  title: 'Yard Flow | Controle de Caçambas e Pátio Industrial',
   description:
     'Controle de movimentação de caçambas, pesagem, conferência de NF e estoque em unidades externas (clientes e obras).',
 };
