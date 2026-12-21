@@ -14,7 +14,7 @@ export class SubcontratadasController {
   @ApiOperation({ summary: 'Lista as subcontratadas, em ordem alfabética' })
   @ApiOkResponse({ type: SubcontratadaResponseDto, isArray: true })
   listar(@Query() query: ListarSubcontratadasQuery) {
-    return this.service.listar(query.ativo);
+    return this.service.listar(query.ativo, query.tipoParceiro);
   }
 
   @Get(':id')

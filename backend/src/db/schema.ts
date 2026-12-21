@@ -193,6 +193,7 @@ export const subcontratadas = pgTable(
       .notNull()
       .references(() => empresas.id),
     nome: varchar('nome', { length: 100 }).notNull(),
+    tipoParceiro: varchar('tipo_parceiro', { length: 40 }).default('SUBCONTRATADA').notNull(),
     ativo: boolean('ativo').default(true).notNull(),
   },
   (t) => [
@@ -317,6 +318,7 @@ export const movimentacoes = pgTable(
     pesoBrutoKg: decimal('peso_bruto_kg', { precision: 10, scale: 2 }),
     pesoLiquidoKg: decimal('peso_liquido_kg', { precision: 10, scale: 2 }),
     numeroNf: varchar('numero_nf', { length: 50 }),
+    tipoServicoNf: varchar('tipo_servico_nf', { length: 30 }),
     nfPreenchidaPorId: integer('nf_preenchida_por_id'),
     nfPreenchidaEm: timestamp('nf_preenchida_em', { withTimezone: true }),
     pesoNfKg: decimal('peso_nf_kg', { precision: 10, scale: 2 }),
@@ -494,6 +496,58 @@ export const sessoes = pgTable(
     index('sessoes_tenant_usuario_idx').on(t.tenantId, t.usuarioId),
     index('sessoes_expira_em_idx').on(t.expiraEm),
     index('sessoes_revogada_em_idx').on(t.revogadaEm),
+  ],
+);
+
+// ───────── Configurações por empresa (protegida por FORCE RLS) ─────────
+export interface RotulosPerfis {
+  ADMIN: string;
+  CONTROLE: string;
+  LOGISTICA: string;
+  AUDITOR: string;
+}
+
+export const ROTULOS_PERFIS_PADRAO: RotulosPerfis = {
+  ADMIN: 'Administrador',
+  CONTROLE: 'Controle',
+  LOGISTICA: 'Logística',
+  AUDITOR: 'Auditor',
+};
+
+export const configuracoesEmpresa = pgTable('configuracoes_empresa', {
+  tenantId: uuid('tenant_id')
+    .primaryKey()
+    .references(() => empresas.id),
+  rotulosPerfis: jsonb('rotulos_perfis').$type<RotulosPerfis>().default(ROTULOS_PERFIS_PADRAO).notNull(),
+  auditorVerMotoristaReal: boolean('auditor_ver_motorista_real').default(false).notNull(),
+  nomeRecipiente: varchar('nome_recipiente', { length: 60 }).default('Caçamba').notNull(),
+  prefixosCacamba: jsonb('prefixos_cacamba').$type<string[]>().default(['R', 'P']).notNull(),
+  toleranciaPesoPercent: decimal('tolerancia_peso_percent', { precision: 5, scale: 2 }).default('4.00').notNull(),
+  comparacaoPesoAtiva: boolean('comparacao_peso_ativa').default(true).notNull(),
+  diasCacambaParada: integer('dias_cacamba_parada').default(15).notNull(),
+  tetoDiasParada: integer('teto_dias_parada').default(90).notNull(),
+  limiteLocais: integer('limite_locais').default(50).notNull(),
+  atualizadoEm: timestamp('atualizado_em', { withTimezone: true })
+    .defaultNow()
+    .notNull()
+    .$onUpdate(() => new Date()),
+});
+
+// ───────── Mapeamento estável pseudônimo -> motorista por empresa (protegida por FORCE RLS) ─────────
+export const motoristaPseudonimos = pgTable(
+  'motorista_pseudonimos',
+  {
+    id: serial('id').primaryKey(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => empresas.id),
+    chaveMotorista: varchar('chave_motorista', { length: 120 }).notNull(),
+    codigo: integer('codigo').notNull(),
+    criadoEm: timestamp('criado_em', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex('motorista_pseudonimos_tenant_chave_uniq').on(t.tenantId, t.chaveMotorista),
+    uniqueIndex('motorista_pseudonimos_tenant_codigo_uniq').on(t.tenantId, t.codigo),
   ],
 );
 

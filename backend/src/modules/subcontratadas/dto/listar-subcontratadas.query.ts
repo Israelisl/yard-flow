@@ -1,6 +1,8 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsBoolean, IsOptional } from 'class-validator';
+import { IsBoolean, IsIn, IsOptional } from 'class-validator';
+
+export const TIPOS_PARCEIRO = ['SUBCONTRATADA', 'CLIENTE', 'UNIDADE_EXTERNA', 'OPERACAO_EXTERNA'] as const;
 
 export class ListarSubcontratadasQuery {
   @ApiPropertyOptional({
@@ -10,4 +12,9 @@ export class ListarSubcontratadasQuery {
   @Transform(({ value }: { value: unknown }) => (value === 'true' ? true : value === 'false' ? false : value))
   @IsBoolean({ message: 'ativo deve ser true ou false' })
   ativo?: boolean;
+
+  @ApiPropertyOptional({ enum: TIPOS_PARCEIRO, description: 'Classificação opcional do parceiro (apenas filtro)' })
+  @IsOptional()
+  @IsIn(TIPOS_PARCEIRO)
+  tipoParceiro?: (typeof TIPOS_PARCEIRO)[number];
 }

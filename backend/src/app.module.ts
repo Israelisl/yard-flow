@@ -8,6 +8,7 @@ import { validateEnv } from './config/env.validation';
 import { DatabaseModule } from './db/db.module';
 import { AuditoriaModule } from './modules/auditoria/auditoria.module';
 import { AuthModule } from './modules/auth/auth.module';
+import { ConfiguracoesModule } from './modules/configuracoes/configuracoes.module';
 import { JwtAuthGuard } from './modules/auth/jwt-auth.guard';
 import { PerfisGuard } from './modules/auth/perfis.guard';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
@@ -35,6 +36,7 @@ import { UsuariosModule } from './modules/usuarios/usuarios.module';
     DatabaseModule,
     AuditoriaModule,
     AuthModule,
+    ConfiguracoesModule,
     HealthModule,
     DashboardModule,
     SubcontratadasModule,
