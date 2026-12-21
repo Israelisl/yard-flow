@@ -456,6 +456,35 @@ export const auditoria = pgTable(
   ],
 );
 
+// ───────── Sessões revogáveis no servidor (somente SHA-256 do token, protegida por FORCE RLS) ─────────
+export const sessoes = pgTable(
+  'sessoes',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => empresas.id),
+    usuarioId: integer('usuario_id').notNull(),
+    tokenHash: varchar('token_hash', { length: 64 }).notNull(),
+    criadaEm: timestamp('criada_em', { withTimezone: true }).defaultNow().notNull(),
+    ultimoAcessoEm: timestamp('ultimo_acesso_em', { withTimezone: true }).defaultNow().notNull(),
+    expiraEm: timestamp('expira_em', { withTimezone: true }).notNull(),
+    revogadaEm: timestamp('revogada_em', { withTimezone: true }),
+    ipCriacao: varchar('ip_criacao', { length: 64 }),
+  },
+  (t) => [
+    uniqueIndex('sessoes_tenant_token_hash_uniq').on(t.tenantId, t.tokenHash),
+    foreignKey({
+      columns: [t.tenantId, t.usuarioId],
+      foreignColumns: [usuarios.tenantId, usuarios.id],
+      name: 'sessoes_tenant_usuario_fk',
+    }),
+    index('sessoes_tenant_usuario_idx').on(t.tenantId, t.usuarioId),
+    index('sessoes_expira_em_idx').on(t.expiraEm),
+    index('sessoes_revogada_em_idx').on(t.revogadaEm),
+  ],
+);
+
 // ───────── Relations ─────────
 export const transportadorasRelations = relations(transportadoras, ({ many }) => ({
   compradoras: many(compradoras),

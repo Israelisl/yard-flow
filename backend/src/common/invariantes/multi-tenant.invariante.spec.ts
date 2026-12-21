@@ -16,6 +16,7 @@ const TABELAS_NEGOCIO_ESPERADAS = [
   'materiais',
   'movimentacoes',
   'programacoes_coleta',
+  'sessoes',
   'subcontratadas',
   'transportadoras',
   'usuarios',

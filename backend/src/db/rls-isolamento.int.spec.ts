@@ -9,6 +9,7 @@ import {
   materiais,
   movimentacoes,
   programacoesColeta,
+  sessoes,
   subcontratadas,
   transportadoras,
   usuarios,
@@ -172,6 +173,12 @@ describe('RLS e roles de banco (integração com role de runtime sem BYPASSRLS)'
         alvoTipo: 'cacamba',
         alvoId: String(cacB.id),
       },
+    ]);
+
+    const expira = new Date(Date.now() + 3_600_000);
+    await banco.db.insert(sessoes).values([
+      { tenantId: empA.id, usuarioId: uA.id, tokenHash: 'a'.repeat(64), expiraEm: expira },
+      { tenantId: empB.id, usuarioId: uB.id, tokenHash: 'b'.repeat(64), expiraEm: expira },
     ]);
 
     return { empA, empB, uA, uB, tA, tB, compA, compB, matA, matB, locA, locB, subA, subB, cacA, cacB };

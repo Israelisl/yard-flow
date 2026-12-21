@@ -13,6 +13,7 @@ export const TABELAS_NEGOCIO_DML = [
   'cacambas',
   'movimentacoes',
   'programacoes_coleta',
+  'sessoes',
 ] as const;
 
 export const TABELAS_NEGOCIO_APPEND_ONLY = ['auditoria'] as const;
@@ -68,6 +69,27 @@ export async function garantirRolesBanco(
   await poolAdmin.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON "public"."tentativas_login" TO ${ROLE_RUNTIME}`);
   await poolAdmin.query(`GRANT SELECT ON "public"."empresas" TO ${ROLE_RUNTIME}`);
   await poolAdmin.query(`GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO ${ROLE_RUNTIME}`);
+
+  // Manutenção: somente SELECT e DELETE em sessoes antigas (> 30 dias), sem acesso às demais tabelas nem BYPASSRLS
+  await poolAdmin.query(`GRANT SELECT, DELETE ON "public"."sessoes" TO ${ROLE_MANUTENCAO}`);
+  await poolAdmin.query(`DROP POLICY IF EXISTS "manutencao_faxina_sessoes_select" ON "public"."sessoes"`);
+  await poolAdmin.query(`DROP POLICY IF EXISTS "manutencao_faxina_sessoes_delete" ON "public"."sessoes"`);
+  await poolAdmin.query(`
+    CREATE POLICY "manutencao_faxina_sessoes_select" ON "public"."sessoes"
+      FOR SELECT TO ${ROLE_MANUTENCAO}
+      USING (
+        ("revogada_em" IS NOT NULL AND "revogada_em" < now() - interval '30 days')
+        OR ("expira_em" < now() - interval '30 days')
+      )
+  `);
+  await poolAdmin.query(`
+    CREATE POLICY "manutencao_faxina_sessoes_delete" ON "public"."sessoes"
+      FOR DELETE TO ${ROLE_MANUTENCAO}
+      USING (
+        ("revogada_em" IS NOT NULL AND "revogada_em" < now() - interval '30 days')
+        OR ("expira_em" < now() - interval '30 days')
+      )
+  `);
 }
 
 export function urlComoRole(urlBase: string, usuario: string, senha: string): string {
