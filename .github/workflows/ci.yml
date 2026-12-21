@@ -108,6 +108,21 @@ jobs:
         run: |
           docker build -t yard-flow-api:ci ./backend
           docker build -t yard-flow-web:ci ./frontend
+      - name: Provar que frontend em produção encerra sem APP_PUBLIC_ORIGIN
+        run: |
+          set +e
+          timeout 20 docker run --rm \
+            -e NODE_ENV=production \
+            -e COOKIE_SECURE=true \
+            -e API_INTERNAL_URL=http://127.0.0.1:3000 \
+            yard-flow-web:ci
+          codigo=$?
+          set -e
+          echo "Código de saída sem APP_PUBLIC_ORIGIN: ${codigo}"
+          if [ "${codigo}" -eq 0 ] || [ "${codigo}" -eq 124 ]; then
+            echo "FALHA: container não encerrou com erro sem APP_PUBLIC_ORIGIN (codigo=${codigo})"
+            exit 1
+          fi
       - name: Smoke test do container frontend (HTTP 200 em /)
         run: |
           docker run -d --name yf-web-ci -p 127.0.0.1:3001:3001 \
