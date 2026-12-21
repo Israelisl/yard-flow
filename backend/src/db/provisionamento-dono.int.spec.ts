@@ -182,8 +182,107 @@ describe('Scripts auditados do dono: provisionamento, suspensão, reativação e
           'ADMIN_REDEFINIDO_DONO',
         ]),
       );
+
+      // Redefinir admin sem resetar MFA preserva o fluxo de reset de senha apenas
+      const resetSemMfa = await redefinirAdminDono(banco.db, {
+        codigoEmpresa: 'cliente-alfa',
+        emailAdmin: 'admin@alfa.local',
+        motivo: 'Troca preventiva de senha administrativa',
+        resetarMfa: false,
+        confirmacao: 'REDEFINIR_ADMIN:cliente-alfa:admin@alfa.local',
+      });
+      expect(resetSemMfa.mfaResetado).toBe(false);
     } finally {
       await app.close();
     }
+  });
+
+  it('valida entradas, aplica limite padrão e recusa empresa ou admin inexistentes', async () => {
+    await expect(
+      criarEmpresaEAdminInicial(banco.db, {
+        codigo: 'X',
+        nome: 'Empresa Teste',
+        adminNome: 'Admin Teste',
+        adminEmail: 'admin@teste.local',
+      }),
+    ).rejects.toThrow(/Código da empresa inválido/);
+
+    await expect(
+      criarEmpresaEAdminInicial(banco.db, {
+        codigo: 'empresa-val',
+        nome: 'A',
+        adminNome: 'Admin Teste',
+        adminEmail: 'admin@teste.local',
+      }),
+    ).rejects.toThrow(/Nome da empresa/);
+
+    await expect(
+      criarEmpresaEAdminInicial(banco.db, {
+        codigo: 'empresa-val',
+        nome: 'Empresa Valida',
+        adminNome: 'A',
+        adminEmail: 'admin@teste.local',
+      }),
+    ).rejects.toThrow(/Nome do administrador/);
+
+    await expect(
+      criarEmpresaEAdminInicial(banco.db, {
+        codigo: 'empresa-val',
+        nome: 'Empresa Valida',
+        adminNome: 'Admin Teste',
+        adminEmail: 'email-invalido',
+      }),
+    ).rejects.toThrow(/E-mail do administrador/);
+
+    const criada = await criarEmpresaEAdminInicial(banco.db, {
+      codigo: 'empresa-padrao',
+      nome: 'Empresa Padrão',
+      adminNome: 'Admin Padrão',
+      adminEmail: 'admin@padrao.local',
+    });
+    expect(criada.empresa.limiteUsuarios).toBe(25);
+
+    await expect(
+      suspenderEmpresaDono(banco.db, {
+        codigoEmpresa: 'empresa-padrao',
+        motivo: 'abc',
+        confirmacao: 'SUSPENDER:empresa-padrao',
+      }),
+    ).rejects.toThrow(/motivo/);
+
+    await expect(
+      suspenderEmpresaDono(banco.db, {
+        codigoEmpresa: 'inexistente-01',
+        motivo: 'Motivo valido para auditoria',
+        confirmacao: 'SUSPENDER:inexistente-01',
+      }),
+    ).rejects.toThrow(/não encontrada/);
+
+    await expect(
+      reativarEmpresaDono(banco.db, {
+        codigoEmpresa: 'inexistente-01',
+        motivo: 'Motivo valido para auditoria',
+      }),
+    ).rejects.toThrow(/não encontrada/);
+
+    await expect(
+      redefinirAdminDono(banco.db, {
+        codigoEmpresa: 'inexistente-01',
+        emailAdmin: 'admin@padrao.local',
+        motivo: 'Motivo valido para auditoria',
+        resetarMfa: false,
+        confirmacao: 'REDEFINIR_ADMIN:inexistente-01:admin@padrao.local',
+      }),
+    ).rejects.toThrow(/não encontrada/);
+
+    await expect(
+      redefinirAdminDono(banco.db, {
+        codigoEmpresa: 'empresa-padrao',
+        emailAdmin: 'outro@padrao.local',
+        motivo: 'Motivo valido para auditoria',
+        resetarMfa: false,
+        confirmacao: 'REDEFINIR_ADMIN:empresa-padrao:outro@padrao.local',
+      }),
+    ).rejects.toThrow(/Administrador/);
   });
 });
