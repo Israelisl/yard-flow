@@ -4,9 +4,11 @@ import {
   auditoria,
   cacambas,
   compradoras,
+  configuracoesEmpresa,
   empresas,
   locais,
   materiais,
+  motoristaPseudonimos,
   movimentacoes,
   programacoesColeta,
   sessoes,
@@ -179,6 +181,12 @@ describe('RLS e roles de banco (integração com role de runtime sem BYPASSRLS)'
     await banco.db.insert(sessoes).values([
       { tenantId: empA.id, usuarioId: uA.id, tokenHash: 'a'.repeat(64), expiraEm: expira },
       { tenantId: empB.id, usuarioId: uB.id, tokenHash: 'b'.repeat(64), expiraEm: expira },
+    ]);
+
+    await banco.db.insert(configuracoesEmpresa).values([{ tenantId: empA.id }, { tenantId: empB.id }]);
+    await banco.db.insert(motoristaPseudonimos).values([
+      { tenantId: empA.id, chaveMotorista: 'motorista a', codigo: 1 },
+      { tenantId: empB.id, chaveMotorista: 'motorista b', codigo: 1 },
     ]);
 
     return { empA, empB, uA, uB, tA, tB, compA, compB, matA, matB, locA, locB, subA, subB, cacA, cacB };

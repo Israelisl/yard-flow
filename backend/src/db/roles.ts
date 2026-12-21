@@ -14,6 +14,8 @@ export const TABELAS_NEGOCIO_DML = [
   'movimentacoes',
   'programacoes_coleta',
   'sessoes',
+  'configuracoes_empresa',
+  'motorista_pseudonimos',
 ] as const;
 
 export const TABELAS_NEGOCIO_APPEND_ONLY = ['auditoria'] as const;

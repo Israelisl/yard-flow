@@ -120,6 +120,13 @@
       "when": 1797869006168,
       "tag": "0016_onboarding_mfa_e_teto_usuarios",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797871929986,
+      "tag": "0017_cadastros_configuracoes_e_pseudonimos",
+      "breakpoints": true
     }
   ]
 }
