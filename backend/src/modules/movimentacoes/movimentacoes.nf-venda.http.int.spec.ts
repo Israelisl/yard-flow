@@ -71,15 +71,21 @@ describe('API de movimentações — preenchimento da NF da venda (HTTP, banco d
     expect(r.status).toBe(401);
   });
 
-  it('recusa CAMPO (403) e permite BALANCA e ADMIN (200) com sanitização Unicode', async () => {
+  it('recusa AUDITOR (403) e permite CONTROLE, LOGISTICA e ADMIN (200) com sanitização Unicode', async () => {
     const senha = 'senha-perfil-teste-123';
     const senhaHash = await hashSenha(senha);
     await banco.db.insert(usuarios).values([
-      { tenantId: c.empresa.id, nome: 'Operador Balança', email: 'balanca@teste.local', senhaHash, perfil: 'BALANCA' },
-      { tenantId: c.empresa.id, nome: 'Operador Campo', email: 'campo@teste.local', senhaHash, perfil: 'CAMPO' },
+      {
+        tenantId: c.empresa.id,
+        nome: 'Operador Balança',
+        email: 'controle@teste.local',
+        senhaHash,
+        perfil: 'CONTROLE',
+      },
+      { tenantId: c.empresa.id, nome: 'Auditor', email: 'auditor@teste.local', senhaHash, perfil: 'AUDITOR' },
     ]);
-    const tokenBalanca = await login('balanca@teste.local', senha);
-    const tokenCampo = await login('campo@teste.local', senha);
+    const tokenBalanca = await login('controle@teste.local', senha);
+    const tokenCampo = await login('auditor@teste.local', senha);
 
     const vendaId = await criarVendaSemNf();
 

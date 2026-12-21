@@ -1,6 +1,6 @@
 import type { Request } from 'express';
 
-export type PerfilUsuario = 'ADMIN' | 'BALANCA' | 'CAMPO';
+export type PerfilUsuario = 'ADMIN' | 'CONTROLE' | 'LOGISTICA' | 'AUDITOR';
 
 /** O que vai dentro do token. `sv` = impressão da senha (invalida o token se a senha mudar). */
 export interface JwtPayload {

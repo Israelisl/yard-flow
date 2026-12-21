@@ -59,15 +59,27 @@ describe('API de movimentações — movimentação interna (HTTP, banco de test
     expect(await totalMovimentacoes()).toBe(0);
   });
 
-  it('permite ADMIN, BALANCA e CAMPO (201)', async () => {
+  it('permite ADMIN, CONTROLE e LOGISTICA (201)', async () => {
     const senha = 'senha-perfil-teste-123';
     const senhaHash = await hashSenha(senha);
     await banco.db.insert(usuarios).values([
-      { tenantId: c.empresa.id, nome: 'Operador Balança', email: 'balanca@teste.local', senhaHash, perfil: 'BALANCA' },
-      { tenantId: c.empresa.id, nome: 'Operador Campo', email: 'campo@teste.local', senhaHash, perfil: 'CAMPO' },
+      {
+        tenantId: c.empresa.id,
+        nome: 'Operador Controle',
+        email: 'controle@teste.local',
+        senhaHash,
+        perfil: 'CONTROLE',
+      },
+      {
+        tenantId: c.empresa.id,
+        nome: 'Operador Logística',
+        email: 'logistica@teste.local',
+        senhaHash,
+        perfil: 'LOGISTICA',
+      },
     ]);
-    const tokenBalanca = await login('balanca@teste.local', senha);
-    const tokenCampo = await login('campo@teste.local', senha);
+    const tokenBalanca = await login('controle@teste.local', senha);
+    const tokenCampo = await login('logistica@teste.local', senha);
 
     const rAdmin = await chamar(
       { cacambaId: c.cacambas.r1.id, localDestinoId: c.locais.misto.id, observacao: '  Aju\u200Bste\u202E  ' },

@@ -65,7 +65,7 @@ describe('MovimentacoesService — preenchimento da NF da venda (banco de testes
         nome: 'Operador Balança',
         email: 'balanca-nf@teste.local',
         senhaHash: await hashSenha('senha-teste-12345'),
-        perfil: 'BALANCA',
+        perfil: 'CONTROLE',
       })
       .returning();
 

@@ -50,6 +50,7 @@ describe('MovimentacoesService — retorno da compradora e troca de fixas (banco
     const [nova] = await banco.db
       .insert(cacambas)
       .values({
+        tenantId: c.empresa.id,
         numero: 'F001',
         tipoRecipiente: 'ROLL_ON_RETA',
         perfilUso: 'GIRO_SUBCONTRATADA',
@@ -182,21 +183,23 @@ describe('MovimentacoesService — retorno da compradora e troca de fixas (banco
       it('com um local de vazias informado, a caçamba vai para ele', async () => {
         const [outro] = await banco.db
           .insert(locais)
-          .values({ nome: 'Outro de Vazias', funcao: 'VAZIAS_GIRO' })
+          .values({ tenantId: c.empresa.id, nome: 'Outro de Vazias', funcao: 'VAZIAS_GIRO' })
           .returning();
         const r = await retornar({ localDestinoId: outro.id });
         expect(r.cacamba.local).toEqual({ id: outro.id, nome: 'Outro de Vazias' });
       });
 
       it('sem local, ignora o de vazias inativo e usa o único ativo', async () => {
-        await banco.db.insert(locais).values({ nome: 'Vazias Antigo', funcao: 'VAZIAS_GIRO', ativo: false });
+        await banco.db
+          .insert(locais)
+          .values({ tenantId: c.empresa.id, nome: 'Vazias Antigo', funcao: 'VAZIAS_GIRO', ativo: false });
         expect((await retornar()).cacamba.local?.id).toBe(c.locais.vazias.id);
       });
 
       it('sem local e com mais de um de vazias ativo → 422, e informando um deles funciona', async () => {
         const [outro] = await banco.db
           .insert(locais)
-          .values({ nome: 'Outro de Vazias', funcao: 'VAZIAS_GIRO' })
+          .values({ tenantId: c.empresa.id, nome: 'Outro de Vazias', funcao: 'VAZIAS_GIRO' })
           .returning();
         await esperarErro(retornar(), UnprocessableEntityException, 'LOCAL_DESTINO_OBRIGATORIO');
         await esperarColetadaIntacta();
@@ -538,6 +541,7 @@ describe('MovimentacoesService — retorno da compradora e troca de fixas (banco
       it('troca anterior à última movimentação da fixa → 422', async () => {
         const f = await novaCacamba();
         await banco.db.insert(movimentacoes).values({
+          tenantId: c.empresa.id,
           tipoOperacao: 'MOVIMENTACAO_INTERNA',
           dataHora: new Date('2026-11-05T12:00:00.000Z'),
           cacambaId: f.id,

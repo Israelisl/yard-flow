@@ -156,6 +156,7 @@ export class MovimentacoesService {
       const [criada] = await tx
         .insert(movimentacoes)
         .values({
+          tenantId: cacamba.tenantId,
           tipoOperacao: 'SAIDA_VAZIA',
           dataHora,
           cacambaId: cacamba.id,
@@ -232,6 +233,7 @@ export class MovimentacoesService {
       const [criada] = await tx
         .insert(movimentacoes)
         .values({
+          tenantId: cacamba.tenantId,
           tipoOperacao: 'RETORNO_CHEIA',
           dataHora,
           cacambaId: cacamba.id,
@@ -297,6 +299,7 @@ export class MovimentacoesService {
       const [criada] = await tx
         .insert(movimentacoes)
         .values({
+          tenantId: cacamba.tenantId,
           tipoOperacao: 'CORRECAO_NF',
           dataHora,
           cacambaId: cacamba.id,
@@ -373,6 +376,7 @@ export class MovimentacoesService {
       const [criada] = await tx
         .insert(movimentacoes)
         .values({
+          tenantId: cacamba.tenantId,
           tipoOperacao: 'VENDA_COLETA',
           dataHora,
           cacambaId: cacamba.id,
@@ -476,6 +480,7 @@ export class MovimentacoesService {
       const [criada] = await tx
         .insert(movimentacoes)
         .values({
+          tenantId: cacamba.tenantId,
           tipoOperacao: 'RETORNO_COMPRADORA',
           dataHora,
           cacambaId: cacamba.id,
@@ -502,6 +507,7 @@ export class MovimentacoesService {
       const [daTroca] = await tx
         .insert(movimentacoes)
         .values({
+          tenantId: cacamba.tenantId,
           tipoOperacao: 'TROCA_FIXA',
           dataHora,
           cacambaId: r.substituidaId,
@@ -568,6 +574,7 @@ export class MovimentacoesService {
       const [criada] = await tx
         .insert(movimentacoes)
         .values({
+          tenantId: cacamba.tenantId,
           tipoOperacao: 'MOVIMENTACAO_INTERNA',
           dataHora,
           cacambaId: cacamba.id,
@@ -710,10 +717,12 @@ export class MovimentacoesService {
       for (const alvo of alvos) {
         const cacamba = await this.buscarCacamba(tx, alvo.cacambaId);
         const anterior = alvo.estadoAnteriorCacamba!;
+        await this.validarEstadoAnteriorNoTenant(tx, alvo.tenantId, anterior);
 
         const [estorno] = await tx
           .insert(movimentacoes)
           .values({
+            tenantId: alvo.tenantId,
             tipoOperacao: 'ESTORNO',
             dataHora: agora,
             cacambaId: alvo.cacambaId,
@@ -875,6 +884,42 @@ export class MovimentacoesService {
           },
         }
       : null;
+  }
+
+  private async validarEstadoAnteriorNoTenant(tx: Transacao, tenantId: string, anterior: EstadoAnteriorCacamba) {
+    if (anterior.localId !== null) {
+      const [local] = await tx
+        .select({ id: locais.id })
+        .from(locais)
+        .where(and(eq(locais.tenantId, tenantId), eq(locais.id, anterior.localId)))
+        .limit(1);
+      if (!local) {
+        throw referenciaInvalida('ESTADO_ANTERIOR_INVALIDO', 'Local do estado anterior não pertence à empresa.');
+      }
+    }
+    if (anterior.subcontratadaId !== null) {
+      const [sub] = await tx
+        .select({ id: subcontratadas.id })
+        .from(subcontratadas)
+        .where(and(eq(subcontratadas.tenantId, tenantId), eq(subcontratadas.id, anterior.subcontratadaId)))
+        .limit(1);
+      if (!sub) {
+        throw referenciaInvalida(
+          'ESTADO_ANTERIOR_INVALIDO',
+          'Subcontratada do estado anterior não pertence à empresa.',
+        );
+      }
+    }
+    if (anterior.materialAtualId !== null) {
+      const [mat] = await tx
+        .select({ id: materiais.id })
+        .from(materiais)
+        .where(and(eq(materiais.tenantId, tenantId), eq(materiais.id, anterior.materialAtualId)))
+        .limit(1);
+      if (!mat) {
+        throw referenciaInvalida('ESTADO_ANTERIOR_INVALIDO', 'Material do estado anterior não pertence à empresa.');
+      }
+    }
   }
 
   private snapshotCacamba(cacamba: typeof cacambas.$inferSelect): EstadoAnteriorCacamba {

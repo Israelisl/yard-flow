@@ -49,7 +49,7 @@ export class MovimentacoesController {
   }
 
   @Post('saida-vazia')
-  @Perfis('ADMIN', 'BALANCA', 'CAMPO')
+  @Perfis('ADMIN', 'CONTROLE', 'LOGISTICA')
   @ApiOperation({
     summary: 'Registra a saída de uma caçamba vazia para uma subcontratada',
     description:
@@ -73,7 +73,7 @@ export class MovimentacoesController {
   }
 
   @Post('retorno-cheia')
-  @Perfis('ADMIN', 'BALANCA')
+  @Perfis('ADMIN', 'CONTROLE', 'LOGISTICA')
   @ApiOperation({
     summary: 'Registra o retorno de uma caçamba cheia da subcontratada',
     description:
@@ -101,7 +101,7 @@ export class MovimentacoesController {
   }
 
   @Post('correcao-nf')
-  @Perfis('ADMIN', 'BALANCA')
+  @Perfis('ADMIN', 'CONTROLE')
   @ApiOperation({
     summary: 'Corrige a NF da subcontratada de uma caçamba bloqueada por divergência de peso',
     description:
@@ -129,7 +129,7 @@ export class MovimentacoesController {
   }
 
   @Post('venda-coleta')
-  @Perfis('ADMIN', 'BALANCA')
+  @Perfis('ADMIN', 'CONTROLE', 'LOGISTICA')
   @ApiOperation({
     summary: 'Registra a venda e a coleta de uma caçamba pela compradora',
     description:
@@ -159,7 +159,7 @@ export class MovimentacoesController {
   }
 
   @Post('retorno-compradora')
-  @Perfis('ADMIN', 'BALANCA', 'CAMPO')
+  @Perfis('ADMIN', 'CONTROLE', 'LOGISTICA')
   @ApiOperation({
     summary: 'Registra a volta de uma caçamba coletada, vazia, da compradora',
     description:
@@ -193,7 +193,7 @@ export class MovimentacoesController {
   }
 
   @Post('interna')
-  @Perfis('ADMIN', 'BALANCA', 'CAMPO')
+  @Perfis('ADMIN', 'CONTROLE', 'LOGISTICA')
   @ApiOperation({
     summary: 'Transfere uma caçamba no pátio de um local para outro',
     description:
@@ -218,7 +218,7 @@ export class MovimentacoesController {
   }
 
   @Patch(':id/nf-venda')
-  @Perfis('ADMIN', 'BALANCA')
+  @Perfis('ADMIN', 'CONTROLE', 'LOGISTICA')
   @ApiOperation({
     summary: 'Preenche o número da NF da venda em uma VENDA_COLETA criada com NF pendente',
     description:
@@ -243,7 +243,7 @@ export class MovimentacoesController {
   }
 
   @Post(':id/estorno')
-  @Perfis('ADMIN')
+  @Perfis('ADMIN', 'CONTROLE')
   @ApiOperation({
     summary: 'Estorna a última movimentação não estornada de uma caçamba (ou par de troca de fixas)',
     description:

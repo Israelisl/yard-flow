@@ -136,6 +136,7 @@ export class ProgramacoesService {
         const [criada] = await tx
           .insert(programacoesColeta)
           .values({
+            tenantId: cacamba.tenantId,
             dataPrevista: dto.dataPrevista,
             cacambaId: cacamba.id,
             compradoraId: compradora.id,

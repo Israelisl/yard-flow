@@ -106,7 +106,10 @@ describe('MovimentacoesService — movimentação interna (banco de testes)', ()
     });
 
     it('transfere fixa em enchimento para outro local de fixas ou misto', async () => {
-      const [outraBaia] = await banco.db.insert(locais).values({ nome: 'Baia Fixas 2', funcao: 'FIXAS' }).returning();
+      const [outraBaia] = await banco.db
+        .insert(locais)
+        .values({ tenantId: c.empresa.id, nome: 'Baia Fixas 2', funcao: 'FIXAS' })
+        .returning();
 
       const r = await registrar({ cacambaId: c.cacambas.fixa.id, localDestinoId: outraBaia.id });
       expect(r.cacamba).toMatchObject({
@@ -128,7 +131,7 @@ describe('MovimentacoesService — movimentação interna (banco de testes)', ()
 
       const [inativo] = await banco.db
         .insert(locais)
-        .values({ nome: 'Pátio Desativado', funcao: 'MISTO', ativo: false })
+        .values({ tenantId: c.empresa.id, nome: 'Pátio Desativado', funcao: 'MISTO', ativo: false })
         .returning();
       await esperarErro(registrar({ localDestinoId: inativo.id }), UnprocessableEntityException, 'LOCAL_INATIVO');
       expect(await totalMovimentacoes()).toBe(0);

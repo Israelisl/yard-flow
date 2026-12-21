@@ -38,24 +38,36 @@ describe('PerfisGuard', () => {
     expect(() => guard.canActivate(contextoFalso(undefined, rota, class {}))).toThrow(ForbiddenException);
   });
 
-  it('recusa perfil CAMPO nas rotas de balança/NF e libera ADMIN e BALANCA', () => {
-    const rotasRestritas: Array<keyof MovimentacoesController> = ['retornoCheia', 'correcaoNf', 'vendaColeta'];
+  it('recusa LOGISTICA e AUDITOR em correção de NF e estorno, liberando ADMIN e CONTROLE', () => {
+    const rotasRestritas: Array<keyof MovimentacoesController> = ['correcaoNf', 'estornar'];
 
     for (const nome of rotasRestritas) {
       const handler = obterHandler(nome);
-      expect(Reflect.getMetadata(PERFIS_KEY, handler)).toEqual(['ADMIN', 'BALANCA']);
-      expect(() => guard.canActivate(contextoFalso('CAMPO', handler, MovimentacoesController))).toThrow(
+      expect(Reflect.getMetadata(PERFIS_KEY, handler)).toEqual(['ADMIN', 'CONTROLE']);
+      expect(() => guard.canActivate(contextoFalso('LOGISTICA', handler, MovimentacoesController))).toThrow(
         ForbiddenException,
       );
-      expect(guard.canActivate(contextoFalso('BALANCA', handler, MovimentacoesController))).toBe(true);
+      expect(() => guard.canActivate(contextoFalso('AUDITOR', handler, MovimentacoesController))).toThrow(
+        ForbiddenException,
+      );
+      expect(guard.canActivate(contextoFalso('CONTROLE', handler, MovimentacoesController))).toBe(true);
       expect(guard.canActivate(contextoFalso('ADMIN', handler, MovimentacoesController))).toBe(true);
     }
   });
 
-  it('permite CAMPO em saída vazia e retorno da compradora', () => {
-    for (const nome of ['saidaVazia', 'retornoCompradora'] as const) {
+  it('permite LOGISTICA nas movimentações do dia e NF pendente, mas recusa AUDITOR', () => {
+    for (const nome of [
+      'saidaVazia',
+      'retornoCheia',
+      'vendaColeta',
+      'retornoCompradora',
+      'preencherNfVenda',
+    ] as const) {
       const handler = obterHandler(nome);
-      expect(guard.canActivate(contextoFalso('CAMPO', handler, MovimentacoesController))).toBe(true);
+      expect(guard.canActivate(contextoFalso('LOGISTICA', handler, MovimentacoesController))).toBe(true);
+      expect(() => guard.canActivate(contextoFalso('AUDITOR', handler, MovimentacoesController))).toThrow(
+        ForbiddenException,
+      );
     }
   });
 });

@@ -60,6 +60,7 @@ describe('MovimentacoesService — venda/coleta (banco de testes)', () => {
     const [nova] = await banco.db
       .insert(cacambas)
       .values({
+        tenantId: c.empresa.id,
         numero: 'X001',
         tipoRecipiente: 'ROLL_ON_ECOLOGICA',
         perfilUso: 'GIRO_SUBCONTRATADA',
@@ -338,7 +339,10 @@ describe('MovimentacoesService — venda/coleta (banco de testes)', () => {
 
   describe('o local de destino', () => {
     it('com um local fora de operação informado, a caçamba vai para ele', async () => {
-      const [saida] = await banco.db.insert(locais).values({ nome: 'Saída', funcao: 'FORA_OPERACAO' }).returning();
+      const [saida] = await banco.db
+        .insert(locais)
+        .values({ tenantId: c.empresa.id, nome: 'Saída', funcao: 'FORA_OPERACAO' })
+        .returning();
       const r = await vender({ localDestinoId: saida.id });
 
       expect(r.cacamba).toMatchObject({ local: { nome: 'Saída' } });
@@ -346,13 +350,18 @@ describe('MovimentacoesService — venda/coleta (banco de testes)', () => {
     });
 
     it('sem local, ignora o local fora de operação inativo e usa o único ativo', async () => {
-      await banco.db.insert(locais).values({ nome: 'Antigo', funcao: 'FORA_OPERACAO', ativo: false });
+      await banco.db
+        .insert(locais)
+        .values({ tenantId: c.empresa.id, nome: 'Antigo', funcao: 'FORA_OPERACAO', ativo: false });
       const r = await vender();
       expect(r.cacamba).toMatchObject({ local: { nome: 'Fora de Operação' } });
     });
 
     it('sem local e com mais de um fora de operação ativo → 422, e informando um deles funciona', async () => {
-      const [saida] = await banco.db.insert(locais).values({ nome: 'Saída', funcao: 'FORA_OPERACAO' }).returning();
+      const [saida] = await banco.db
+        .insert(locais)
+        .values({ tenantId: c.empresa.id, nome: 'Saída', funcao: 'FORA_OPERACAO' })
+        .returning();
       await esperarErro(vender(), UnprocessableEntityException, 'LOCAL_DESTINO_OBRIGATORIO');
       await esperarIntacta();
 

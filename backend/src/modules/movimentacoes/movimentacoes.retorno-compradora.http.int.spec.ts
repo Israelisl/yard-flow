@@ -56,6 +56,7 @@ describe('API de movimentações — retorno da compradora e troca de fixas (HTT
     const [nova] = await banco.db
       .insert(cacambas)
       .values({
+        tenantId: c.empresa.id,
         numero: 'F001',
         tipoRecipiente: 'ROLL_ON_RETA',
         perfilUso: 'GIRO_SUBCONTRATADA',
@@ -179,6 +180,7 @@ describe('API de movimentações — retorno da compradora e troca de fixas (HTT
     const [rf02] = await banco.db
       .insert(cacambas)
       .values({
+        tenantId: c.empresa.id,
         numero: 'RF02',
         tipoRecipiente: 'ROLL_ON_RETA',
         perfilUso: 'SOMENTE_FIXA',
