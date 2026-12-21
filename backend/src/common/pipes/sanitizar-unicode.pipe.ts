@@ -10,6 +10,7 @@ export function removerUnicodeInvisivel(valor: string): string {
 function sanitizarValor(valor: unknown, chave?: string): unknown {
   if (chave && CAMPOS_SENHA.has(chave)) return valor;
   if (typeof valor === 'string') return removerUnicodeInvisivel(valor);
+  if (valor instanceof Date) return valor;
   if (Array.isArray(valor)) return valor.map((item) => sanitizarValor(item));
   if (valor !== null && typeof valor === 'object') {
     const saida: Record<string, unknown> = {};

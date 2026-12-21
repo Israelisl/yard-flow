@@ -1,10 +1,14 @@
-import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from '@nestjs/common';
+import { CanActivate, ExecutionContext, ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import {
+  PERMITIR_PENDENCIA_AUTH_KEY,
+  type PendenciaAuth,
+} from '../../common/decorators/permitir-pendencia-auth.decorator';
 import { IS_PUBLIC_KEY } from '../../common/decorators/public.decorator';
 import { AuthService } from './auth.service';
 import { RequisicaoAutenticada } from './auth.types';
 
-/** Guard GLOBAL: toda rota exige token, exceto as marcadas com @Public(). */
+/** Guard GLOBAL: toda rota exige sessão válida, e bloqueia rotas comuns quando troca de senha ou MFA está pendente. */
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
   constructor(
@@ -25,7 +29,29 @@ export class JwtAuthGuard implements CanActivate {
       throw new UnauthorizedException('Faça login para continuar');
     }
 
-    req.user = await this.auth.validarToken(token, req.ip ?? '');
+    const usuario = await this.auth.validarToken(token, req.ip ?? '');
+    req.user = usuario;
+
+    const permitidas =
+      this.reflector.getAllAndOverride<PendenciaAuth[]>(PERMITIR_PENDENCIA_AUTH_KEY, [
+        context.getHandler(),
+        context.getClass(),
+      ]) ?? [];
+
+    if (usuario.trocaSenhaObrigatoria && !permitidas.includes('TROCA_SENHA')) {
+      throw new ForbiddenException({
+        message: 'Troca de senha obrigatória antes de acessar o sistema.',
+        codigo: 'TROCA_SENHA_OBRIGATORIA',
+      });
+    }
+
+    if (usuario.mfaPendente && !permitidas.includes('MFA')) {
+      throw new ForbiddenException({
+        message: 'Verificação de segundo fator (MFA) obrigatória.',
+        codigo: 'MFA_OBRIGATORIO',
+      });
+    }
+
     return true;
   }
 }
