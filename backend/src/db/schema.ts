@@ -426,6 +426,36 @@ export const programacoesColeta = pgTable(
   ],
 );
 
+// ───────── Auditoria (somente acréscimo, protegida por FORCE RLS) ─────────
+export const auditoria = pgTable(
+  'auditoria',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => empresas.id),
+    criadoEm: timestamp('criado_em', { withTimezone: true }).defaultNow().notNull(),
+    autorUsuarioId: integer('autor_usuario_id'),
+    autorTipo: varchar('autor_tipo', { length: 30 }).notNull(),
+    acao: varchar('acao', { length: 80 }).notNull(),
+    alvoTipo: varchar('alvo_tipo', { length: 60 }).notNull(),
+    alvoId: varchar('alvo_id', { length: 120 }).notNull(),
+    estadoAnterior: jsonb('estado_anterior').$type<Record<string, unknown> | null>(),
+    estadoNovo: jsonb('estado_novo').$type<Record<string, unknown> | null>(),
+    motivo: text('motivo'),
+    requestId: varchar('request_id', { length: 64 }),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.tenantId, t.autorUsuarioId],
+      foreignColumns: [usuarios.tenantId, usuarios.id],
+      name: 'auditoria_tenant_autor_fk',
+    }),
+    index('auditoria_tenant_criado_idx').on(t.tenantId, t.criadoEm),
+    index('auditoria_tenant_acao_idx').on(t.tenantId, t.acao),
+  ],
+);
+
 // ───────── Relations ─────────
 export const transportadorasRelations = relations(transportadoras, ({ many }) => ({
   compradoras: many(compradoras),

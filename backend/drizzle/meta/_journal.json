@@ -99,6 +99,13 @@
       "when": 1797824023106,
       "tag": "0013_rls_isolamento_por_empresa",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797828782178,
+      "tag": "0014_auditoria_append_only",
+      "breakpoints": true
     }
   ]
 }

@@ -2,6 +2,8 @@ import { INestApplication, ValidationPipe } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
+import { HttpExceptionRequestIdFilter } from './common/logging/http-exception-request-id.filter';
+import { middlewareRequestId } from './common/logging/request-context';
 import { SanitizarUnicodePipe } from './common/pipes/sanitizar-unicode.pipe';
 
 export const LIMITE_CORPO_HTTP = '100kb';
@@ -26,6 +28,7 @@ export function configurarApp(app: INestApplication, env: NodeJS.ProcessEnv = pr
     expressApp.set('trust proxy', trustProxy);
   }
 
+  app.use(middlewareRequestId);
   app.use(
     helmet({
       contentSecurityPolicy: {
@@ -50,6 +53,7 @@ export function configurarApp(app: INestApplication, env: NodeJS.ProcessEnv = pr
   });
 
   app.setGlobalPrefix('api');
+  app.useGlobalFilters(new HttpExceptionRequestIdFilter());
   app.useGlobalPipes(
     new SanitizarUnicodePipe(),
     new ValidationPipe({
