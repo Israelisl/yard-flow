@@ -2,6 +2,7 @@ import { cookies } from 'next/headers';
 import Link from 'next/link';
 import { FluxoEditorial, type EtapaFluxo } from '@/components/FluxoEditorial';
 import { ThemeToggle } from '@/components/ThemeToggle';
+import { YardFlowLogoHorizontal, YardFlowSimbolo } from '@/components/YardFlowMarca';
 import { chamarApiServidor, NOME_COOKIE_SESSAO } from '@/lib/api-client';
 import type { ResumoDashboard } from '@/lib/tipos';
 import { VOCABULARIO } from '@/lib/vocabulario';
@@ -76,8 +77,12 @@ export default async function HomePage() {
         <header className="hero-header">
           <div className="hero-header-inner">
             <div className="brand">
-              <Link href="/" className="brand-name" style={{ color: '#f4f2ec', textDecoration: 'none' }}>
-                Yard Flow
+              <Link
+                href="/"
+                aria-label="Yard Flow — Início"
+                style={{ color: '#f4f2ec', textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}
+              >
+                <YardFlowLogoHorizontal height={28} style={{ width: 'auto', display: 'block' }} />
               </Link>
               <span className="mono" style={{ fontSize: '0.75rem', color: 'rgba(244,242,236,0.75)', letterSpacing: '0.06em' }}>
                 GESTÃO DE PÁTIO
@@ -217,7 +222,10 @@ export default async function HomePage() {
             color: 'var(--text-muted)',
           }}
         >
-          <span className="mono">YARD FLOW · Controle operacional de caçambas e pátio</span>
+          <span className="mono" style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+            <YardFlowSimbolo height={18} aria-hidden="true" style={{ width: 'auto', display: 'block', color: 'var(--text)' }} />
+            YARD FLOW · Controle operacional de caçambas e pátio
+          </span>
           <Link href={autenticado ? '/dashboard' : '/login'} style={{ color: 'var(--text)', textDecoration: 'none' }}>
             {autenticado ? 'Ir para o painel operacional' : 'Acessar área operacional'}
           </Link>

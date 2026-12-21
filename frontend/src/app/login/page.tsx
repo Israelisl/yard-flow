@@ -3,6 +3,7 @@
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import { ThemeToggle } from '@/components/ThemeToggle';
+import { YardFlowLogoHorizontal } from '@/components/YardFlowMarca';
 import { sanitizarRetornoLogin } from '@/lib/proxy-allowlist';
 
 function FormularioLogin() {
@@ -47,8 +48,8 @@ function FormularioLogin() {
     <main className="shell" style={{ maxWidth: '460px', paddingTop: '64px' }}>
       <section className="card" aria-labelledby="titulo-login">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-          <div className="brand">
-            <span className="brand-name">Yard Flow</span>
+          <div className="brand" style={{ color: 'var(--text)' }}>
+            <YardFlowLogoHorizontal height={26} style={{ width: 'auto', display: 'block' }} />
             <span className="brand-tag mono">Acesso operacional</span>
           </div>
           <ThemeToggle />

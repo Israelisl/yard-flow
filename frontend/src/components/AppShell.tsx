@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { ThemeToggle } from '@/components/ThemeToggle';
+import { YardFlowLogoHorizontal } from '@/components/YardFlowMarca';
 import type { Usuario } from '@/lib/tipos';
 
 const ITENS_NAV = [
@@ -31,8 +32,12 @@ export function AppShell({ usuario, children }: { usuario: Usuario; children: Re
     <div className="shell">
       <header className="header-bar">
         <div className="brand">
-          <Link href="/dashboard" className="brand-name" style={{ color: 'inherit', textDecoration: 'none' }}>
-            Yard Flow
+          <Link
+            href="/dashboard"
+            aria-label="Yard Flow — Painel"
+            style={{ color: 'var(--text)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}
+          >
+            <YardFlowLogoHorizontal height={26} style={{ width: 'auto', display: 'block' }} />
           </Link>
           <span className="badge badge-info mono">{usuario.perfil}</span>
         </div>
