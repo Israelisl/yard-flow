@@ -1,0 +1,36 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+const RAIZ_REPO = resolve(__dirname, '../../..');
+
+describe('Invariantes de segurança da infraestrutura de produção', () => {
+  it('docker-compose.prod.yml mantém Postgres fechado em loopback, WAL contínuo e TRUST_PROXY numérico', () => {
+    const compose = readFileSync(resolve(RAIZ_REPO, 'docker-compose.prod.yml'), 'utf8');
+
+    expect(compose).toContain('"127.0.0.1:5432:5432"');
+    expect(compose).not.toMatch(/^\s*-\s*"?5432:5432"?\s*$/m);
+    expect(compose).toContain('wal_level=replica');
+    expect(compose).toContain('archive_mode=on');
+    expect(compose).toContain('archive_timeout=300');
+    expect(compose).not.toMatch(/TRUST_PROXY:\s*["']?true["']?/i);
+    expect(compose).toContain('COOKIE_SECURE: "true"');
+  });
+
+  it('Dockerfiles rodam sem root, usam npm ci --ignore-scripts e não rodam migração no boot', () => {
+    for (const caminho of ['backend/Dockerfile', 'frontend/Dockerfile']) {
+      const conteudo = readFileSync(resolve(RAIZ_REPO, caminho), 'utf8');
+      expect(conteudo).toContain('USER node');
+      expect(conteudo).toContain('npm ci --ignore-scripts');
+      expect(conteudo).not.toMatch(/^(CMD|ENTRYPOINT).*db:migrate/im);
+    }
+  });
+
+  it('.dockerignore de backend e frontend bloqueia .env e .git', () => {
+    for (const caminho of ['backend/.dockerignore', 'frontend/.dockerignore']) {
+      const conteudo = readFileSync(resolve(RAIZ_REPO, caminho), 'utf8');
+      expect(conteudo).toContain('.env');
+      expect(conteudo).toContain('.git');
+    }
+  });
+});

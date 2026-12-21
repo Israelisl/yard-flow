@@ -1,0 +1,72 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: yard-flow-db-prod
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_ADMIN_USER:?defina POSTGRES_ADMIN_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?defina POSTGRES_ADMIN_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-yard_flow}
+    command:
+      - postgres
+      - -c
+      - wal_level=replica
+      - -c
+      - archive_mode=on
+      - -c
+      - archive_timeout=300
+      - -c
+      - archive_command=test ! -f /var/lib/postgresql/wal_archive/%f && cp %p /var/lib/postgresql/wal_archive/%f
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres_prod_data:/var/lib/postgresql/data
+      - postgres_wal_archive:/var/lib/postgresql/wal_archive
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: yard-flow-api-prod
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      DATABASE_URL: ${DATABASE_URL_APP:?defina DATABASE_URL_APP com a role yard_flow_app}
+      JWT_SECRET: ${JWT_SECRET:?defina JWT_SECRET}
+      COFRE_CHAVE_V1: ${COFRE_CHAVE_V1:?defina COFRE_CHAVE_V1}
+      CORS_ORIGINS: ${CORS_ORIGINS:?defina CORS_ORIGINS}
+      # Número exato de saltos confiáveis (nunca true; desligado = 0 sem proxy; conte o BFF como salto).
+      TRUST_PROXY: ${TRUST_PROXY:-1}
+      TOLERANCIA_PESO_PERCENT: ${TOLERANCIA_PESO_PERCENT:-4}
+    ports:
+      - "127.0.0.1:3000:3000"
+
+  web:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: yard-flow-web-prod
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      COOKIE_SECURE: "true"
+      API_INTERNAL_URL: http://api:3000
+      APP_PUBLIC_ORIGIN: ${APP_PUBLIC_ORIGIN:?defina APP_PUBLIC_ORIGIN}
+    ports:
+      - "127.0.0.1:3001:3001"
+
+volumes:
+  postgres_prod_data:
+  postgres_wal_archive:

@@ -1,0 +1,10 @@
+.git
+.env
+.env.*
+node_modules
+dist
+coverage
+*.csv
+*.xlsx
+*.log
+seed-data/real.json
