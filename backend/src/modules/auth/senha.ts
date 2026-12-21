@@ -51,3 +51,59 @@ export function compararEmTempoConstante(a: string, b: string): boolean {
   if (bufA.length !== bufB.length) return false;
   return timingSafeEqual(bufA, bufB);
 }
+
+export type StatusSenhaVazada = 'VAZADA' | 'LIMPA' | 'INDISPONIVEL';
+
+/**
+ * Consulta o serviço Pwned Passwords por k-anonymity:
+ * envia apenas os 5 primeiros caracteres do SHA-1 da senha com Add-Padding e timeout curto.
+ * A senha em claro e o hash completo nunca saem do servidor.
+ */
+export async function verificarSenhaVazada(
+  senha: string,
+  opcoes: { fetchFn?: typeof fetch; timeoutMs?: number } = {},
+): Promise<StatusSenhaVazada> {
+  const sha1 = createHash('sha1').update(senha, 'utf8').digest('hex').toUpperCase();
+  const prefixo = sha1.slice(0, 5);
+  const sufixo = sha1.slice(5);
+  const fetchFn = opcoes.fetchFn ?? fetch;
+  const timeoutMs = opcoes.timeoutMs ?? 2500;
+
+  try {
+    const res = await fetchFn(`https://api.pwnedpasswords.com/range/${prefixo}`, {
+      method: 'GET',
+      headers: { 'Add-Padding': 'true' },
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!res.ok) return 'INDISPONIVEL';
+
+    const corpo = await res.text();
+    for (const linha of corpo.split(/\r?\n/)) {
+      const [hashSufixo, contagemStr] = linha.trim().split(':');
+      if (hashSufixo?.toUpperCase() === sufixo && Number(contagemStr) > 0) {
+        return 'VAZADA';
+      }
+    }
+    return 'LIMPA';
+  } catch {
+    return 'INDISPONIVEL';
+  }
+}
+
+export async function validarSenhaContraVazamentos(
+  senha: string,
+  opcoes: {
+    aoIndisponivel: () => Promise<void> | void;
+    fetchFn?: typeof fetch;
+    timeoutMs?: number;
+  },
+): Promise<string | null> {
+  const status = await verificarSenhaVazada(senha, opcoes);
+  if (status === 'VAZADA') {
+    return 'Esta senha apareceu em vazamentos conhecidos. Escolha outra senha.';
+  }
+  if (status === 'INDISPONIVEL') {
+    await opcoes.aoIndisponivel();
+  }
+  return null;
+}
