@@ -4,7 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { cacambas, movimentacoes } from '../../db/schema';
 import { criarAppDeTeste } from '../../test-utils/app-teste';
 import { abrirBancoDeTeste } from '../../test-utils/banco-teste';
-import { Cenario, criarCenario, EMAIL_DE_TESTE, SENHA_DE_TESTE } from '../../test-utils/cenario';
+import { Cenario, criarCenario, EMAIL_DE_TESTE, EMPRESA_DE_TESTE, SENHA_DE_TESTE } from '../../test-utils/cenario';
 
 describe('API de movimentações — venda/coleta (HTTP, banco de testes)', () => {
   let banco: Awaited<ReturnType<typeof abrirBancoDeTeste>>;
@@ -23,7 +23,7 @@ describe('API de movimentações — venda/coleta (HTTP, banco de testes)', () =
     const resposta = await fetch(`${base}/api/auth/login`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ email: EMAIL_DE_TESTE, senha: SENHA_DE_TESTE }),
+      body: JSON.stringify({ codigoEmpresa: EMPRESA_DE_TESTE, email: EMAIL_DE_TESTE, senha: SENHA_DE_TESTE }),
     });
     expect(resposta.status).toBe(200); // o login responde 200, não 201
     token = ((await resposta.json()) as { accessToken: string }).accessToken;

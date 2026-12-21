@@ -5,7 +5,7 @@ import { movimentacoes, usuarios } from '../../db/schema';
 import { hashSenha } from '../auth/senha';
 import { criarAppDeTeste } from '../../test-utils/app-teste';
 import { abrirBancoDeTeste } from '../../test-utils/banco-teste';
-import { Cenario, criarCenario, EMAIL_DE_TESTE, SENHA_DE_TESTE } from '../../test-utils/cenario';
+import { Cenario, criarCenario, EMAIL_DE_TESTE, EMPRESA_DE_TESTE, SENHA_DE_TESTE } from '../../test-utils/cenario';
 
 describe('API de movimentações — movimentação interna (HTTP, banco de testes)', () => {
   let banco: Awaited<ReturnType<typeof abrirBancoDeTeste>>;
@@ -18,7 +18,7 @@ describe('API de movimentações — movimentação interna (HTTP, banco de test
     const resposta = await fetch(`${base}/api/auth/login`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ email, senha }),
+      body: JSON.stringify({ codigoEmpresa: EMPRESA_DE_TESTE, email, senha }),
     });
     expect(resposta.status).toBe(200);
     return ((await resposta.json()) as { accessToken: string }).accessToken;
@@ -63,8 +63,8 @@ describe('API de movimentações — movimentação interna (HTTP, banco de test
     const senha = 'senha-perfil-teste-123';
     const senhaHash = await hashSenha(senha);
     await banco.db.insert(usuarios).values([
-      { nome: 'Operador Balança', email: 'balanca@teste.local', senhaHash, perfil: 'BALANCA' },
-      { nome: 'Operador Campo', email: 'campo@teste.local', senhaHash, perfil: 'CAMPO' },
+      { tenantId: c.empresa.id, nome: 'Operador Balança', email: 'balanca@teste.local', senhaHash, perfil: 'BALANCA' },
+      { tenantId: c.empresa.id, nome: 'Operador Campo', email: 'campo@teste.local', senhaHash, perfil: 'CAMPO' },
     ]);
     const tokenBalanca = await login('balanca@teste.local', senha);
     const tokenCampo = await login('campo@teste.local', senha);

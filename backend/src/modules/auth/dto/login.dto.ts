@@ -1,8 +1,18 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsEmail, IsNotEmpty, IsString, MaxLength } from 'class-validator';
+import { IsEmail, IsNotEmpty, IsString, Matches, MaxLength } from 'class-validator';
 
 export class LoginDto {
+  @ApiProperty({ example: 'demo' })
+  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim().toLowerCase() : value))
+  @IsString()
+  @IsNotEmpty({ message: 'informe o código da empresa' })
+  @MaxLength(50)
+  @Matches(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, {
+    message: 'código da empresa deve conter apenas letras minúsculas, números e hífen',
+  })
+  codigoEmpresa: string;
+
   @ApiProperty({ example: 'israel@exemplo.com' })
   @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim().toLowerCase() : value))
   @IsEmail({}, { message: 'e-mail inválido' })

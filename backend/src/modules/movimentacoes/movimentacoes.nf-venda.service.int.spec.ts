@@ -61,6 +61,7 @@ describe('MovimentacoesService — preenchimento da NF da venda (banco de testes
     const [balanca] = await banco.db
       .insert(usuarios)
       .values({
+        tenantId: c.empresa.id,
         nome: 'Operador Balança',
         email: 'balanca-nf@teste.local',
         senhaHash: await hashSenha('senha-teste-12345'),

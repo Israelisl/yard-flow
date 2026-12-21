@@ -23,7 +23,7 @@ export class AuthController {
   @Post('login')
   @ApiOperation({ summary: 'Entra no sistema e devolve o token de acesso' })
   login(@Body() dto: LoginDto, @Ip() ip: string): Promise<LoginResponseDto> {
-    return this.auth.login(dto.email, dto.senha, ip);
+    return this.auth.login(dto.codigoEmpresa, dto.email, dto.senha, ip);
   }
 
   @Get('me')
