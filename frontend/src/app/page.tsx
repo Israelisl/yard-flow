@@ -165,9 +165,9 @@ export default async function HomePage() {
               <span className="overlay-dot" aria-hidden="true" />
               Operação ativa
             </div>
-            <div className="overlay-chip mono">R014 · Em pátio</div>
+            <div className="overlay-chip mono">Controle de pátio · Pesagem</div>
             <div className="overlay-chip mono" style={{ color: 'var(--warn)', borderColor: 'var(--warn)' }}>
-              NF Pendente · Conferência
+              Conferência
             </div>
           </div>
         </div>
