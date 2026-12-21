@@ -18,6 +18,7 @@ export const TABELAS_NEGOCIO_DML = [
   'motorista_pseudonimos',
   'integracoes_espelho',
   'fila_espelho_planilha',
+  'suporte_registros',
 ] as const;
 
 export const TABELAS_NEGOCIO_APPEND_ONLY = ['auditoria'] as const;

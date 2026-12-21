@@ -22,6 +22,7 @@ const TABELAS_NEGOCIO_ESPERADAS = [
   'programacoes_coleta',
   'sessoes',
   'subcontratadas',
+  'suporte_registros',
   'transportadoras',
   'usuarios',
 ].sort();

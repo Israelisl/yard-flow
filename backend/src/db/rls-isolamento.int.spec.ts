@@ -15,6 +15,7 @@ import {
   programacoesColeta,
   sessoes,
   subcontratadas,
+  suporteRegistros,
   transportadoras,
   usuarios,
 } from './schema';
@@ -197,6 +198,10 @@ describe('RLS e roles de banco (integração com role de runtime sem BYPASSRLS)'
     await banco.db.insert(filaEspelhoPlanilha).values([
       { tenantId: empA.id, evento: 'TESTE', payload: { ok: true } },
       { tenantId: empB.id, evento: 'TESTE', payload: { ok: true } },
+    ]);
+    await banco.db.insert(suporteRegistros).values([
+      { tenantId: empA.id, autorUsuarioId: uA.id, tipo: 'SUPORTE', assunto: 'A', mensagem: 'Mensagem A' },
+      { tenantId: empB.id, autorUsuarioId: uB.id, tipo: 'SUPORTE', assunto: 'B', mensagem: 'Mensagem B' },
     ]);
 
     return { empA, empB, uA, uB, tA, tB, compA, compB, matA, matB, locA, locB, subA, subB, cacA, cacB };
