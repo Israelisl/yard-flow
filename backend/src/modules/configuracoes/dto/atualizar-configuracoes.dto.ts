@@ -1,0 +1,99 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
+  IsBoolean,
+  IsInt,
+  IsNumber,
+  IsOptional,
+  IsString,
+  Length,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+  MinLength,
+  ValidateNested,
+} from 'class-validator';
+
+export class RotulosPerfisDto {
+  @ApiPropertyOptional({ example: 'Administrador' })
+  @IsOptional()
+  @IsString()
+  @Length(2, 40)
+  ADMIN?: string;
+
+  @ApiPropertyOptional({ example: 'Controle' })
+  @IsOptional()
+  @IsString()
+  @Length(2, 40)
+  CONTROLE?: string;
+
+  @ApiPropertyOptional({ example: 'Logística' })
+  @IsOptional()
+  @IsString()
+  @Length(2, 40)
+  LOGISTICA?: string;
+
+  @ApiPropertyOptional({ example: 'Auditor' })
+  @IsOptional()
+  @IsString()
+  @Length(2, 40)
+  AUDITOR?: string;
+}
+
+export class AtualizarConfiguracoesDto {
+  @ApiPropertyOptional({ type: RotulosPerfisDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => RotulosPerfisDto)
+  rotulosPerfis?: RotulosPerfisDto;
+
+  @ApiPropertyOptional({ description: 'Permite que o perfil AUDITOR veja o nome real do motorista (auditado).' })
+  @IsOptional()
+  @IsBoolean()
+  auditorVerMotoristaReal?: boolean;
+
+  @ApiPropertyOptional({ example: 'Caçamba' })
+  @IsOptional()
+  @IsString()
+  @Length(2, 60)
+  nomeRecipiente?: string;
+
+  @ApiPropertyOptional({ example: ['R', 'P'] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(10)
+  @IsString({ each: true })
+  @Matches(/^[A-Z0-9]{1,6}$/, { each: true, message: 'Prefixos devem ter de 1 a 6 letras maiúsculas ou dígitos.' })
+  prefixosCacamba?: string[];
+
+  @ApiPropertyOptional({ example: 4 })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(50)
+  toleranciaPesoPercent?: number;
+
+  @ApiPropertyOptional({ example: 15 })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(365)
+  diasCacambaParada?: number;
+}
+
+export class AlterarComparacaoPesoDto {
+  @ApiProperty({ example: false })
+  @IsBoolean()
+  ativa!: boolean;
+
+  @ApiProperty({ example: 'Operação temporariamente sem balança calibrada' })
+  @IsString()
+  @MinLength(5, { message: 'Informe um motivo com pelo menos 5 caracteres.' })
+  @MaxLength(300)
+  motivo!: string;
+}
