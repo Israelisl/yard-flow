@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers';
 import Link from 'next/link';
 import { FluxoEditorial, type EtapaFluxo } from '@/components/FluxoEditorial';
+import { SecaoChatConsulta } from '@/components/SecaoChatConsulta';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { YardFlowLogoHorizontal, YardFlowSimbolo } from '@/components/YardFlowMarca';
 import { chamarApiServidor, nomeCookieSessao } from '@/lib/api-client';
@@ -14,8 +15,14 @@ const ETAPAS_FLUXO: readonly EtapaFluxo[] = [
     resumo: 'Baia demarcada e tara padrão pronta para expedição',
     detalhe:
       'Cada caçamba entra no ciclo com tipo de recipiente, perfil de uso e tara cadastrada, pronta para sair sem depender de anotações manuais.',
+    registros: [
+      'Número da caçamba, tipo de recipiente (roll-on ou poliguindaste) e tara padrão em kg',
+      'Perfil de uso, baia ou local de pátio e situação inicial disponível',
+    ],
     imagem: '/images/fluxo-01-patio.webp',
     alt: 'Caçambas roll-on vazias alinhadas em baias demarcadas no pátio industrial',
+    largura: 1600,
+    altura: 1000,
   },
   {
     codigo: '02',
@@ -23,8 +30,15 @@ const ETAPAS_FLUXO: readonly EtapaFluxo[] = [
     resumo: `Vínculo com ${VOCABULARIO.unidadeExternaMin} e conferência na balança`,
     detalhe:
       'O sistema valida compatibilidade de material e proprietário antes da saída e registra o peso bruto rodoviário com cálculo automático do peso líquido.',
+    registros: [
+      `Vínculo com ${VOCABULARIO.unidadeExternaMin}, material previsto, motorista e data/hora da saída`,
+      'Pesagem bruta, desconto automático da tara e cálculo do peso líquido',
+      'Autor da operação gravado no histórico imutável',
+    ],
     imagem: '/images/fluxo-02-pesagem.webp',
     alt: 'Caminhão poliguindaste com caçamba sobre balança rodoviária industrial',
+    largura: 1600,
+    altura: 1000,
   },
   {
     codigo: '03',
@@ -32,8 +46,14 @@ const ETAPAS_FLUXO: readonly EtapaFluxo[] = [
     resumo: 'Posição consolidada por empresa e por material',
     detalhe:
       `Visualize em segundos quantas caçambas estão em cada ${VOCABULARIO.unidadeExternaMin}, quais números estão em enchimento e o material alocado em cada uma.`,
+    registros: [
+      `Quantidade ativa por ${VOCABULARIO.unidadeExternaMin} e por material em enchimento`,
+      'Tempo de permanência fora do pátio e movimentações internas vinculadas',
+    ],
     imagem: '/images/fluxo-03-subcontratada.webp',
     alt: 'Caçamba roll-on com sucata metálica estacionada em frente a galpão industrial',
+    largura: 1600,
+    altura: 1000,
   },
   {
     codigo: '04',
@@ -41,8 +61,15 @@ const ETAPAS_FLUXO: readonly EtapaFluxo[] = [
     resumo: 'Bloqueio automático acima da tolerância de peso',
     detalhe:
       'Na volta da carga, o peso aferido é confrontado com o peso líquido da nota fiscal. Divergências acima da tolerância bloqueiam a venda até a correção auditada.',
+    registros: [
+      'Confronto entre peso líquido aferido e peso informado na NF com divergência percentual',
+      'Bloqueio automático para venda acima da tolerância configurada pela empresa',
+      'Correção de NF ou estorno sempre com justificativa, responsável e histórico preservado',
+    ],
     imagem: '/images/fluxo-04-conferencia.webp',
     alt: 'Cabine de balança industrial com indicador digital e caçamba carregada sobre a plataforma',
+    largura: 1600,
+    altura: 1000,
   },
 ];
 
@@ -70,6 +97,8 @@ export default async function HomePage() {
         <img
           src="/images/hero-patio.webp"
           alt="Vista aérea de pátio industrial com caçambas roll-on alinhadas em baias"
+          width={1600}
+          height={1200}
           className="hero-bg"
         />
         <div className="hero-scrim" aria-hidden="true" />
@@ -208,6 +237,8 @@ export default async function HomePage() {
 
             <FluxoEditorial etapas={ETAPAS_FLUXO} />
           </section>
+
+          <SecaoChatConsulta />
         </main>
 
         <footer
