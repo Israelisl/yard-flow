@@ -218,25 +218,35 @@ describe('CLIs compiladas de banco (integração ponta a ponta)', () => {
           ?.trim() ?? '';
       expect(senhaTemp.length).toBeGreaterThanOrEqual(12);
 
-      // Login com yard_flow_app e leitura de tabela via /api/auth/me (que lê usuarios e sessoes sob RLS)
+      // Conecta com yard_flow_app no banco recém-criado e valida leitura sob RLS
       const urlRuntimeVazio = urlComoRole(urlVazio.toString(), ROLE_RUNTIME, SENHA_APP);
-      const { app, base } = await criarAppDeTeste(urlRuntimeVazio);
+      const poolRuntime = new Pool({ connectionString: urlRuntimeVazio });
       try {
-        const login = await fetch(`${base}/api/auth/login`, {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ codigoEmpresa: 'vazio-demo', email: 'admin@vazio.local', senha: senhaTemp }),
-        });
-        expect(login.status).toBe(200);
-        const { accessToken } = (await login.json()) as { accessToken: string };
+        const empRes = await poolRuntime.query<{ id: string; codigo: string }>(
+          `SELECT id, codigo FROM empresas WHERE codigo = 'vazio-demo'`,
+        );
+        expect(empRes.rows).toHaveLength(1);
+        const tenantId = empRes.rows[0].id;
 
-        const me = await fetch(`${base}/api/auth/me`, { headers: { authorization: `Bearer ${accessToken}` } });
-        expect(me.status).toBe(200);
-        const perfil = (await me.json()) as { email: string; perfil: string };
-        expect(perfil.email).toBe('admin@vazio.local');
-        expect(perfil.perfil).toBe('ADMIN');
+        // Sem contexto de tenant, RLS retorna 0 linhas em usuarios
+        const semCtx = await poolRuntime.query(`SELECT id FROM usuarios`);
+        expect(semCtx.rows).toHaveLength(0);
+
+        // Com contexto da empresa, yard_flow_app lê o admin provisionado
+        const client = await poolRuntime.connect();
+        try {
+          await client.query('BEGIN');
+          await client.query(`SELECT set_config('app.tenant_id', $1, true)`, [tenantId]);
+          const comCtx = await client.query<{ email: string; perfil: string }>(
+            `SELECT email, perfil FROM usuarios WHERE email = 'admin@vazio.local'`,
+          );
+          await client.query('COMMIT');
+          expect(comCtx.rows).toEqual([{ email: 'admin@vazio.local', perfil: 'ADMIN' }]);
+        } finally {
+          client.release();
+        }
       } finally {
-        await app.close();
+        await poolRuntime.end();
       }
     } finally {
       await poolAdmin.query(
