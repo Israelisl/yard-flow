@@ -13,15 +13,15 @@
 O `docker-compose.prod.yml` não monta `docker/postgres/init` nem roda migrações no boot. Em um banco limpo, executar nesta ordem exata (senhas sempre por variável de ambiente, nunca em `argv`):
 
 ```bash
-# 1. Criar roles yard_flow_app e yard_flow_manutencao
-docker compose -f docker-compose.prod.yml run --rm \
-  -e DATABASE_URL_MIGRACAO -e SENHA_ROLE_APP -e SENHA_ROLE_MANUTENCAO \
-  api node dist/db/cli/roles.js
-
-# 2. Aplicar migrações Drizzle (com role admin)
+# 1. Aplicar migrações Drizzle (com role admin)
 docker compose -f docker-compose.prod.yml run --rm \
   -e DATABASE_URL_MIGRACAO \
   api node dist/db/migrar.js
+
+# 2. Criar roles yard_flow_app e yard_flow_manutencao (depende das tabelas criadas na etapa 1)
+docker compose -f docker-compose.prod.yml run --rm \
+  -e DATABASE_URL_MIGRACAO -e SENHA_ROLE_APP -e SENHA_ROLE_MANUTENCAO \
+  api node dist/db/cli/roles.js
 
 # 3. Provisionar empresa e administrador inicial (imprime senha temporária de 72h uma única vez)
 docker compose -f docker-compose.prod.yml run --rm \

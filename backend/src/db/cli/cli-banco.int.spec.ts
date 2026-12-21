@@ -1,3 +1,4 @@
+import { Pool } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { criarAppDeTeste } from '../../test-utils/app-teste';
 import { abrirBancoDeTeste } from '../../test-utils/banco-teste';
@@ -171,5 +172,79 @@ describe('CLIs compiladas de banco (integração ponta a ponta)', () => {
     expect(linhasReclass[0]).toContain('URGENTE');
 
     await expect(mainSuporteDono(['--acao', 'invalida'], envAdmin)).rejects.toThrow(/Ação inválida/);
+  });
+
+  it('em banco vazio, executa migrar -> roles -> provisionar na ordem do guia e lê dados com yard_flow_app', async () => {
+    const nomeBancoVazio = `yard_flow_bootstrap_vazio_${Date.now()}_test`;
+    const urlAdmin = new URL(banco.url);
+    urlAdmin.pathname = '/postgres';
+
+    const poolAdmin = new Pool({ connectionString: urlAdmin.toString() });
+    await poolAdmin.query(`CREATE DATABASE "${nomeBancoVazio}"`);
+    const urlVazio = new URL(banco.url);
+    urlVazio.pathname = `/${nomeBancoVazio}`;
+
+    try {
+      const envVazio = {
+        DATABASE_URL_MIGRACAO: urlVazio.toString(),
+        SENHA_ROLE_APP: SENHA_APP,
+        SENHA_ROLE_MANUTENCAO: SENHA_MANUT,
+      };
+
+      // Ordem exata do guia: 1) migrar, 2) roles, 3) provisionar-empresa
+      await mainMigrar([], envVazio);
+      await mainRoles([], envVazio);
+
+      const linhas: string[] = [];
+      await mainProvisionarEmpresa(
+        [
+          '--codigo',
+          'vazio-demo',
+          '--nome',
+          'Empresa Banco Vazio',
+          '--admin-nome',
+          'Admin Vazio',
+          '--admin-email',
+          'admin@vazio.local',
+        ],
+        envVazio,
+        (l) => linhas.push(l),
+      );
+      const senhaTemp =
+        linhas
+          .find((l) => l.includes('Senha temporária'))
+          ?.split(': ')
+          .at(-1)
+          ?.trim() ?? '';
+      expect(senhaTemp.length).toBeGreaterThanOrEqual(12);
+
+      // Login com yard_flow_app e leitura de tabela via /api/auth/me (que lê usuarios e sessoes sob RLS)
+      const urlRuntimeVazio = urlComoRole(urlVazio.toString(), ROLE_RUNTIME, SENHA_APP);
+      const { app, base } = await criarAppDeTeste(urlRuntimeVazio);
+      try {
+        const login = await fetch(`${base}/api/auth/login`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ codigoEmpresa: 'vazio-demo', email: 'admin@vazio.local', senha: senhaTemp }),
+        });
+        expect(login.status).toBe(200);
+        const { accessToken } = (await login.json()) as { accessToken: string };
+
+        const me = await fetch(`${base}/api/auth/me`, { headers: { authorization: `Bearer ${accessToken}` } });
+        expect(me.status).toBe(200);
+        const perfil = (await me.json()) as { email: string; perfil: string };
+        expect(perfil.email).toBe('admin@vazio.local');
+        expect(perfil.perfil).toBe('ADMIN');
+      } finally {
+        await app.close();
+      }
+    } finally {
+      await poolAdmin.query(
+        `SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1 AND pid <> pg_backend_pid()`,
+        [nomeBancoVazio],
+      );
+      await poolAdmin.query(`DROP DATABASE IF EXISTS "${nomeBancoVazio}"`);
+      await poolAdmin.end();
+    }
   });
 });
