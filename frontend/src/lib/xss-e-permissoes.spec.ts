@@ -42,14 +42,18 @@ describe('proteção contra XSS e controle de permissões na UI', () => {
   });
 
   it('sincroniza ações visíveis por perfil com o PerfisGuard do backend', () => {
-    expect(podeExecutar('CAMPO', 'SAIDA_VAZIA')).toBe(true);
-    expect(podeExecutar('CAMPO', 'MOVIMENTACAO_INTERNA')).toBe(true);
-    expect(podeExecutar('CAMPO', 'PREENCHER_NF_VENDA')).toBe(false);
-    expect(podeExecutar('CAMPO', 'ESTORNO')).toBe(false);
+    expect(podeExecutar('AUDITOR', 'SAIDA_VAZIA')).toBe(false);
+    expect(podeExecutar('AUDITOR', 'ESTORNO')).toBe(false);
 
-    expect(podeExecutar('BALANCA', 'PREENCHER_NF_VENDA')).toBe(true);
-    expect(podeExecutar('BALANCA', 'VENDA_COLETA')).toBe(true);
-    expect(podeExecutar('BALANCA', 'ESTORNO')).toBe(false);
+    expect(podeExecutar('LOGISTICA', 'SAIDA_VAZIA')).toBe(true);
+    expect(podeExecutar('LOGISTICA', 'MOVIMENTACAO_INTERNA')).toBe(true);
+    expect(podeExecutar('LOGISTICA', 'PREENCHER_NF_VENDA')).toBe(true);
+    expect(podeExecutar('LOGISTICA', 'CORRECAO_NF')).toBe(false);
+    expect(podeExecutar('LOGISTICA', 'ESTORNO')).toBe(false);
+
+    expect(podeExecutar('CONTROLE', 'CORRECAO_NF')).toBe(true);
+    expect(podeExecutar('CONTROLE', 'VENDA_COLETA')).toBe(true);
+    expect(podeExecutar('CONTROLE', 'ESTORNO')).toBe(true);
 
     expect(podeExecutar('ADMIN', 'ESTORNO')).toBe(true);
   });
