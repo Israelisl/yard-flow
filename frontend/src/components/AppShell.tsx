@@ -33,11 +33,11 @@ export function AppShell({ usuario, children }: { usuario: Usuario; children: Re
       <header className="header-bar">
         <div className="brand">
           <Link
-            href="/dashboard"
-            aria-label="Yard Flow — Painel"
+            href="/"
+            aria-label="Yard Flow — Voltar ao início"
             style={{ color: 'var(--text)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}
           >
-            <YardFlowLogoHorizontal height={26} style={{ width: 'auto', display: 'block' }} />
+            <YardFlowLogoHorizontal height={28} style={{ width: 'auto', display: 'block' }} />
           </Link>
           <span className="badge badge-info mono">{usuario.perfil}</span>
         </div>
@@ -63,7 +63,7 @@ export function AppShell({ usuario, children }: { usuario: Usuario; children: Re
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
           <ThemeToggle />
-          <span style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>{usuario.nome}</span>
+          <span style={{ fontSize: '0.875rem', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>{usuario.nome}</span>
           <button type="button" className="btn-secondary" onClick={sair} disabled={saindo}>
             {saindo ? 'Saindo...' : 'Sair'}
           </button>

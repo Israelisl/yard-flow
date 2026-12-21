@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import { ThemeToggle } from '@/components/ThemeToggle';
@@ -49,7 +50,13 @@ function FormularioLogin() {
       <section className="card" aria-labelledby="titulo-login">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
           <div className="brand" style={{ color: 'var(--text)' }}>
-            <YardFlowLogoHorizontal height={26} style={{ width: 'auto', display: 'block' }} />
+            <Link
+              href="/"
+              aria-label="Yard Flow — Voltar ao início"
+              style={{ color: 'inherit', textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}
+            >
+              <YardFlowLogoHorizontal height={34} style={{ width: 'auto', display: 'block' }} />
+            </Link>
             <span className="brand-tag mono">Acesso operacional</span>
           </div>
           <ThemeToggle />
