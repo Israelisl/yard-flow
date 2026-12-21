@@ -9,6 +9,7 @@ import * as schema from '../../db/schema';
  * acessem DRIZZLE, PG_POOL ou src/db/index fora do wrapper transacional TenantDbService.
  */
 const TABELAS_NEGOCIO_ESPERADAS = [
+  'auditoria',
   'cacambas',
   'compradoras',
   'locais',

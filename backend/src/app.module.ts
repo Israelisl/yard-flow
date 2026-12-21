@@ -6,6 +6,7 @@ import { TenantThrottlerGuard } from './common/guards/tenant-throttler.guard';
 import { TenantContextInterceptor } from './common/interceptors/tenant-context.interceptor';
 import { validateEnv } from './config/env.validation';
 import { DatabaseModule } from './db/db.module';
+import { AuditoriaModule } from './modules/auditoria/auditoria.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { JwtAuthGuard } from './modules/auth/jwt-auth.guard';
 import { PerfisGuard } from './modules/auth/perfis.guard';
@@ -31,6 +32,7 @@ import { SheetsMirrorModule } from './modules/integracoes/sheets/sheets-mirror.m
       errorMessage: 'Muitas tentativas. Aguarde um minuto e tente de novo.',
     }),
     DatabaseModule,
+    AuditoriaModule,
     AuthModule,
     HealthModule,
     DashboardModule,

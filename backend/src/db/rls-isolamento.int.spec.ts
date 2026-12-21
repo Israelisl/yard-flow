@@ -1,6 +1,7 @@
 import { Pool } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
+  auditoria,
   cacambas,
   compradoras,
   empresas,
@@ -152,6 +153,25 @@ describe('RLS e roles de banco (integração com role de runtime sem BYPASSRLS)'
     await banco.db.insert(programacoesColeta).values([
       { tenantId: empA.id, dataPrevista: '2026-12-28', cacambaId: cacA.id, compradoraId: compA.id, criadoPorId: uA.id },
       { tenantId: empB.id, dataPrevista: '2026-12-28', cacambaId: cacB.id, compradoraId: compB.id, criadoPorId: uB.id },
+    ]);
+
+    await banco.db.insert(auditoria).values([
+      {
+        tenantId: empA.id,
+        autorUsuarioId: uA.id,
+        autorTipo: 'USUARIO',
+        acao: 'TESTE_RLS',
+        alvoTipo: 'cacamba',
+        alvoId: String(cacA.id),
+      },
+      {
+        tenantId: empB.id,
+        autorUsuarioId: uB.id,
+        autorTipo: 'USUARIO',
+        acao: 'TESTE_RLS',
+        alvoTipo: 'cacamba',
+        alvoId: String(cacB.id),
+      },
     ]);
 
     return { empA, empB, uA, uB, tA, tB, compA, compB, matA, matB, locA, locB, subA, subB, cacA, cacB };
