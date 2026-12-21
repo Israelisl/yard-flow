@@ -1,18 +1,21 @@
-import { Global, Inject, Logger, Module, OnApplicationShutdown } from '@nestjs/common';
+import { Inject, Logger, Module, OnApplicationShutdown } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { drizzle, NodePgDatabase } from 'drizzle-orm/node-postgres';
+import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
+import type { Database } from './db.types';
 import * as schema from './schema';
+import { DRIZZLE_INTERNO, PG_POOL_INTERNO, TenantDbService } from './tenant-db.service';
 
-export const PG_POOL = Symbol('PG_POOL');
-export const DRIZZLE = Symbol('DRIZZLE');
-export type Database = NodePgDatabase<typeof schema>;
+export type { Database } from './db.types';
 
-@Global()
+/**
+ * Módulo de banco sem @Global() e sem exportar DRIZZLE/PG_POOL:
+ * módulos de negócio recebem exclusivamente o TenantDbService (wrapper transacional).
+ */
 @Module({
   providers: [
     {
-      provide: PG_POOL,
+      provide: PG_POOL_INTERNO,
       inject: [ConfigService],
       useFactory: (config: ConfigService) => {
         const logger = new Logger('Database');
@@ -25,15 +28,16 @@ export type Database = NodePgDatabase<typeof schema>;
       },
     },
     {
-      provide: DRIZZLE,
-      inject: [PG_POOL],
+      provide: DRIZZLE_INTERNO,
+      inject: [PG_POOL_INTERNO],
       useFactory: (pool: Pool): Database => drizzle(pool, { schema }),
     },
+    TenantDbService,
   ],
-  exports: [DRIZZLE],
+  exports: [TenantDbService],
 })
 export class DatabaseModule implements OnApplicationShutdown {
-  constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
+  constructor(@Inject(PG_POOL_INTERNO) private readonly pool: Pool) {}
 
   async onApplicationShutdown() {
     await this.pool.end();
