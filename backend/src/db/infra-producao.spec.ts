@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -23,6 +23,29 @@ describe('Invariantes de segurança da infraestrutura de produção', () => {
       expect(conteudo).toContain('USER node');
       expect(conteudo).toContain('npm ci --ignore-scripts');
       expect(conteudo).not.toMatch(/^(CMD|ENTRYPOINT).*db:migrate/im);
+    }
+  });
+
+  it('toda origem de COPY do contexto nos Dockerfiles existe no disco', () => {
+    for (const [contexto, arquivo] of [
+      ['backend', 'backend/Dockerfile'],
+      ['frontend', 'frontend/Dockerfile'],
+    ] as const) {
+      const linhas = readFileSync(resolve(RAIZ_REPO, arquivo), 'utf8').split(/\r?\n/);
+      for (const linha of linhas) {
+        const trimmed = linha.trim();
+        if (!trimmed.startsWith('COPY ') || trimmed.includes('--from=')) continue;
+        const tokens = trimmed
+          .replace(/^COPY\s+/, '')
+          .split(/\s+/)
+          .filter((t) => !t.startsWith('--'));
+        const origens = tokens.slice(0, -1);
+        for (const origem of origens) {
+          if (origem === '.' || origem === './') continue;
+          const caminhoReal = resolve(RAIZ_REPO, contexto, origem);
+          expect(existsSync(caminhoReal), `Origem COPY ausente em ${arquivo}: ${origem}`).toBe(true);
+        }
+      }
     }
   });
 
