@@ -10,6 +10,7 @@ import { sanitizarRetornoLogin } from '@/lib/proxy-allowlist';
 function FormularioLogin() {
   const router = useRouter();
   const params = useSearchParams();
+  const [codigoEmpresa, setCodigoEmpresa] = useState('');
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
   const [enviando, setEnviando] = useState(false);
@@ -18,8 +19,8 @@ function FormularioLogin() {
   async function enviar(e: React.FormEvent) {
     e.preventDefault();
     setErro(null);
-    if (!email.trim() || !senha) {
-      setErro('Informe seu e-mail e sua senha.');
+    if (!codigoEmpresa.trim() || !email.trim() || !senha) {
+      setErro('Informe o código da empresa, seu e-mail e sua senha.');
       return;
     }
 
@@ -28,7 +29,11 @@ function FormularioLogin() {
       const resposta = await fetch('/api/sessao/login', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ email: email.trim(), senha }),
+        body: JSON.stringify({
+          codigoEmpresa: codigoEmpresa.trim().toLowerCase(),
+          email: email.trim(),
+          senha,
+        }),
       });
       const dados = (await resposta.json().catch(() => null)) as { message?: string } | null;
       if (!resposta.ok) {
@@ -73,6 +78,20 @@ function FormularioLogin() {
         ) : null}
 
         <form onSubmit={enviar} noValidate style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <div className="field">
+            <label htmlFor="codigoEmpresa">Código da empresa</label>
+            <input
+              id="codigoEmpresa"
+              name="codigoEmpresa"
+              type="text"
+              autoComplete="organization"
+              placeholder="Ex.: demo"
+              required
+              value={codigoEmpresa}
+              onChange={(e) => setCodigoEmpresa(e.target.value)}
+            />
+          </div>
+
           <div className="field">
             <label htmlFor="email">E-mail</label>
             <input

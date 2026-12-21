@@ -5,6 +5,7 @@ export type PerfilUsuario = 'ADMIN' | 'BALANCA' | 'CAMPO';
 /** O que vai dentro do token. `sv` = impressão da senha (invalida o token se a senha mudar). */
 export interface JwtPayload {
   sub: number;
+  tenantId: string;
   perfil: PerfilUsuario;
   sv: string;
   iat?: number;
@@ -14,6 +15,7 @@ export interface JwtPayload {
 /** O que os controllers recebem em @CurrentUser(). */
 export interface UsuarioAutenticado {
   id: number;
+  tenantId: string;
   nome: string;
   email: string;
   perfil: PerfilUsuario;

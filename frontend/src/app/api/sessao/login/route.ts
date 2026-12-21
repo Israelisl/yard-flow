@@ -3,14 +3,18 @@ import { chamarApiServidor, NOME_COOKIE_SESSAO, opcoesCookieSessao } from '@/lib
 import type { Usuario } from '@/lib/tipos';
 
 export async function POST(req: Request) {
-  const corpo = (await req.json().catch(() => null)) as { email?: string; senha?: string } | null;
-  if (!corpo?.email || !corpo?.senha) {
-    return NextResponse.json({ message: 'Informe e-mail e senha.' }, { status: 400 });
+  const corpo = (await req.json().catch(() => null)) as {
+    codigoEmpresa?: string;
+    email?: string;
+    senha?: string;
+  } | null;
+  if (!corpo?.codigoEmpresa || !corpo?.email || !corpo?.senha) {
+    return NextResponse.json({ message: 'Informe código da empresa, e-mail e senha.' }, { status: 400 });
   }
 
   const res = await chamarApiServidor<{ accessToken: string; usuario: Usuario }>('/auth/login', {
     metodo: 'POST',
-    corpo: { email: corpo.email, senha: corpo.senha },
+    corpo: { codigoEmpresa: corpo.codigoEmpresa, email: corpo.email, senha: corpo.senha },
   });
 
   if (!res.ok) {

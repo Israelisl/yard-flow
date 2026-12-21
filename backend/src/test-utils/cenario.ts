@@ -1,8 +1,20 @@
 import { eq } from 'drizzle-orm';
 import type { Database } from '../db/db.module';
-import { cacambas, compradoras, locais, materiais, subcontratadas, transportadoras, usuarios } from '../db/schema';
+import {
+  cacambas,
+  compradoras,
+  EMPRESA_DEMO_CODIGO,
+  EMPRESA_DEMO_ID,
+  empresas,
+  locais,
+  materiais,
+  subcontratadas,
+  transportadoras,
+  usuarios,
+} from '../db/schema';
 import { hashSenha } from '../modules/auth/senha';
 
+export const EMPRESA_DE_TESTE = EMPRESA_DEMO_CODIGO;
 export const EMAIL_DE_TESTE = 'admin@teste.local';
 export const SENHA_DE_TESTE = 'senha-de-teste-123';
 
@@ -12,9 +24,20 @@ const hashDaSenha = () => (hashDeTeste ??= hashSenha(SENHA_DE_TESTE));
 type NovaCacamba = typeof cacambas.$inferInsert;
 
 export async function criarCenario(db: Database) {
+  const [empresa] = await db
+    .insert(empresas)
+    .values({
+      id: EMPRESA_DEMO_ID,
+      codigo: EMPRESA_DE_TESTE,
+      nome: 'Empresa Demo',
+      estado: 'ATIVA',
+    })
+    .returning();
+
   const [usuario] = await db
     .insert(usuarios)
     .values({
+      tenantId: empresa.id,
       nome: 'Administrador de Teste',
       email: EMAIL_DE_TESTE,
       senhaHash: await hashDaSenha(),
@@ -144,6 +167,7 @@ export async function criarCenario(db: Database) {
     .returning();
 
   return {
+    empresa,
     usuario,
     transportadoras: { A: tA, B: tB },
     compradoras: { A: compA, B: compB, inativa: compInativa },

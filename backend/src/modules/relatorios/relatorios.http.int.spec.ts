@@ -2,7 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { criarAppDeTeste } from '../../test-utils/app-teste';
 import { abrirBancoDeTeste } from '../../test-utils/banco-teste';
-import { criarCenario, EMAIL_DE_TESTE, SENHA_DE_TESTE } from '../../test-utils/cenario';
+import { criarCenario, EMAIL_DE_TESTE, EMPRESA_DE_TESTE, SENHA_DE_TESTE } from '../../test-utils/cenario';
 
 describe('API de relatórios Excel (HTTP, banco de testes)', () => {
   let banco: Awaited<ReturnType<typeof abrirBancoDeTeste>>;
@@ -20,7 +20,7 @@ describe('API de relatórios Excel (HTTP, banco de testes)', () => {
     const r = await fetch(`${base}/api/auth/login`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ email: EMAIL_DE_TESTE, senha: SENHA_DE_TESTE }),
+      body: JSON.stringify({ codigoEmpresa: EMPRESA_DE_TESTE, email: EMAIL_DE_TESTE, senha: SENHA_DE_TESTE }),
     });
     token = ((await r.json()) as { accessToken: string }).accessToken;
   });

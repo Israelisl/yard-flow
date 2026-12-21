@@ -1,32 +1,43 @@
 import { parseArgs } from 'node:util';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { db, pool } from './index';
-import { usuarios } from './schema';
+import { EMPRESA_DEMO_CODIGO, empresas, usuarios } from './schema';
 import { gerarSenhaTemporaria, hashSenha } from '../modules/auth/senha';
 
 const PERFIS = ['ADMIN', 'BALANCA', 'CAMPO'] as const;
 type Perfil = (typeof PERFIS)[number];
 
 const AJUDA = `Uso:
-  npm run db:criar-usuario -- --nome "Seu Nome" --email voce@exemplo.com [--perfil ADMIN]
-  npm run db:criar-usuario -- --email voce@exemplo.com --redefinir     (gera nova senha temporária)`;
+  npm run db:criar-usuario -- --nome "Seu Nome" --email voce@exemplo.com [--empresa demo] [--perfil ADMIN]
+  npm run db:criar-usuario -- --email voce@exemplo.com [--empresa demo] --redefinir     (gera nova senha temporária)`;
 
 async function main() {
   const { values } = parseArgs({
     options: {
       nome: { type: 'string' },
       email: { type: 'string' },
+      empresa: { type: 'string', default: EMPRESA_DEMO_CODIGO },
       perfil: { type: 'string', default: 'ADMIN' },
       redefinir: { type: 'boolean', default: false },
     },
   });
+
+  const codigoEmpresa = values.empresa.trim().toLowerCase();
+  const [empresa] = await db.select().from(empresas).where(eq(empresas.codigo, codigoEmpresa)).limit(1);
+  if (!empresa) {
+    throw new Error(`Empresa "${codigoEmpresa}" não encontrada. Rode npm run db:migrate primeiro.`);
+  }
 
   const email = values.email?.trim().toLowerCase();
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     throw new Error(`Informe um --email válido.\n\n${AJUDA}`);
   }
 
-  const [existente] = await db.select().from(usuarios).where(eq(usuarios.email, email)).limit(1);
+  const [existente] = await db
+    .select()
+    .from(usuarios)
+    .where(and(eq(usuarios.tenantId, empresa.id), eq(usuarios.email, email)))
+    .limit(1);
   const senha = gerarSenhaTemporaria();
   const senhaHash = await hashSenha(senha);
 
@@ -45,8 +56,8 @@ async function main() {
     if (!PERFIS.includes(perfil)) {
       throw new Error(`--perfil deve ser um destes: ${PERFIS.join(', ')}.`);
     }
-    await db.insert(usuarios).values({ nome, email, perfil, senhaHash });
-    console.log(`Usuário criado: ${nome} <${email}> (${perfil}).`);
+    await db.insert(usuarios).values({ tenantId: empresa.id, nome, email, perfil, senhaHash });
+    console.log(`Usuário criado na empresa "${empresa.codigo}": ${nome} <${email}> (${perfil}).`);
   }
 
   console.log('\n  Senha temporária (aparece só agora, anote):');
