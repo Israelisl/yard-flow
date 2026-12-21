@@ -1,19 +1,30 @@
 import { cookies } from 'next/headers';
 import { NextRequest, NextResponse } from 'next/server';
-import { chamarApiServidor, NOME_COOKIE_SESSAO, obterApiUrlServidor, opcoesCookieSessao } from '@/lib/api-client';
+import {
+  CABECALHOS_PRIVADOS,
+  chamarApiServidor,
+  extrairIpCliente,
+  nomeCookieSessao,
+  obterApiUrlServidor,
+  opcoesCookieSessao,
+} from '@/lib/api-client';
+import { validarCsrfMutacao } from '@/lib/csrf';
 import { validarCaminhoProxy } from '@/lib/proxy-allowlist';
 
-const CABECALHOS_PRIVADOS = {
-  'cache-control': 'private, no-store',
-  vary: 'Cookie',
-};
+type MetodoProxy = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
 
 async function encaminhar(
   req: NextRequest,
   contexto: { params: Promise<{ caminho: string[] }> },
-  metodo: 'GET' | 'POST' | 'PATCH',
+  metodo: MetodoProxy,
 ) {
-  const token = (await cookies()).get(NOME_COOKIE_SESSAO)?.value;
+  const csrf = validarCsrfMutacao(req);
+  if (!csrf.ok) {
+    return NextResponse.json({ message: 'Origem da requisição não permitida.' }, { status: 403, headers: CABECALHOS_PRIVADOS });
+  }
+
+  const nomeCookie = nomeCookieSessao();
+  const token = (await cookies()).get(nomeCookie)?.value;
   if (!token) {
     return NextResponse.json({ message: 'Não autenticado.' }, { status: 401, headers: CABECALHOS_PRIVADOS });
   }
@@ -24,10 +35,14 @@ async function encaminhar(
     return NextResponse.json({ message: 'Rota não permitida.' }, { status: 400, headers: CABECALHOS_PRIVADOS });
   }
 
+  const ipCliente = extrairIpCliente(req.headers);
   const query = req.nextUrl.search;
   if (metodo === 'GET' && caminhoValidado.startsWith('/relatorios/')) {
     const resp = await fetch(`${obterApiUrlServidor()}${caminhoValidado}${query}`, {
-      headers: { authorization: `Bearer ${token}` },
+      headers: {
+        authorization: `Bearer ${token}`,
+        ...(ipCliente ? { 'x-forwarded-for': ipCliente } : {}),
+      },
       cache: 'no-store',
     });
     if (!resp.ok) {
@@ -36,7 +51,7 @@ async function encaminhar(
         { status: resp.status, headers: CABECALHOS_PRIVADOS },
       );
       if (resp.status === 401) {
-        resposta.cookies.set(NOME_COOKIE_SESSAO, '', { ...opcoesCookieSessao(), maxAge: 0 });
+        resposta.cookies.set(nomeCookie, '', { ...opcoesCookieSessao(), maxAge: 0 });
       }
       return resposta;
     }
@@ -53,13 +68,13 @@ async function encaminhar(
     });
   }
 
-  const corpo = metodo === 'GET' ? undefined : await req.json().catch(() => undefined);
-  const res = await chamarApiServidor<unknown>(`${caminhoValidado}${query}`, { metodo, token, corpo });
+  const corpo = metodo === 'GET' || metodo === 'DELETE' ? undefined : await req.json().catch(() => undefined);
+  const res = await chamarApiServidor<unknown>(`${caminhoValidado}${query}`, { metodo, token, corpo, ipCliente });
 
   if (!res.ok) {
     const resposta = NextResponse.json(res.erro, { status: res.status, headers: CABECALHOS_PRIVADOS });
     if (res.status === 401) {
-      resposta.cookies.set(NOME_COOKIE_SESSAO, '', { ...opcoesCookieSessao(), maxAge: 0 });
+      resposta.cookies.set(nomeCookie, '', { ...opcoesCookieSessao(), maxAge: 0 });
     }
     return resposta;
   }
@@ -77,4 +92,12 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ caminho: s
 
 export async function PATCH(req: NextRequest, ctx: { params: Promise<{ caminho: string[] }> }) {
   return encaminhar(req, ctx, 'PATCH');
+}
+
+export async function PUT(req: NextRequest, ctx: { params: Promise<{ caminho: string[] }> }) {
+  return encaminhar(req, ctx, 'PUT');
+}
+
+export async function DELETE(req: NextRequest, ctx: { params: Promise<{ caminho: string[] }> }) {
+  return encaminhar(req, ctx, 'DELETE');
 }

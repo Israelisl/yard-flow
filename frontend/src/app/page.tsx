@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { FluxoEditorial, type EtapaFluxo } from '@/components/FluxoEditorial';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { YardFlowLogoHorizontal, YardFlowSimbolo } from '@/components/YardFlowMarca';
-import { chamarApiServidor, NOME_COOKIE_SESSAO } from '@/lib/api-client';
+import { chamarApiServidor, nomeCookieSessao } from '@/lib/api-client';
 import type { ResumoDashboard } from '@/lib/tipos';
 import { VOCABULARIO } from '@/lib/vocabulario';
 
@@ -47,7 +47,7 @@ const ETAPAS_FLUXO: readonly EtapaFluxo[] = [
 ];
 
 export default async function HomePage() {
-  const token = (await cookies()).get(NOME_COOKIE_SESSAO)?.value;
+  const token = (await cookies()).get(nomeCookieSessao())?.value;
   let resumoReal: ResumoDashboard | null = null;
 
   if (token) {
