@@ -527,6 +527,7 @@ export const configuracoesEmpresa = pgTable('configuracoes_empresa', {
   diasCacambaParada: integer('dias_cacamba_parada').default(15).notNull(),
   tetoDiasParada: integer('teto_dias_parada').default(90).notNull(),
   limiteLocais: integer('limite_locais').default(50).notNull(),
+  limiteLinhasExportacao: integer('limite_linhas_exportacao').default(5000).notNull(),
   atualizadoEm: timestamp('atualizado_em', { withTimezone: true })
     .defaultNow()
     .notNull()
@@ -548,6 +549,44 @@ export const motoristaPseudonimos = pgTable(
   (t) => [
     uniqueIndex('motorista_pseudonimos_tenant_chave_uniq').on(t.tenantId, t.chaveMotorista),
     uniqueIndex('motorista_pseudonimos_tenant_codigo_uniq').on(t.tenantId, t.codigo),
+  ],
+);
+
+// ───────── Cofre de credenciais de integração por empresa (AES-256-GCM + AAD, FORCE RLS) ─────────
+export const integracoesEspelho = pgTable('integracoes_espelho', {
+  tenantId: uuid('tenant_id')
+    .primaryKey()
+    .references(() => empresas.id),
+  ativo: boolean('ativo').default(false).notNull(),
+  credenciaisCifradas: text('credenciais_cifradas').notNull(),
+  ivBase64: varchar('iv_base64', { length: 32 }).notNull(),
+  authTagBase64: varchar('auth_tag_base64', { length: 32 }).notNull(),
+  keyVersion: integer('key_version').default(1).notNull(),
+  atualizadoEm: timestamp('atualizado_em', { withTimezone: true })
+    .defaultNow()
+    .notNull()
+    .$onUpdate(() => new Date()),
+});
+
+// ───────── Fila simples de espelho de planilha no Postgres (FOR UPDATE SKIP LOCKED, FORCE RLS) ─────────
+export const filaEspelhoPlanilha = pgTable(
+  'fila_espelho_planilha',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => empresas.id),
+    evento: varchar('evento', { length: 60 }).notNull(),
+    payload: jsonb('payload').$type<Record<string, unknown>>().notNull(),
+    status: varchar('status', { length: 24 }).default('PENDENTE').notNull(),
+    tentativas: integer('tentativas').default(0).notNull(),
+    ultimoErro: text('ultimo_erro'),
+    criadoEm: timestamp('criado_em', { withTimezone: true }).defaultNow().notNull(),
+    processadoEm: timestamp('processado_em', { withTimezone: true }),
+  },
+  (t) => [
+    index('fila_espelho_tenant_status_idx').on(t.tenantId, t.status),
+    index('fila_espelho_status_criado_idx').on(t.status, t.criadoEm),
   ],
 );
 

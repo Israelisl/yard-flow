@@ -1,7 +1,9 @@
 import { Controller, Get, Header, Query, StreamableFile } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Perfis } from '../../common/decorators/perfis.decorator';
+import type { UsuarioAutenticado } from '../auth/auth.types';
 import { ListarCacambasQuery } from '../cacambas/dto/listar-cacambas.query';
 import { ResumoQuery } from '../dashboard/dto/resumo.query';
 import { ListarMovimentacoesQuery } from '../movimentacoes/dto/listar-movimentacoes.query';
@@ -22,8 +24,8 @@ export class RelatoriosController {
   @Header('X-Content-Type-Options', 'nosniff')
   @ApiOperation({ summary: 'Exporta caçambas filtradas em planilha .xlsx (em memória, anti formula injection)' })
   @ApiOkResponse({ description: 'Arquivo .xlsx' })
-  async cacambas(@Query() query: ListarCacambasQuery) {
-    return new StreamableFile(await this.service.exportarCacambas(query));
+  async cacambas(@Query() query: ListarCacambasQuery, @CurrentUser() usuario: UsuarioAutenticado) {
+    return new StreamableFile(await this.service.exportarCacambas(query, usuario));
   }
 
   @Get('estoque-subcontratadas.xlsx')
@@ -32,8 +34,8 @@ export class RelatoriosController {
   @Header('X-Content-Type-Options', 'nosniff')
   @ApiOperation({ summary: 'Exporta estoque em subcontratadas em planilha .xlsx' })
   @ApiOkResponse({ description: 'Arquivo .xlsx' })
-  async estoqueSubcontratadas(@Query() query: ResumoQuery) {
-    return new StreamableFile(await this.service.exportarEstoqueSubcontratadas(query.proprietarioId));
+  async estoqueSubcontratadas(@Query() query: ResumoQuery, @CurrentUser() usuario: UsuarioAutenticado) {
+    return new StreamableFile(await this.service.exportarEstoqueSubcontratadas(usuario, query.proprietarioId));
   }
 
   @Get('movimentacoes.xlsx')
@@ -42,7 +44,7 @@ export class RelatoriosController {
   @Header('X-Content-Type-Options', 'nosniff')
   @ApiOperation({ summary: 'Exporta histórico de movimentações em planilha .xlsx' })
   @ApiOkResponse({ description: 'Arquivo .xlsx' })
-  async movimentacoes(@Query() query: ListarMovimentacoesQuery) {
-    return new StreamableFile(await this.service.exportarMovimentacoes(query));
+  async movimentacoes(@Query() query: ListarMovimentacoesQuery, @CurrentUser() usuario: UsuarioAutenticado) {
+    return new StreamableFile(await this.service.exportarMovimentacoes(query, usuario));
   }
 }

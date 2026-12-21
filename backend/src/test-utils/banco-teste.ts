@@ -50,9 +50,9 @@ export async function limparBanco(pool: Pick<Pool, 'query'>) {
     throw new Error(`Recusado: "${rows[0].nome}" não é um banco de testes.`);
   }
   await pool.query(
-    'TRUNCATE TABLE movimentacoes, auditoria, sessoes, motorista_pseudonimos, configuracoes_empresa, ' +
-      'programacoes_coleta, cacambas, usuarios, tentativas_login, materiais, compradoras, subcontratadas, ' +
-      'locais, transportadoras, empresas RESTART IDENTITY CASCADE',
+    'TRUNCATE TABLE movimentacoes, auditoria, sessoes, fila_espelho_planilha, integracoes_espelho, ' +
+      'motorista_pseudonimos, configuracoes_empresa, programacoes_coleta, cacambas, usuarios, tentativas_login, ' +
+      'materiais, compradoras, subcontratadas, locais, transportadoras, empresas RESTART IDENTITY CASCADE',
   );
 }
 

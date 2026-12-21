@@ -6,6 +6,8 @@ import {
   compradoras,
   configuracoesEmpresa,
   empresas,
+  filaEspelhoPlanilha,
+  integracoesEspelho,
   locais,
   materiais,
   motoristaPseudonimos,
@@ -187,6 +189,14 @@ describe('RLS e roles de banco (integração com role de runtime sem BYPASSRLS)'
     await banco.db.insert(motoristaPseudonimos).values([
       { tenantId: empA.id, chaveMotorista: 'motorista a', codigo: 1 },
       { tenantId: empB.id, chaveMotorista: 'motorista b', codigo: 1 },
+    ]);
+    await banco.db.insert(integracoesEspelho).values([
+      { tenantId: empA.id, ativo: false, credenciaisCifradas: 'a', ivBase64: 'a', authTagBase64: 'a', keyVersion: 1 },
+      { tenantId: empB.id, ativo: false, credenciaisCifradas: 'b', ivBase64: 'b', authTagBase64: 'b', keyVersion: 1 },
+    ]);
+    await banco.db.insert(filaEspelhoPlanilha).values([
+      { tenantId: empA.id, evento: 'TESTE', payload: { ok: true } },
+      { tenantId: empB.id, evento: 'TESTE', payload: { ok: true } },
     ]);
 
     return { empA, empB, uA, uB, tA, tB, compA, compB, matA, matB, locA, locB, subA, subB, cacA, cacB };

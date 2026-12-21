@@ -13,6 +13,8 @@ const TABELAS_NEGOCIO_ESPERADAS = [
   'cacambas',
   'compradoras',
   'configuracoes_empresa',
+  'fila_espelho_planilha',
+  'integracoes_espelho',
   'locais',
   'materiais',
   'motorista_pseudonimos',

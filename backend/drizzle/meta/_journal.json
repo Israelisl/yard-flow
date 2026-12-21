@@ -127,6 +127,13 @@
       "when": 1797871929986,
       "tag": "0017_cadastros_configuracoes_e_pseudonimos",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797872706436,
+      "tag": "0018_exportacao_cofre_e_fila_espelho",
+      "breakpoints": true
     }
   ]
 }

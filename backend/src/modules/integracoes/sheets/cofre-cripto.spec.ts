@@ -1,0 +1,30 @@
+import { describe, expect, it } from 'vitest';
+import { cifrarSegredoEmpresa, decifrarSegredoEmpresa } from './cofre-cripto';
+
+const CHAVE_V1 = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+const TENANT_A = '11111111-1111-4111-8111-111111111111';
+const TENANT_B = '22222222-2222-4222-8222-222222222222';
+
+describe('cofre-cripto (AES-256-GCM + AAD da empresa + IV 96 bits + key_version)', () => {
+  it('cifra com IV único de 96 bits, decifra apenas para a mesma empresa e rejeita cópia de ciphertext para outra empresa', () => {
+    const segredo = JSON.stringify({ webhookUrl: 'https://script.google.com/macros/s/abc/exec', segredo: 'tok-999' });
+    const env1 = cifrarSegredoEmpresa(segredo, TENANT_A, CHAVE_V1, 1);
+    const env2 = cifrarSegredoEmpresa(segredo, TENANT_A, CHAVE_V1, 1);
+
+    // IV aleatório de 12 bytes (96 bits) diferente a cada cifra
+    expect(Buffer.from(env1.ivBase64, 'base64')).toHaveLength(12);
+    expect(env1.ivBase64).not.toBe(env2.ivBase64);
+    expect(env1.credenciaisCifradas).not.toContain('tok-999');
+    expect(env1.keyVersion).toBe(1);
+
+    // Decifra corretamente para TENANT_A
+    expect(decifrarSegredoEmpresa(env1, TENANT_A, { 1: CHAVE_V1 })).toBe(segredo);
+
+    // Copiar ciphertext da empresa A para empresa B falha por divergência de AAD
+    expect(() => decifrarSegredoEmpresa(env1, TENANT_B, { 1: CHAVE_V1 })).toThrow();
+
+    // Versão de chave ausente ou chave com tamanho errado falha
+    expect(() => decifrarSegredoEmpresa(env1, TENANT_A, { 2: CHAVE_V1 })).toThrow();
+    expect(() => cifrarSegredoEmpresa(segredo, TENANT_A, 'curta', 1)).toThrow();
+  });
+});
