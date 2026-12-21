@@ -1,8 +1,9 @@
 import { HttpException, HttpStatus, Logger, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { describe, expect, it, vi } from 'vitest';
-import type { Database } from '../../db/db.module';
+import type { Database } from '../../db/db.types';
 import { EMPRESA_DEMO_ID, empresas, tentativasLogin, usuarios } from '../../db/schema';
+import { TenantDbService } from '../../db/tenant-db.service';
 import {
   AuthService,
   chaveTentativaLogin,
@@ -71,7 +72,7 @@ function criarDbFalso(opcoes: {
     transaction: async <T>(fn: (tx: unknown) => Promise<T>) => fn(db),
   };
 
-  return { db: db as unknown as Database, estado };
+  return { db: new TenantDbService(db as unknown as Database), estado };
 }
 
 function criarJwt() {
