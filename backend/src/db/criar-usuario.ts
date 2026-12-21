@@ -4,7 +4,7 @@ import { db, pool } from './index';
 import { EMPRESA_DEMO_CODIGO, empresas, usuarios } from './schema';
 import { gerarSenhaTemporaria, hashSenha } from '../modules/auth/senha';
 
-const PERFIS = ['ADMIN', 'BALANCA', 'CAMPO'] as const;
+const PERFIS = ['ADMIN', 'CONTROLE', 'LOGISTICA', 'AUDITOR'] as const;
 type Perfil = (typeof PERFIS)[number];
 
 const AJUDA = `Uso:

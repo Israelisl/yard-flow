@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { parse } from 'csv-parse/sync';
 import { db, pool } from './index';
-import { cacambas, locais, materiais, subcontratadas, transportadoras } from './schema';
+import { cacambas, EMPRESA_DEMO_ID, locais, materiais, subcontratadas, transportadoras } from './schema';
 
 type Linha = Record<string, string>;
 type NovaCacamba = typeof cacambas.$inferInsert;
@@ -139,6 +139,7 @@ async function main() {
 
     if (tipo && status && perfil && dono && data && (local || sub) && Number.isFinite(tara) && tara > 0) {
       validas.push({
+        tenantId: EMPRESA_DEMO_ID,
         numero: id,
         tipoRecipiente: tipo,
         perfilUso: perfil,
@@ -183,7 +184,7 @@ async function main() {
     tx
       .insert(cacambas)
       .values(validas)
-      .onConflictDoNothing({ target: cacambas.numero })
+      .onConflictDoNothing({ target: [cacambas.tenantId, cacambas.numero] })
       .returning({ numero: cacambas.numero }),
   );
   console.log(`\nImportadas: ${inseridas.length}. Já existiam e foram mantidas: ${validas.length - inseridas.length}.`);

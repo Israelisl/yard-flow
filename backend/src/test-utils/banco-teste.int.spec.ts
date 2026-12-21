@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { transportadoras } from '../db/schema';
+import { EMPRESA_DEMO_CODIGO, EMPRESA_DEMO_ID, empresas, transportadoras } from '../db/schema';
 import { abrirBancoDeTeste } from './banco-teste';
 
 describe('banco de testes (integração)', () => {
@@ -40,14 +40,26 @@ describe('banco de testes (integração)', () => {
 
   it('limpar() apaga os dados e reinicia os ids', async () => {
     await banco.limpar();
-    const [primeira] = await banco.db.insert(transportadoras).values({ nome: 'Teste A' }).returning();
+    await banco.db
+      .insert(empresas)
+      .values({ id: EMPRESA_DEMO_ID, codigo: EMPRESA_DEMO_CODIGO, nome: 'Empresa Demo', estado: 'ATIVA' });
+    const [primeira] = await banco.db
+      .insert(transportadoras)
+      .values({ tenantId: EMPRESA_DEMO_ID, nome: 'Teste A' })
+      .returning();
     expect(primeira.id).toBe(1);
 
     await banco.limpar();
     const todas = await banco.db.select().from(transportadoras);
     expect(todas).toHaveLength(0);
 
-    const [outra] = await banco.db.insert(transportadoras).values({ nome: 'Teste B' }).returning();
+    await banco.db
+      .insert(empresas)
+      .values({ id: EMPRESA_DEMO_ID, codigo: EMPRESA_DEMO_CODIGO, nome: 'Empresa Demo', estado: 'ATIVA' });
+    const [outra] = await banco.db
+      .insert(transportadoras)
+      .values({ tenantId: EMPRESA_DEMO_ID, nome: 'Teste B' })
+      .returning();
     expect(outra.id).toBe(1); // RESTART IDENTITY
     await banco.limpar();
   });

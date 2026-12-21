@@ -45,17 +45,22 @@ export async function criarCenario(db: Database) {
     })
     .returning();
 
+  const tenantId = empresa.id;
+
   const [tA, tB] = await db
     .insert(transportadoras)
-    .values([{ nome: 'Transportadora A' }, { nome: 'Transportadora B' }])
+    .values([
+      { tenantId, nome: 'Transportadora A' },
+      { tenantId, nome: 'Transportadora B' },
+    ])
     .returning();
 
   const [compA, compB, compInativa] = await db
     .insert(compradoras)
     .values([
-      { nome: 'Compradora A', transportadoraId: tA.id },
-      { nome: 'Compradora B', transportadoraId: tB.id },
-      { nome: 'Compradora Inativa', transportadoraId: tA.id, ativo: false },
+      { tenantId, nome: 'Compradora A', transportadoraId: tA.id },
+      { tenantId, nome: 'Compradora B', transportadoraId: tB.id },
+      { tenantId, nome: 'Compradora Inativa', transportadoraId: tA.id, ativo: false },
     ])
     .returning();
 
@@ -63,12 +68,12 @@ export async function criarCenario(db: Database) {
     await db
       .insert(materiais)
       .values([
-        { nome: 'Material 1', compradoraId: compA.id },
-        { nome: 'Material 1 Contaminado', compradoraId: compA.id },
-        { nome: 'Material Só Roll-on', compradoraId: compA.id, permitePoli: false },
-        { nome: 'Material 3', compradoraId: compB.id },
-        { nome: 'Material Inativo', compradoraId: compA.id, ativo: false },
-        { nome: 'Material da Compradora Inativa', compradoraId: compInativa.id },
+        { tenantId, nome: 'Material 1', compradoraId: compA.id },
+        { tenantId, nome: 'Material 1 Contaminado', compradoraId: compA.id },
+        { tenantId, nome: 'Material Só Roll-on', compradoraId: compA.id, permitePoli: false },
+        { tenantId, nome: 'Material 3', compradoraId: compB.id },
+        { tenantId, nome: 'Material Inativo', compradoraId: compA.id, ativo: false },
+        { tenantId, nome: 'Material da Compradora Inativa', compradoraId: compInativa.id },
       ])
       .returning();
   await db.update(materiais).set({ materialNaColetaId: material1Contaminado.id }).where(eq(materiais.id, material1.id));
@@ -76,20 +81,24 @@ export async function criarCenario(db: Database) {
   const [vazias, fixas, cheias, misto, fora] = await db
     .insert(locais)
     .values([
-      { nome: 'Pátio Vazias', funcao: 'VAZIAS_GIRO' },
-      { nome: 'Pátio Fixas', funcao: 'FIXAS' },
-      { nome: 'Pátio Cheias', funcao: 'CHEIAS_VENDA' },
-      { nome: 'Pátio Misto', funcao: 'MISTO' },
-      { nome: 'Fora de Operação', funcao: 'FORA_OPERACAO' },
+      { tenantId, nome: 'Pátio Vazias', funcao: 'VAZIAS_GIRO' },
+      { tenantId, nome: 'Pátio Fixas', funcao: 'FIXAS' },
+      { tenantId, nome: 'Pátio Cheias', funcao: 'CHEIAS_VENDA' },
+      { tenantId, nome: 'Pátio Misto', funcao: 'MISTO' },
+      { tenantId, nome: 'Fora de Operação', funcao: 'FORA_OPERACAO' },
     ] as const)
     .returning();
 
   const [sub1, sub2, subInativa] = await db
     .insert(subcontratadas)
-    .values([{ nome: 'Subcontratada 1' }, { nome: 'Subcontratada 2' }, { nome: 'Subcontratada Inativa', ativo: false }])
+    .values([
+      { tenantId, nome: 'Subcontratada 1' },
+      { tenantId, nome: 'Subcontratada 2' },
+      { tenantId, nome: 'Subcontratada Inativa', ativo: false },
+    ])
     .returning();
 
-  const base = { perfilUso: 'GIRO_SUBCONTRATADA', proprietarioId: tA.id } as const;
+  const base = { tenantId, perfilUso: 'GIRO_SUBCONTRATADA', proprietarioId: tA.id } as const;
   const nova = (c: NovaCacamba) => c;
   const [r1, r2, p1, pb, fixa, naSub, cheia, coletada] = await db
     .insert(cacambas)
