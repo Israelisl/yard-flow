@@ -13,6 +13,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Perfis } from '../../common/decorators/perfis.decorator';
 import type { UsuarioAutenticado } from '../auth/auth.types';
 import { CacambaResponseDto } from '../cacambas/dto/cacamba-response.dto';
+import { MotoristaMascaraService } from '../configuracoes/motorista-mascara.service';
 import { CorrecaoNfDto } from './dto/correcao-nf.dto';
 import { EstornoDto } from './dto/estorno.dto';
 import { FixasSubstituiveisQuery } from './dto/fixas-substituiveis.query';
@@ -39,13 +40,17 @@ import { MovimentacoesService } from './movimentacoes.service';
 @ApiTags('movimentacoes')
 @Controller('movimentacoes')
 export class MovimentacoesController {
-  constructor(private readonly service: MovimentacoesService) {}
+  constructor(
+    private readonly service: MovimentacoesService,
+    private readonly motoristaMascara: MotoristaMascaraService,
+  ) {}
 
   @Get()
   @ApiOperation({ summary: 'Histórico de movimentações, da mais recente para a mais antiga, com filtros opcionais' })
   @ApiOkResponse({ type: MovimentacaoResponseDto, isArray: true })
-  listar(@Query() query: ListarMovimentacoesQuery) {
-    return this.service.listar(query);
+  async listar(@Query() query: ListarMovimentacoesQuery, @CurrentUser() usuario: UsuarioAutenticado) {
+    const lista = await this.service.listar(query);
+    return this.motoristaMascara.aplicarEmRegistros(usuario, lista);
   }
 
   @Post('saida-vazia')
