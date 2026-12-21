@@ -1,7 +1,7 @@
-import { ConflictException, Inject, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { and, asc, desc, eq } from 'drizzle-orm';
-import { DRIZZLE, Database } from '../../db/db.module';
 import { cacambas, compradoras, locais, materiais, programacoesColeta, usuarios } from '../../db/schema';
+import { TenantDbService, type Transacao } from '../../db/tenant-db.service';
 import { CriarProgramacaoDto } from './dto/criar-programacao.dto';
 import { ListarProgramacoesQuery } from './dto/listar-programacoes.query';
 
@@ -13,10 +13,10 @@ function erroPgUnico(erro: unknown): boolean {
 
 @Injectable()
 export class ProgramacoesService {
-  constructor(@Inject(DRIZZLE) private readonly db: Database) {}
+  constructor(private readonly tenantDb: TenantDbService) {}
 
-  private consulta() {
-    return this.db
+  private consulta(tx: Transacao) {
+    return tx
       .select({
         id: programacoesColeta.id,
         dataPrevista: programacoesColeta.dataPrevista,
@@ -55,26 +55,28 @@ export class ProgramacoesService {
   }
 
   listar(filtro: ListarProgramacoesQuery) {
-    return this.consulta()
-      .where(
-        and(
-          filtro.dataPrevista ? eq(programacoesColeta.dataPrevista, filtro.dataPrevista) : undefined,
-          filtro.status ? eq(programacoesColeta.status, filtro.status) : undefined,
-          filtro.compradoraId ? eq(programacoesColeta.compradoraId, filtro.compradoraId) : undefined,
-        ),
-      )
-      .orderBy(asc(programacoesColeta.dataPrevista), desc(programacoesColeta.id));
+    return this.tenantDb.emTransacao((tx) =>
+      this.consulta(tx)
+        .where(
+          and(
+            filtro.dataPrevista ? eq(programacoesColeta.dataPrevista, filtro.dataPrevista) : undefined,
+            filtro.status ? eq(programacoesColeta.status, filtro.status) : undefined,
+            filtro.compradoraId ? eq(programacoesColeta.compradoraId, filtro.compradoraId) : undefined,
+          ),
+        )
+        .orderBy(asc(programacoesColeta.dataPrevista), desc(programacoesColeta.id)),
+    );
   }
 
   private async buscarPorId(id: number) {
-    const [linha] = await this.consulta().where(eq(programacoesColeta.id, id));
+    const [linha] = await this.tenantDb.emTransacao((tx) => this.consulta(tx).where(eq(programacoesColeta.id, id)));
     return linha;
   }
 
   async criar(dto: CriarProgramacaoDto, usuarioId: number) {
     let programacaoId: number;
     try {
-      programacaoId = await this.db.transaction(async (tx) => {
+      programacaoId = await this.tenantDb.emTransacao(async (tx) => {
         const [cacamba] = await tx.select().from(cacambas).where(eq(cacambas.id, dto.cacambaId)).for('update');
         if (!cacamba) {
           throw new NotFoundException({
@@ -164,7 +166,7 @@ export class ProgramacoesService {
   }
 
   async cancelar(id: number) {
-    await this.db.transaction(async (tx) => {
+    await this.tenantDb.emTransacao(async (tx) => {
       const [prog] = await tx.select().from(programacoesColeta).where(eq(programacoesColeta.id, id)).for('update');
       if (!prog) {
         throw new NotFoundException({

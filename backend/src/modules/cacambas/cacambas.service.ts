@@ -1,8 +1,8 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { and, asc, eq, ilike, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
-import { DRIZZLE, Database } from '../../db/db.module';
 import { cacambas, locais, materiais, subcontratadas, transportadoras } from '../../db/schema';
+import { TenantDbService, type Transacao } from '../../db/tenant-db.service';
 import { ListarCacambasQuery } from './dto/listar-cacambas.query';
 
 // o mesmo material aparece duas vezes (atual e padrão), então cada junção precisa de um apelido
@@ -20,10 +20,10 @@ const ORDEM_NATURAL = [
 
 @Injectable()
 export class CacambasService {
-  constructor(@Inject(DRIZZLE) private readonly db: Database) {}
+  constructor(private readonly tenantDb: TenantDbService) {}
 
-  private consulta() {
-    return this.db
+  private consulta(tx: Transacao) {
+    return tx
       .select({
         id: cacambas.id,
         numero: cacambas.numero,
@@ -49,38 +49,42 @@ export class CacambasService {
 
   listar(f: ListarCacambasQuery) {
     const busca = f.busca?.trim();
-    return this.consulta()
-      .where(
-        and(
-          f.statusCarga ? eq(cacambas.statusCarga, f.statusCarga) : undefined,
-          f.perfilUso ? eq(cacambas.perfilUso, f.perfilUso) : undefined,
-          f.tipoRecipiente ? eq(cacambas.tipoRecipiente, f.tipoRecipiente) : undefined,
-          f.proprietarioId ? eq(cacambas.proprietarioId, f.proprietarioId) : undefined,
-          f.localId ? eq(cacambas.localId, f.localId) : undefined,
-          f.subcontratadaId ? eq(cacambas.subcontratadaId, f.subcontratadaId) : undefined,
-          f.materialId ? eq(cacambas.materialAtualId, f.materialId) : undefined,
-          f.semMaterial === undefined
-            ? undefined
-            : f.semMaterial
-              ? isNull(cacambas.materialAtualId)
-              : isNotNull(cacambas.materialAtualId),
-          busca ? ilike(cacambas.numero, `%${escaparCuringas(busca)}%`) : undefined,
-        ),
-      )
-      .orderBy(...ORDEM_NATURAL)
-      .limit(1000);
+    return this.tenantDb.emTransacao((tx) =>
+      this.consulta(tx)
+        .where(
+          and(
+            f.statusCarga ? eq(cacambas.statusCarga, f.statusCarga) : undefined,
+            f.perfilUso ? eq(cacambas.perfilUso, f.perfilUso) : undefined,
+            f.tipoRecipiente ? eq(cacambas.tipoRecipiente, f.tipoRecipiente) : undefined,
+            f.proprietarioId ? eq(cacambas.proprietarioId, f.proprietarioId) : undefined,
+            f.localId ? eq(cacambas.localId, f.localId) : undefined,
+            f.subcontratadaId ? eq(cacambas.subcontratadaId, f.subcontratadaId) : undefined,
+            f.materialId ? eq(cacambas.materialAtualId, f.materialId) : undefined,
+            f.semMaterial === undefined
+              ? undefined
+              : f.semMaterial
+                ? isNull(cacambas.materialAtualId)
+                : isNotNull(cacambas.materialAtualId),
+            busca ? ilike(cacambas.numero, `%${escaparCuringas(busca)}%`) : undefined,
+          ),
+        )
+        .orderBy(...ORDEM_NATURAL)
+        .limit(1000),
+    );
   }
 
   async listarPorIds(ids: number[]) {
     if (ids.length === 0) return [];
-    return this.consulta()
-      .where(inArray(cacambas.id, ids))
-      .orderBy(...ORDEM_NATURAL)
-      .limit(1000);
+    return this.tenantDb.emTransacao((tx) =>
+      this.consulta(tx)
+        .where(inArray(cacambas.id, ids))
+        .orderBy(...ORDEM_NATURAL)
+        .limit(1000),
+    );
   }
 
   async buscarPorId(id: number) {
-    const [linha] = await this.consulta().where(eq(cacambas.id, id));
+    const [linha] = await this.tenantDb.emTransacao((tx) => this.consulta(tx).where(eq(cacambas.id, id)));
 
     if (!linha) {
       throw new NotFoundException(`Caçamba ${id} não encontrada`);

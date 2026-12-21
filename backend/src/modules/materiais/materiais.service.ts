@@ -1,14 +1,14 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { and, asc, eq } from 'drizzle-orm';
-import { DRIZZLE, Database } from '../../db/db.module';
 import { compradoras, materiais } from '../../db/schema';
+import { TenantDbService, type Transacao } from '../../db/tenant-db.service';
 
 @Injectable()
 export class MateriaisService {
-  constructor(@Inject(DRIZZLE) private readonly db: Database) {}
+  constructor(private readonly tenantDb: TenantDbService) {}
 
-  private consulta() {
-    return this.db
+  private consulta(tx: Transacao) {
+    return tx
       .select({
         id: materiais.id,
         nome: materiais.nome,
@@ -21,18 +21,20 @@ export class MateriaisService {
   }
 
   listar(filtros: { ativo?: boolean; compradoraId?: number }) {
-    return this.consulta()
-      .where(
-        and(
-          filtros.ativo === undefined ? undefined : eq(materiais.ativo, filtros.ativo),
-          filtros.compradoraId === undefined ? undefined : eq(materiais.compradoraId, filtros.compradoraId),
-        ),
-      )
-      .orderBy(asc(materiais.nome));
+    return this.tenantDb.emTransacao((tx) =>
+      this.consulta(tx)
+        .where(
+          and(
+            filtros.ativo === undefined ? undefined : eq(materiais.ativo, filtros.ativo),
+            filtros.compradoraId === undefined ? undefined : eq(materiais.compradoraId, filtros.compradoraId),
+          ),
+        )
+        .orderBy(asc(materiais.nome)),
+    );
   }
 
   async buscarPorId(id: number) {
-    const [linha] = await this.consulta().where(eq(materiais.id, id));
+    const [linha] = await this.tenantDb.emTransacao((tx) => this.consulta(tx).where(eq(materiais.id, id)));
 
     if (!linha) {
       throw new NotFoundException(`Material ${id} não encontrado`);
