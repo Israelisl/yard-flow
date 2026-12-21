@@ -31,12 +31,24 @@ describe('Seções da Fase 2 da página inicial (render)', () => {
     expect(html).toContain('IMUTÁVEL');
   });
 
-  it('SecaoPerfis renderiza os 4 perfis reais do backend', () => {
+  it('SecaoPerfis renderiza os 4 perfis empilhados alternando os lados com fotos e texto antes da foto no HTML', () => {
     const html = renderToStaticMarkup(createElement(SecaoPerfis));
     expect(html).toContain('ADMIN');
     expect(html).toContain('CONTROLE');
     expect(html).toContain('LOGISTICA');
     expect(html).toContain('AUDITOR');
+    expect(html).toContain('perfil-linha-invertida');
+    expect(html).toContain('/images/perfil-admin.webp');
+    expect(html).toContain('/images/perfil-controle.webp');
+    expect(html).toContain('/images/perfil-logistica.webp');
+    expect(html).toContain('/images/perfil-auditor.webp');
+    expect(html).toContain('width="1200"');
+    expect(html).toContain('height="750"');
+
+    const posTextoControle = html.indexOf('Controle e balança');
+    const posFotoControle = html.indexOf('/images/perfil-controle.webp');
+    expect(posTextoControle).toBeGreaterThan(-1);
+    expect(posFotoControle).toBeGreaterThan(posTextoControle);
   });
 
   it('SecaoRastreabilidade renderiza linha do tempo vertical da caçamba de exemplo', () => {
