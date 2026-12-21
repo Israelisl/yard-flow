@@ -17,6 +17,11 @@ const ITENS_NAV = [
   { href: '/consulta', label: 'Consulta' },
 ];
 
+const ITENS_NAV_ADMIN = [
+  { href: '/usuarios', label: 'Usuários' },
+  { href: '/configuracoes', label: 'Configurações' },
+];
+
 export function AppShell({ usuario, children }: { usuario: Usuario; children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -44,7 +49,7 @@ export function AppShell({ usuario, children }: { usuario: Usuario; children: Re
         </div>
 
         <nav className="nav-links" aria-label="Navegação principal">
-          {ITENS_NAV.map((item) => {
+          {(usuario.perfil === 'ADMIN' ? [...ITENS_NAV, ...ITENS_NAV_ADMIN] : ITENS_NAV).map((item) => {
             const ativo =
               item.href === '/'
                 ? pathname === '/'
