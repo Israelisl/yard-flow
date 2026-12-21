@@ -1,6 +1,8 @@
-import { Body, Controller, HttpCode, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
 import { ApiBadRequestResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import type { UsuarioAutenticado } from '../auth/auth.types';
 import { ConsultaIaService } from './consulta-ia.service';
 import { PerguntaConsultaDto } from './dto/pergunta-consulta.dto';
 
@@ -9,6 +11,12 @@ import { PerguntaConsultaDto } from './dto/pergunta-consulta.dto';
 @Controller('consulta-ia')
 export class ConsultaIaController {
   constructor(private readonly service: ConsultaIaService) {}
+
+  @Get('catalogo')
+  @ApiOperation({ summary: 'Lista as perguntas prontas disponíveis para o perfil do usuário' })
+  catalogo(@CurrentUser() usuario: UsuarioAutenticado) {
+    return this.service.listarCatalogo(usuario);
+  }
 
   @Post()
   @HttpCode(200)
@@ -20,7 +28,7 @@ export class ConsultaIaController {
   })
   @ApiOkResponse({ description: 'Resposta baseada nos dados reais consultados' })
   @ApiBadRequestResponse({ description: 'Pergunta ausente, curta/longa demais ou campo desconhecido' })
-  perguntar(@Body() dto: PerguntaConsultaDto) {
-    return this.service.responder(dto.pergunta);
+  perguntar(@Body() dto: PerguntaConsultaDto, @CurrentUser() usuario: UsuarioAutenticado) {
+    return this.service.responder(dto.pergunta, usuario);
   }
 }
