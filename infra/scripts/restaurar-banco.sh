@@ -52,10 +52,14 @@ age -d -i "${BACKUP_AGE_IDENTITY_FILE}" "${ARQUIVO_AGE}" \
 
 if [[ -n "${RECOVERY_TARGET_TIME:-}" ]]; then
   : "${WAL_ARCHIVE_DIR:?Para PITR, informe WAL_ARCHIVE_DIR com os arquivos WAL}"
+  if [[ "${WAL_ARCHIVE_DIR}" == *"'"* || "${WAL_ARCHIVE_DIR}" == *'"'* ]]; then
+    echo "[restauracao] WAL_ARCHIVE_DIR não pode conter aspas simples ou duplas." >&2
+    exit 1
+  fi
   echo "[restauracao] configurando PITR até ${RECOVERY_TARGET_TIME}"
   touch "${DESTINO_PGDATA}/recovery.signal"
   {
-    echo "restore_command = 'cp ${WAL_ARCHIVE_DIR}/%f %p'"
+    echo "restore_command = 'cp \"${WAL_ARCHIVE_DIR}/%f\" \"%p\"'"
     echo "recovery_target_time = '${RECOVERY_TARGET_TIME}'"
     echo "recovery_target_action = 'promote'"
   } >> "${DESTINO_PGDATA}/postgresql.auto.conf"
