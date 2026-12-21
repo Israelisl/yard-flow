@@ -151,9 +151,9 @@ export default function CacambasPage() {
                       </div>
                     </td>
                     <td>
-                      {c.subcontratada ? `${VOCABULARIO.unidadeExterna}: ${c.subcontratada.nome}` : (c.local?.nome ?? '—')}
+                      {c.subcontratada ? `${VOCABULARIO.unidadeExterna}: ${c.subcontratada.nome}` : (c.local?.nome ?? '-')}
                     </td>
-                    <td>{c.materialAtual?.nome ?? '—'}</td>
+                    <td>{c.materialAtual?.nome ?? '-'}</td>
                     <td className="mono">{formatarKgPtBr(c.taraPadraoKg)}</td>
                     <td>
                       <Link href={`/movimentacoes?cacambaId=${c.id}`} className="btn-secondary">
