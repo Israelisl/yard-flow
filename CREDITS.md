@@ -17,4 +17,4 @@
 - SVGs de marca em `frontend/public/brand/`, `frontend/src/app/icon.svg` e `frontend/src/components/YardFlowMarca.tsx`: originais do projeto Yard Flow.
 
 ## Tipografia
-- Fontes `Big Shoulders`, `IBM Plex Sans` e `JetBrains Mono`: carregadas via `next/font/google`.
+- Fontes `Big Shoulders`, `IBM Plex Sans` e `JetBrains Mono` (SIL Open Font License 1.1): arquivos `.woff2` versionados localmente em `frontend/src/app/fonts/` via `next/font/local`, com textos das licenças em `frontend/src/app/fonts/licenses/`.
