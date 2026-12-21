@@ -1,0 +1,135 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { criarAppDeTeste } from '../../test-utils/app-teste';
+import { abrirBancoDeTeste } from '../../test-utils/banco-teste';
+import { mainMigrar } from '../migrar';
+import { ROLE_MANUTENCAO, ROLE_RUNTIME, urlComoRole } from '../roles';
+import { auditoria } from '../schema';
+import { mainFaxinaSessoes } from './faxina-sessoes';
+import { mainProvisionarEmpresa } from './provisionar-empresa';
+import { mainReativarEmpresa } from './reativar-empresa';
+import { mainRedefinirAdmin } from './redefinir-admin';
+import { mainRoles } from './roles';
+import { mainSuporteDono } from './suporte-dono';
+import { mainSuspenderEmpresa } from './suspender-empresa';
+
+const SENHA_APP = 'app_cli_int_2026';
+const SENHA_MANUT = 'manut_cli_int_2026';
+
+describe('CLIs compiladas de banco (integração ponta a ponta)', () => {
+  let banco: Awaited<ReturnType<typeof abrirBancoDeTeste>>;
+
+  beforeAll(async () => {
+    banco = await abrirBancoDeTeste();
+  });
+
+  beforeEach(async () => {
+    await banco.limpar();
+  });
+
+  afterAll(async () => {
+    await banco?.encerrar();
+  });
+
+  it('cria roles, migra, provisiona empresa, autentica via yard_flow_app e executa suspensão/reativação/reset/faxina/suporte sem vazar senha temporária na auditoria', async () => {
+    const envAdmin = {
+      DATABASE_URL_MIGRACAO: banco.url,
+      SENHA_ROLE_APP: SENHA_APP,
+      SENHA_ROLE_MANUTENCAO: SENHA_MANUT,
+    };
+
+    await mainRoles([], envAdmin);
+    await mainMigrar([], envAdmin);
+
+    const linhasProv: string[] = [];
+    await mainProvisionarEmpresa(
+      [
+        '--codigo',
+        'cli-demo',
+        '--nome',
+        'Empresa CLI Demo',
+        '--admin-nome',
+        'Admin CLI',
+        '--admin-email',
+        'admin@cli.local',
+        '--limite-usuarios',
+        '15',
+      ],
+      envAdmin,
+      (l) => linhasProv.push(l),
+    );
+
+    const linhaSenha = linhasProv.find((l) => l.includes('Senha temporária'));
+    const senhaTemp = linhaSenha?.split(': ').at(-1)?.trim() ?? '';
+    expect(senhaTemp.length).toBeGreaterThanOrEqual(12);
+
+    // Senha temporária nunca aparece em auditoria
+    const aud1 = await banco.db.select().from(auditoria);
+    expect(JSON.stringify(aud1)).not.toContain(senhaTemp);
+
+    // Login real usando role yard_flow_app
+    const urlRuntime = urlComoRole(banco.url, ROLE_RUNTIME, SENHA_APP);
+    const { app, base } = await criarAppDeTeste(urlRuntime);
+    try {
+      const login = await fetch(`${base}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ codigoEmpresa: 'cli-demo', email: 'admin@cli.local', senha: senhaTemp }),
+      });
+      expect(login.status).toBe(200);
+    } finally {
+      await app.close();
+    }
+
+    const linhasSusp: string[] = [];
+    await mainSuspenderEmpresa(
+      ['--codigo', 'cli-demo', '--motivo', 'Teste de suspensão via CLI', '--confirmacao', 'SUSPENDER:cli-demo'],
+      envAdmin,
+      (l) => linhasSusp.push(l),
+    );
+    expect(linhasSusp[0]).toContain('Empresa suspensa');
+
+    const linhasReat: string[] = [];
+    await mainReativarEmpresa(['--codigo', 'cli-demo', '--motivo', 'Teste de reativação via CLI'], envAdmin, (l) =>
+      linhasReat.push(l),
+    );
+    expect(linhasReat[0]).toContain('ATIVA');
+
+    const linhasReset: string[] = [];
+    await mainRedefinirAdmin(
+      [
+        '--codigo',
+        'cli-demo',
+        '--email',
+        'admin@cli.local',
+        '--motivo',
+        'Teste de reset via CLI',
+        '--confirmacao',
+        'REDEFINIR_ADMIN:cli-demo:admin@cli.local',
+        '--resetar-mfa',
+      ],
+      envAdmin,
+      (l) => linhasReset.push(l),
+    );
+    const novaSenha =
+      linhasReset
+        .find((l) => l.includes('Nova senha temporária'))
+        ?.split(': ')
+        .at(-1)
+        ?.trim() ?? '';
+    expect(novaSenha.length).toBeGreaterThanOrEqual(12);
+    expect(JSON.stringify(await banco.db.select().from(auditoria))).not.toContain(novaSenha);
+
+    const linhasFaxina: string[] = [];
+    await mainFaxinaSessoes(
+      ['--dias', '30', '--lote', '100'],
+      { DATABASE_URL_MANUTENCAO: urlComoRole(banco.url, ROLE_MANUTENCAO, SENHA_MANUT) },
+      (l) => linhasFaxina.push(l),
+    );
+    expect(linhasFaxina[0]).toContain('Faxina concluída');
+
+    const linhasSuporte: string[] = [];
+    await mainSuporteDono(['--acao', 'listar'], envAdmin, (l) => linhasSuporte.push(l));
+    expect(linhasSuporte[0]).toBe('[]');
+    await expect(mainSuporteDono(['--acao', 'invalida'], envAdmin)).rejects.toThrow(/Ação inválida/);
+  });
+});
