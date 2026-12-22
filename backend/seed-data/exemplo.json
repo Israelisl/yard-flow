@@ -22,103 +22,367 @@
   "subcontratadas": ["Unidade Externa 1", "Unidade Externa 2", "Unidade Externa 3"],
   "regrasColeta": [{ "de": "Material 1", "para": "Material 1 Contaminado" }],
   "cacambas": [
-    {
-      "numero": "R001",
-      "tipoRecipiente": "ROLL_ON_RETA",
-      "perfilUso": "GIRO_SUBCONTRATADA",
-      "taraPadraoKg": 2400,
-      "proprietario": "Transportadora A",
-      "local": "Pátio Vazias",
-      "statusCarga": "VAZIA"
+    { "numero": "R001", "tipoRecipiente": "ROLL_ON_RETA", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 2400, "proprietario": "Transportadora A", "local": "Pátio Vazias", "statusCarga": "VAZIA" },
+    { "numero": "R002", "tipoRecipiente": "ROLL_ON_ECOLOGICA", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 2550, "proprietario": "Transportadora A", "local": "Pátio Vazias", "statusCarga": "VAZIA" },
+    { "numero": "P001", "tipoRecipiente": "POLI_CONVENCIONAL", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 920, "proprietario": "Transportadora B", "local": "Pátio Vazias", "statusCarga": "VAZIA" },
+    { "numero": "R003", "tipoRecipiente": "ROLL_ON_RETA", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 2450, "proprietario": "Transportadora A", "subcontratada": "Unidade Externa 1", "materialAtual": "Material 1", "statusCarga": "EM_ENCHIMENTO",
+      "historico": [
+        { "dias": 18, "op": "SAIDA_VAZIA", "subcontratada": "Unidade Externa 1", "material": "Material 1", "motorista": "Motorista 1" }
+      ]
     },
-    {
-      "numero": "R002",
-      "tipoRecipiente": "ROLL_ON_ECOLOGICA",
-      "perfilUso": "GIRO_SUBCONTRATADA",
-      "taraPadraoKg": 2550,
-      "proprietario": "Transportadora A",
-      "local": "Pátio Vazias",
-      "statusCarga": "VAZIA"
+    { "numero": "R004", "tipoRecipiente": "ROLL_ON_RETA", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 2480, "proprietario": "Transportadora A", "subcontratada": "Unidade Externa 1", "materialAtual": "Material 2", "statusCarga": "EM_ENCHIMENTO",
+      "historico": [
+        { "dias": 9, "op": "SAIDA_VAZIA", "subcontratada": "Unidade Externa 1", "material": "Material 2", "motorista": "Motorista 2" }
+      ]
     },
-    {
-      "numero": "P001",
-      "tipoRecipiente": "POLI_CONVENCIONAL",
-      "perfilUso": "GIRO_SUBCONTRATADA",
-      "taraPadraoKg": 920,
-      "proprietario": "Transportadora B",
-      "local": "Pátio Vazias",
-      "statusCarga": "VAZIA"
+    { "numero": "P002", "tipoRecipiente": "POLI_ECOLOGICA", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 980, "proprietario": "Transportadora B", "subcontratada": "Unidade Externa 2", "materialAtual": "Material 3", "statusCarga": "EM_ENCHIMENTO",
+      "historico": [
+        { "dias": 27, "op": "SAIDA_VAZIA", "subcontratada": "Unidade Externa 2", "material": "Material 3", "motorista": "Motorista 3" }
+      ]
     },
-    {
-      "numero": "R003",
-      "tipoRecipiente": "ROLL_ON_RETA",
-      "perfilUso": "GIRO_SUBCONTRATADA",
-      "taraPadraoKg": 2450,
-      "proprietario": "Transportadora A",
-      "subcontratada": "Unidade Externa 1",
-      "materialAtual": "Material 1",
-      "statusCarga": "EM_ENCHIMENTO"
+    { "numero": "R005", "tipoRecipiente": "ROLL_ON_RETA", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 2500, "proprietario": "Transportadora A", "subcontratada": "Unidade Externa 3", "materialAtual": "Material 1", "statusCarga": "EM_ENCHIMENTO",
+      "historico": [
+        { "dias": 4, "op": "SAIDA_VAZIA", "subcontratada": "Unidade Externa 3", "material": "Material 1", "motorista": "Motorista 4" }
+      ]
     },
-    {
-      "numero": "R004",
-      "tipoRecipiente": "ROLL_ON_RETA",
-      "perfilUso": "GIRO_SUBCONTRATADA",
-      "taraPadraoKg": 2480,
-      "proprietario": "Transportadora A",
-      "subcontratada": "Unidade Externa 1",
-      "materialAtual": "Material 2",
-      "statusCarga": "EM_ENCHIMENTO"
+    { "numero": "R006", "tipoRecipiente": "ROLL_ON_RETA", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 2420, "proprietario": "Transportadora A", "local": "Pátio Cheias", "materialAtual": "Material 1", "statusCarga": "CHEIA_P_VENDA",
+      "historico": [
+        { "dias": 30, "op": "SAIDA_VAZIA", "subcontratada": "Unidade Externa 1", "material": "Material 1", "motorista": "Motorista 1" },
+        { "dias": 6, "op": "RETORNO_CHEIA", "local": "Pátio Cheias", "pesoBrutoKg": 10420, "numeroNf": "NF-1001", "pesoNfKg": 8030, "motorista": "Motorista 2" },
+        { "dias": 4, "op": "PROGRAMAR_COLETA", "compradora": "Compradora A", "emDias": 2 }
+      ]
     },
-    {
-      "numero": "P002",
-      "tipoRecipiente": "POLI_ECOLOGICA",
-      "perfilUso": "GIRO_SUBCONTRATADA",
-      "taraPadraoKg": 980,
-      "proprietario": "Transportadora B",
-      "subcontratada": "Unidade Externa 2",
-      "materialAtual": "Material 3",
-      "statusCarga": "EM_ENCHIMENTO"
+    { "numero": "P003", "tipoRecipiente": "POLI_CONVENCIONAL", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 950, "proprietario": "Transportadora B", "local": "Pátio Cheias", "materialAtual": "Material 3", "statusCarga": "CHEIA_P_VENDA",
+      "historico": [
+        { "dias": 26, "op": "SAIDA_VAZIA", "subcontratada": "Unidade Externa 2", "material": "Material 3", "motorista": "Motorista 3" },
+        { "dias": 8, "op": "RETORNO_CHEIA", "local": "Pátio Cheias", "pesoBrutoKg": 4120, "numeroNf": "NF-1002", "pesoNfKg": 3150, "motorista": "Motorista 4" },
+        { "dias": 5, "op": "PROGRAMAR_COLETA", "compradora": "Compradora B", "emDias": 1 }
+      ]
     },
-    {
-      "numero": "R005",
-      "tipoRecipiente": "ROLL_ON_RETA",
-      "perfilUso": "GIRO_SUBCONTRATADA",
-      "taraPadraoKg": 2500,
-      "proprietario": "Transportadora A",
-      "subcontratada": "Unidade Externa 3",
-      "materialAtual": "Material 1",
-      "statusCarga": "EM_ENCHIMENTO"
+    { "numero": "R007", "tipoRecipiente": "ROLL_ON_ECOLOGICA", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 2600, "proprietario": "Transportadora A", "local": "Pátio Cheias", "materialAtual": "Material 2", "statusCarga": "CHEIA_P_VENDA", "bloqueada": true,
+      "historico": [
+        { "dias": 33, "op": "SAIDA_VAZIA", "subcontratada": "Unidade Externa 3", "material": "Material 2", "motorista": "Motorista 1" },
+        { "dias": 5, "op": "RETORNO_CHEIA", "local": "Pátio Cheias", "pesoBrutoKg": 10940, "numeroNf": "NF-1003", "pesoNfKg": 9591, "motorista": "Motorista 2", "justificativa": "Peso da NF diferente do pesado no pátio; aguardando correção." }
+      ]
     },
-    {
-      "numero": "R006",
-      "tipoRecipiente": "ROLL_ON_RETA",
-      "perfilUso": "GIRO_SUBCONTRATADA",
-      "taraPadraoKg": 2420,
-      "proprietario": "Transportadora A",
-      "local": "Pátio Cheias",
-      "materialAtual": "Material 1",
-      "statusCarga": "CHEIA_P_VENDA"
+    { "numero": "R008", "tipoRecipiente": "ROLL_ON_RETA", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 2400, "proprietario": "Transportadora A", "local": "Pátio Vazias", "statusCarga": "VAZIA",
+      "historico": [
+        { "dias": 56, "op": "SAIDA_VAZIA", "subcontratada": "Unidade Externa 1", "material": "Material 1", "motorista": "Motorista 3" },
+        { "dias": 44, "op": "RETORNO_CHEIA", "local": "Pátio Cheias", "pesoBrutoKg": 10400, "numeroNf": "NF-1004", "pesoNfKg": 8030, "motorista": "Motorista 4" },
+        { "dias": 40, "op": "VENDA_COLETA", "material": "Material 1", "local": "Fora de Operação", "pesoBrutoKg": 10360, "motorista": "Motorista 1", "numeroNf": "NF-1005" },
+        { "dias": 36, "op": "RETORNO_COMPRADORA", "local": "Pátio Vazias", "motorista": "Motorista 2" }
+      ]
     },
-    {
-      "numero": "P003",
-      "tipoRecipiente": "POLI_CONVENCIONAL",
-      "perfilUso": "GIRO_SUBCONTRATADA",
-      "taraPadraoKg": 950,
-      "proprietario": "Transportadora B",
-      "local": "Pátio Cheias",
-      "materialAtual": "Material 3",
-      "statusCarga": "CHEIA_P_VENDA"
+    { "numero": "R009", "tipoRecipiente": "ROLL_ON_ECOLOGICA", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 2580, "proprietario": "Transportadora A", "local": "Pátio Vazias", "statusCarga": "VAZIA",
+      "historico": [
+        { "dias": 53, "op": "SAIDA_VAZIA", "subcontratada": "Unidade Externa 2", "material": "Material 2", "motorista": "Motorista 3" },
+        { "dias": 41, "op": "RETORNO_CHEIA", "local": "Pátio Cheias", "pesoBrutoKg": 10750, "numeroNf": "NF-1006", "pesoNfKg": 8150, "motorista": "Motorista 4" },
+        { "dias": 37, "op": "VENDA_COLETA", "material": "Material 2", "local": "Fora de Operação", "pesoBrutoKg": 10710, "motorista": "Motorista 1", "numeroNf": "NF-1007" },
+        { "dias": 32, "op": "RETORNO_COMPRADORA", "local": "Pátio Vazias", "motorista": "Motorista 2" }
+      ]
     },
-    {
-      "numero": "R007",
-      "tipoRecipiente": "ROLL_ON_ECOLOGICA",
-      "perfilUso": "GIRO_SUBCONTRATADA",
-      "taraPadraoKg": 2600,
-      "proprietario": "Transportadora A",
-      "local": "Pátio Cheias",
-      "materialAtual": "Material 2",
-      "statusCarga": "CHEIA_P_VENDA",
-      "bloqueada": true
+    { "numero": "P004", "tipoRecipiente": "POLI_CONVENCIONAL", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 980, "proprietario": "Transportadora B", "local": "Pátio Vazias", "statusCarga": "VAZIA",
+      "historico": [
+        { "dias": 50, "op": "SAIDA_VAZIA", "subcontratada": "Unidade Externa 3", "material": "Material 3", "motorista": "Motorista 3" },
+        { "dias": 38, "op": "RETORNO_CHEIA", "local": "Pátio Cheias", "pesoBrutoKg": 4320, "numeroNf": "NF-1008", "pesoNfKg": 3370, "motorista": "Motorista 4" },
+        { "dias": 34, "op": "VENDA_COLETA", "material": "Material 3", "local": "Fora de Operação", "pesoBrutoKg": 4280, "motorista": "Motorista 1" },
+        { "dias": 31, "op": "PREENCHER_NF_VENDA", "numeroNf": "NF-1009" },
+        { "dias": 28, "op": "RETORNO_COMPRADORA", "local": "Pátio Vazias", "motorista": "Motorista 2" }
+      ]
+    },
+    { "numero": "R010", "tipoRecipiente": "ROLL_ON_RETA", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 2490, "proprietario": "Transportadora B", "local": "Pátio Vazias", "statusCarga": "VAZIA",
+      "historico": [
+        { "dias": 47, "op": "SAIDA_VAZIA", "subcontratada": "Unidade Externa 1", "material": "Material 3", "motorista": "Motorista 3" },
+        { "dias": 35, "op": "RETORNO_CHEIA", "local": "Pátio Cheias", "pesoBrutoKg": 11000, "numeroNf": "NF-1010", "pesoNfKg": 8490, "motorista": "Motorista 4" },
+        { "dias": 31, "op": "VENDA_COLETA", "material": "Material 3", "local": "Fora de Operação", "pesoBrutoKg": 10960, "motorista": "Motorista 1" },
+        { "dias": 28, "op": "PREENCHER_NF_VENDA", "numeroNf": "NF-1011" },
+        { "dias": 24, "op": "RETORNO_COMPRADORA", "local": "Pátio Vazias", "motorista": "Motorista 2" }
+      ]
+    },
+    { "numero": "P005", "tipoRecipiente": "POLI_ECOLOGICA", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 1100, "proprietario": "Transportadora B", "local": "Pátio Vazias", "statusCarga": "VAZIA",
+      "historico": [
+        { "dias": 44, "op": "SAIDA_VAZIA", "subcontratada": "Unidade Externa 2", "material": "Material 3", "motorista": "Motorista 3" },
+        { "dias": 32, "op": "RETORNO_CHEIA", "local": "Pátio Cheias", "pesoBrutoKg": 4780, "numeroNf": "NF-1012", "pesoNfKg": 3710, "motorista": "Motorista 4" },
+        { "dias": 28, "op": "VENDA_COLETA", "material": "Material 3", "local": "Fora de Operação", "pesoBrutoKg": 4740, "motorista": "Motorista 1" },
+        { "dias": 20, "op": "RETORNO_COMPRADORA", "local": "Pátio Vazias", "motorista": "Motorista 2" }
+      ]
+    },
+    { "numero": "R011", "tipoRecipiente": "ROLL_ON_RETA", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 2400, "proprietario": "Transportadora A", "local": "Pátio Vazias", "statusCarga": "VAZIA",
+      "historico": [
+        { "dias": 7, "op": "SAIDA_VAZIA", "subcontratada": "Unidade Externa 2", "material": "Material 2", "motorista": "Motorista 3" },
+        { "dias": 6, "op": "ESTORNO", "justificativa": "Saída lançada na caçamba errada." }
+      ]
+    },
+    { "numero": "R012", "tipoRecipiente": "ROLL_ON_ECOLOGICA", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 2580, "proprietario": "Transportadora A", "local": "Pátio Vazias", "statusCarga": "VAZIA" },
+    { "numero": "P006", "tipoRecipiente": "POLI_CONVENCIONAL", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 980, "proprietario": "Transportadora B", "local": "Pátio Vazias", "statusCarga": "VAZIA" },
+    { "numero": "R013", "tipoRecipiente": "ROLL_ON_RETA", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 2490, "proprietario": "Transportadora A", "local": "Pátio Vazias", "statusCarga": "VAZIA" },
+    { "numero": "P007", "tipoRecipiente": "POLI_ECOLOGICA", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 1100, "proprietario": "Transportadora B", "local": "Pátio Vazias", "statusCarga": "VAZIA" },
+    { "numero": "R014", "tipoRecipiente": "ROLL_ON_RETA", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 2400, "proprietario": "Transportadora A", "local": "Pátio Vazias", "statusCarga": "VAZIA" },
+    { "numero": "R015", "tipoRecipiente": "ROLL_ON_ECOLOGICA", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 2580, "proprietario": "Transportadora B", "local": "Pátio Vazias", "statusCarga": "VAZIA" },
+    { "numero": "R016", "tipoRecipiente": "ROLL_ON_RETA", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 2400, "proprietario": "Transportadora A", "subcontratada": "Unidade Externa 1", "materialAtual": "Material 1", "statusCarga": "EM_ENCHIMENTO",
+      "historico": [
+        { "dias": 2, "op": "SAIDA_VAZIA", "subcontratada": "Unidade Externa 1", "material": "Material 1", "motorista": "Motorista 4" }
+      ]
+    },
+    { "numero": "R017", "tipoRecipiente": "ROLL_ON_ECOLOGICA", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 2580, "proprietario": "Transportadora A", "subcontratada": "Unidade Externa 1", "materialAtual": "Material 2", "statusCarga": "EM_ENCHIMENTO",
+      "historico": [
+        { "dias": 5, "op": "SAIDA_VAZIA", "subcontratada": "Unidade Externa 1", "material": "Material 2", "motorista": "Motorista 1" }
+      ]
+    },
+    { "numero": "P008", "tipoRecipiente": "POLI_CONVENCIONAL", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 980, "proprietario": "Transportadora B", "subcontratada": "Unidade Externa 1", "materialAtual": "Material 3", "statusCarga": "EM_ENCHIMENTO",
+      "historico": [
+        { "dias": 8, "op": "SAIDA_VAZIA", "subcontratada": "Unidade Externa 1", "material": "Material 3", "motorista": "Motorista 2" }
+      ]
+    },
+    { "numero": "R018", "tipoRecipiente": "ROLL_ON_RETA", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 2490, "proprietario": "Transportadora B", "subcontratada": "Unidade Externa 1", "materialAtual": "Material 3", "statusCarga": "EM_ENCHIMENTO",
+      "historico": [
+        { "dias": 11, "op": "SAIDA_VAZIA", "subcontratada": "Unidade Externa 1", "material": "Material 3", "motorista": "Motorista 3" }
+      ]
+    },
+    { "numero": "P009", "tipoRecipiente": "POLI_ECOLOGICA", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 1100, "proprietario": "Transportadora B", "subcontratada": "Unidade Externa 1", "materialAtual": "Material 3", "statusCarga": "EM_ENCHIMENTO",
+      "historico": [
+        { "dias": 14, "op": "SAIDA_VAZIA", "subcontratada": "Unidade Externa 1", "material": "Material 3", "motorista": "Motorista 4" }
+      ]
+    },
+    { "numero": "R019", "tipoRecipiente": "ROLL_ON_RETA", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 2400, "proprietario": "Transportadora A", "subcontratada": "Unidade Externa 1", "materialAtual": "Material 2", "statusCarga": "EM_ENCHIMENTO",
+      "historico": [
+        { "dias": 17, "op": "SAIDA_VAZIA", "subcontratada": "Unidade Externa 1", "material": "Material 2", "motorista": "Motorista 1" }
+      ]
+    },
+    { "numero": "R020", "tipoRecipiente": "ROLL_ON_ECOLOGICA", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 2580, "proprietario": "Transportadora A", "subcontratada": "Unidade Externa 1", "materialAtual": "Material 1", "statusCarga": "EM_ENCHIMENTO",
+      "historico": [
+        { "dias": 21, "op": "SAIDA_VAZIA", "subcontratada": "Unidade Externa 1", "material": "Material 1", "motorista": "Motorista 2" }
+      ]
+    },
+    { "numero": "P010", "tipoRecipiente": "POLI_CONVENCIONAL", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 980, "proprietario": "Transportadora B", "subcontratada": "Unidade Externa 2", "materialAtual": "Material 3", "statusCarga": "EM_ENCHIMENTO",
+      "historico": [
+        { "dias": 25, "op": "SAIDA_VAZIA", "subcontratada": "Unidade Externa 2", "material": "Material 3", "motorista": "Motorista 3" }
+      ]
+    },
+    { "numero": "R021", "tipoRecipiente": "ROLL_ON_RETA", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 2490, "proprietario": "Transportadora A", "subcontratada": "Unidade Externa 2", "materialAtual": "Material 1", "statusCarga": "EM_ENCHIMENTO",
+      "historico": [
+        { "dias": 32, "op": "SAIDA_VAZIA", "subcontratada": "Unidade Externa 2", "material": "Material 1", "motorista": "Motorista 4" }
+      ]
+    },
+    { "numero": "P011", "tipoRecipiente": "POLI_ECOLOGICA", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 1100, "proprietario": "Transportadora B", "subcontratada": "Unidade Externa 2", "materialAtual": "Material 3", "statusCarga": "EM_ENCHIMENTO",
+      "historico": [
+        { "dias": 2, "op": "SAIDA_VAZIA", "subcontratada": "Unidade Externa 2", "material": "Material 3", "motorista": "Motorista 1" }
+      ]
+    },
+    { "numero": "R022", "tipoRecipiente": "ROLL_ON_RETA", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 2400, "proprietario": "Transportadora A", "subcontratada": "Unidade Externa 2", "materialAtual": "Material 1", "statusCarga": "EM_ENCHIMENTO",
+      "historico": [
+        { "dias": 5, "op": "SAIDA_VAZIA", "subcontratada": "Unidade Externa 2", "material": "Material 1", "motorista": "Motorista 2" }
+      ]
+    },
+    { "numero": "R023", "tipoRecipiente": "ROLL_ON_ECOLOGICA", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 2580, "proprietario": "Transportadora B", "subcontratada": "Unidade Externa 2", "materialAtual": "Material 3", "statusCarga": "EM_ENCHIMENTO",
+      "historico": [
+        { "dias": 8, "op": "SAIDA_VAZIA", "subcontratada": "Unidade Externa 2", "material": "Material 3", "motorista": "Motorista 3" }
+      ]
+    },
+    { "numero": "P012", "tipoRecipiente": "POLI_CONVENCIONAL", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 980, "proprietario": "Transportadora B", "subcontratada": "Unidade Externa 2", "materialAtual": "Material 3", "statusCarga": "EM_ENCHIMENTO",
+      "historico": [
+        { "dias": 11, "op": "SAIDA_VAZIA", "subcontratada": "Unidade Externa 2", "material": "Material 3", "motorista": "Motorista 4" }
+      ]
+    },
+    { "numero": "R024", "tipoRecipiente": "ROLL_ON_RETA", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 2490, "proprietario": "Transportadora A", "subcontratada": "Unidade Externa 3", "materialAtual": "Material 2", "statusCarga": "EM_ENCHIMENTO",
+      "historico": [
+        { "dias": 14, "op": "SAIDA_VAZIA", "subcontratada": "Unidade Externa 3", "material": "Material 2", "motorista": "Motorista 1" }
+      ]
+    },
+    { "numero": "P013", "tipoRecipiente": "POLI_ECOLOGICA", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 1100, "proprietario": "Transportadora B", "subcontratada": "Unidade Externa 3", "materialAtual": "Material 3", "statusCarga": "EM_ENCHIMENTO",
+      "historico": [
+        { "dias": 17, "op": "SAIDA_VAZIA", "subcontratada": "Unidade Externa 3", "material": "Material 3", "motorista": "Motorista 2" }
+      ]
+    },
+    { "numero": "R025", "tipoRecipiente": "ROLL_ON_RETA", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 2400, "proprietario": "Transportadora B", "subcontratada": "Unidade Externa 3", "materialAtual": "Material 3", "statusCarga": "EM_ENCHIMENTO",
+      "historico": [
+        { "dias": 21, "op": "SAIDA_VAZIA", "subcontratada": "Unidade Externa 3", "material": "Material 3", "motorista": "Motorista 3" }
+      ]
+    },
+    { "numero": "R026", "tipoRecipiente": "ROLL_ON_ECOLOGICA", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 2580, "proprietario": "Transportadora A", "subcontratada": "Unidade Externa 3", "materialAtual": "Material 1", "statusCarga": "EM_ENCHIMENTO",
+      "historico": [
+        { "dias": 25, "op": "SAIDA_VAZIA", "subcontratada": "Unidade Externa 3", "material": "Material 1", "motorista": "Motorista 4" }
+      ]
+    },
+    { "numero": "P014", "tipoRecipiente": "POLI_CONVENCIONAL", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 980, "proprietario": "Transportadora B", "subcontratada": "Unidade Externa 3", "materialAtual": "Material 3", "statusCarga": "EM_ENCHIMENTO",
+      "historico": [
+        { "dias": 32, "op": "SAIDA_VAZIA", "subcontratada": "Unidade Externa 3", "material": "Material 3", "motorista": "Motorista 1" }
+      ]
+    },
+    { "numero": "R027", "tipoRecipiente": "ROLL_ON_RETA", "perfilUso": "SOMENTE_FIXA", "taraPadraoKg": 2400, "proprietario": "Transportadora A", "local": "Pátio Fixas", "materialAtual": "Material 1", "statusCarga": "EM_ENCHIMENTO",
+      "historico": [
+        { "dias": 40, "op": "MOVIMENTACAO_INTERNA", "local": "Pátio Fixas", "material": "Material 1" }
+      ]
+    },
+    { "numero": "R028", "tipoRecipiente": "ROLL_ON_ECOLOGICA", "perfilUso": "SOMENTE_FIXA", "taraPadraoKg": 2580, "proprietario": "Transportadora A", "local": "Pátio Fixas", "materialAtual": "Material 2", "statusCarga": "EM_ENCHIMENTO",
+      "historico": [
+        { "dias": 22, "op": "MOVIMENTACAO_INTERNA", "local": "Pátio Fixas", "material": "Material 2" }
+      ]
+    },
+    { "numero": "P015", "tipoRecipiente": "POLI_CONVENCIONAL", "perfilUso": "SOMENTE_FIXA", "taraPadraoKg": 980, "proprietario": "Transportadora B", "local": "Pátio Fixas", "materialAtual": "Material 3", "statusCarga": "EM_ENCHIMENTO",
+      "historico": [
+        { "dias": 13, "op": "MOVIMENTACAO_INTERNA", "local": "Pátio Fixas", "material": "Material 3" }
+      ]
+    },
+    { "numero": "R029", "tipoRecipiente": "ROLL_ON_RETA", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 2490, "proprietario": "Transportadora B", "local": "Pátio Fixas", "materialAtual": "Material 3", "statusCarga": "EM_ENCHIMENTO",
+      "historico": [
+        { "dias": 10, "op": "MOVIMENTACAO_INTERNA", "local": "Pátio Fixas", "material": "Material 3" }
+      ]
+    },
+    { "numero": "P016", "tipoRecipiente": "POLI_ECOLOGICA", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 1100, "proprietario": "Transportadora B", "local": "Pátio Fixas", "materialAtual": "Material 3", "statusCarga": "EM_ENCHIMENTO",
+      "historico": [
+        { "dias": 7, "op": "MOVIMENTACAO_INTERNA", "local": "Pátio Fixas", "material": "Material 3" }
+      ]
+    },
+    { "numero": "R030", "tipoRecipiente": "ROLL_ON_RETA", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 2400, "proprietario": "Transportadora A", "local": "Pátio Fixas", "materialAtual": "Material 2", "statusCarga": "EM_ENCHIMENTO",
+      "historico": [
+        { "dias": 4, "op": "MOVIMENTACAO_INTERNA", "local": "Pátio Fixas", "material": "Material 2" }
+      ]
+    },
+    { "numero": "R031", "tipoRecipiente": "ROLL_ON_ECOLOGICA", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 2580, "proprietario": "Transportadora A", "local": "Pátio Fixas", "materialAtual": "Material 1", "statusCarga": "EM_ENCHIMENTO",
+      "historico": [
+        { "dias": 3, "op": "MOVIMENTACAO_INTERNA", "local": "Pátio Fixas", "material": "Material 1" }
+      ]
+    },
+    { "numero": "R032", "tipoRecipiente": "ROLL_ON_RETA", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 2400, "proprietario": "Transportadora A", "local": "Pátio Misto", "materialAtual": "Material 1", "statusCarga": "EM_ENCHIMENTO",
+      "historico": [
+        { "dias": 19, "op": "MOVIMENTACAO_INTERNA", "local": "Pátio Fixas", "material": "Material 1" },
+        { "dias": 9, "op": "MOVIMENTACAO_INTERNA", "local": "Pátio Misto" }
+      ]
+    },
+    { "numero": "R033", "tipoRecipiente": "ROLL_ON_ECOLOGICA", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 2580, "proprietario": "Transportadora A", "local": "Pátio Misto", "materialAtual": "Material 2", "statusCarga": "EM_ENCHIMENTO",
+      "historico": [
+        { "dias": 15, "op": "MOVIMENTACAO_INTERNA", "local": "Pátio Fixas", "material": "Material 2" },
+        { "dias": 6, "op": "MOVIMENTACAO_INTERNA", "local": "Pátio Misto" }
+      ]
+    },
+    { "numero": "R034", "tipoRecipiente": "ROLL_ON_ECOLOGICA", "perfilUso": "SOMENTE_FIXA", "taraPadraoKg": 2550, "proprietario": "Transportadora A", "local": "Pátio Fixas", "materialAtual": "Material 2", "statusCarga": "CHEIA_P_VENDA",
+      "historico": [
+        { "dias": 50, "op": "MOVIMENTACAO_INTERNA", "local": "Pátio Fixas", "material": "Material 2" }
+      ]
+    },
+    { "numero": "R035", "tipoRecipiente": "ROLL_ON_ECOLOGICA", "perfilUso": "SOMENTE_FIXA", "taraPadraoKg": 2580, "proprietario": "Transportadora A", "local": "Pátio Fixas", "materialAtual": "Material 2", "statusCarga": "EM_ENCHIMENTO",
+      "historico": [
+        { "dias": 55, "op": "MOVIMENTACAO_INTERNA", "local": "Pátio Fixas", "material": "Material 2" },
+        { "dias": 25, "op": "VENDA_COLETA", "material": "Material 2", "local": "Fora de Operação", "pesoBrutoKg": 10710, "motorista": "Motorista 2", "numeroNf": "NF-1013" },
+        { "dias": 12, "op": "RETORNO_COMPRADORA", "substitui": "R034", "motorista": "Motorista 3" }
+      ]
+    },
+    { "numero": "R036", "tipoRecipiente": "ROLL_ON_RETA", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 2400, "proprietario": "Transportadora A", "local": "Pátio Cheias", "materialAtual": "Material 1", "statusCarga": "CHEIA_P_VENDA",
+      "historico": [
+        { "dias": 36, "op": "SAIDA_VAZIA", "subcontratada": "Unidade Externa 1", "material": "Material 1", "motorista": "Motorista 4" },
+        { "dias": 16, "op": "RETORNO_CHEIA", "local": "Pátio Cheias", "pesoBrutoKg": 10400, "numeroNf": "NF-1014", "pesoNfKg": 8030, "motorista": "Motorista 1" },
+        { "dias": 10, "op": "PROGRAMAR_COLETA", "compradora": "Compradora A", "emDias": -4 },
+        { "dias": 6, "op": "CANCELAR_COLETA" },
+        { "dias": 3, "op": "PROGRAMAR_COLETA", "compradora": "Compradora A", "emDias": 5 }
+      ]
+    },
+    { "numero": "R037", "tipoRecipiente": "ROLL_ON_ECOLOGICA", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 2580, "proprietario": "Transportadora A", "local": "Pátio Cheias", "materialAtual": "Material 2", "statusCarga": "CHEIA_P_VENDA",
+      "historico": [
+        { "dias": 33, "op": "SAIDA_VAZIA", "subcontratada": "Unidade Externa 2", "material": "Material 2", "motorista": "Motorista 2" },
+        { "dias": 14, "op": "RETORNO_CHEIA", "local": "Pátio Cheias", "pesoBrutoKg": 10750, "numeroNf": "NF-1015", "pesoNfKg": 8150, "motorista": "Motorista 3" },
+        { "dias": 2, "op": "PROGRAMAR_COLETA", "compradora": "Compradora A", "emDias": 3 }
+      ]
+    },
+    { "numero": "P017", "tipoRecipiente": "POLI_CONVENCIONAL", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 980, "proprietario": "Transportadora B", "local": "Pátio Cheias", "materialAtual": "Material 3", "statusCarga": "CHEIA_P_VENDA",
+      "historico": [
+        { "dias": 30, "op": "SAIDA_VAZIA", "subcontratada": "Unidade Externa 3", "material": "Material 3", "motorista": "Motorista 4" },
+        { "dias": 12, "op": "RETORNO_CHEIA", "local": "Pátio Cheias", "pesoBrutoKg": 4320, "numeroNf": "NF-1016", "pesoNfKg": 3370, "motorista": "Motorista 1" },
+        { "dias": 2, "op": "PROGRAMAR_COLETA", "compradora": "Compradora B", "emDias": 4 }
+      ]
+    },
+    { "numero": "R038", "tipoRecipiente": "ROLL_ON_RETA", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 2490, "proprietario": "Transportadora B", "local": "Pátio Cheias", "materialAtual": "Material 3", "statusCarga": "CHEIA_P_VENDA",
+      "historico": [
+        { "dias": 27, "op": "SAIDA_VAZIA", "subcontratada": "Unidade Externa 1", "material": "Material 3", "motorista": "Motorista 2" },
+        { "dias": 10, "op": "RETORNO_CHEIA", "local": "Pátio Cheias", "pesoBrutoKg": 11000, "numeroNf": "NF-1017", "pesoNfKg": 8490, "motorista": "Motorista 3" },
+        { "dias": 2, "op": "PROGRAMAR_COLETA", "compradora": "Compradora B", "emDias": 8 }
+      ]
+    },
+    { "numero": "P018", "tipoRecipiente": "POLI_ECOLOGICA", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 1100, "proprietario": "Transportadora B", "local": "Pátio Cheias", "materialAtual": "Material 3", "statusCarga": "CHEIA_P_VENDA",
+      "historico": [
+        { "dias": 24, "op": "SAIDA_VAZIA", "subcontratada": "Unidade Externa 2", "material": "Material 3", "motorista": "Motorista 4" },
+        { "dias": 8, "op": "RETORNO_CHEIA", "local": "Pátio Cheias", "pesoBrutoKg": 4780, "numeroNf": "NF-1018", "pesoNfKg": 3710, "motorista": "Motorista 1" }
+      ]
+    },
+    { "numero": "R039", "tipoRecipiente": "ROLL_ON_RETA", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 2400, "proprietario": "Transportadora A", "local": "Pátio Cheias", "materialAtual": "Material 2", "statusCarga": "CHEIA_P_VENDA",
+      "historico": [
+        { "dias": 21, "op": "SAIDA_VAZIA", "subcontratada": "Unidade Externa 3", "material": "Material 2", "motorista": "Motorista 2" },
+        { "dias": 6, "op": "RETORNO_CHEIA", "local": "Pátio Misto", "pesoBrutoKg": 11250, "numeroNf": "NF-1019", "pesoNfKg": 10178, "motorista": "Motorista 3", "justificativa": "Peso da NF diferente do pesado no pátio; aguardando correção." },
+        { "dias": 4, "op": "CORRECAO_NF", "pesoNfKg": 8875 },
+        { "dias": 3, "op": "MOVIMENTACAO_INTERNA", "local": "Pátio Cheias" }
+      ]
+    },
+    { "numero": "R040", "tipoRecipiente": "ROLL_ON_RETA", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 2400, "proprietario": "Transportadora A", "local": "Pátio Misto", "materialAtual": "Material 1", "statusCarga": "CHEIA_P_VENDA", "bloqueada": true,
+      "historico": [
+        { "dias": 28, "op": "SAIDA_VAZIA", "subcontratada": "Unidade Externa 1", "material": "Material 1", "motorista": "Motorista 4" },
+        { "dias": 10, "op": "RETORNO_CHEIA", "local": "Pátio Misto", "pesoBrutoKg": 10400, "numeroNf": "NF-1020", "pesoNfKg": 9200, "motorista": "Motorista 1", "justificativa": "Peso da NF diferente do pesado no pátio; aguardando correção." }
+      ]
+    },
+    { "numero": "R041", "tipoRecipiente": "ROLL_ON_ECOLOGICA", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 2580, "proprietario": "Transportadora A", "local": "Pátio Misto", "materialAtual": "Material 2", "statusCarga": "CHEIA_P_VENDA", "bloqueada": true,
+      "historico": [
+        { "dias": 25, "op": "SAIDA_VAZIA", "subcontratada": "Unidade Externa 2", "material": "Material 2", "motorista": "Motorista 2" },
+        { "dias": 7, "op": "RETORNO_CHEIA", "local": "Pátio Misto", "pesoBrutoKg": 10750, "numeroNf": "NF-1021", "pesoNfKg": 9396, "motorista": "Motorista 3", "justificativa": "Peso da NF diferente do pesado no pátio; aguardando correção." }
+      ]
+    },
+    { "numero": "P019", "tipoRecipiente": "POLI_CONVENCIONAL", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 980, "proprietario": "Transportadora B", "local": "Pátio Misto", "materialAtual": "Material 3", "statusCarga": "CHEIA_P_VENDA",
+      "historico": [
+        { "dias": 22, "op": "SAIDA_VAZIA", "subcontratada": "Unidade Externa 3", "material": "Material 3", "motorista": "Motorista 4" },
+        { "dias": 4, "op": "RETORNO_CHEIA", "local": "Pátio Misto", "pesoBrutoKg": 4320, "numeroNf": "NF-1022", "pesoNfKg": 3370, "motorista": "Motorista 1" }
+      ]
+    },
+    { "numero": "R042", "tipoRecipiente": "ROLL_ON_RETA", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 2400, "proprietario": "Transportadora A", "local": "Fora de Operação", "statusCarga": "COLETADA",
+      "historico": [
+        { "dias": 42, "op": "SAIDA_VAZIA", "subcontratada": "Unidade Externa 1", "material": "Material 1", "motorista": "Motorista 2" },
+        { "dias": 26, "op": "RETORNO_CHEIA", "local": "Pátio Cheias", "pesoBrutoKg": 10400, "numeroNf": "NF-1023", "pesoNfKg": 8030, "motorista": "Motorista 3" },
+        { "dias": 24, "op": "PROGRAMAR_COLETA", "compradora": "Compradora A", "emDias": -20 },
+        { "dias": 20, "op": "VENDA_COLETA", "material": "Material 1", "local": "Fora de Operação", "pesoBrutoKg": 10360, "motorista": "Motorista 4" },
+        { "dias": 18, "op": "PREENCHER_NF_VENDA", "numeroNf": "NF-1024" }
+      ]
+    },
+    { "numero": "R043", "tipoRecipiente": "ROLL_ON_ECOLOGICA", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 2580, "proprietario": "Transportadora A", "local": "Fora de Operação", "statusCarga": "COLETADA",
+      "historico": [
+        { "dias": 36, "op": "SAIDA_VAZIA", "subcontratada": "Unidade Externa 2", "material": "Material 2", "motorista": "Motorista 1" },
+        { "dias": 20, "op": "RETORNO_CHEIA", "local": "Pátio Cheias", "pesoBrutoKg": 10750, "numeroNf": "NF-1025", "pesoNfKg": 8150, "motorista": "Motorista 2" },
+        { "dias": 18, "op": "PROGRAMAR_COLETA", "compradora": "Compradora A", "emDias": -14 },
+        { "dias": 14, "op": "VENDA_COLETA", "material": "Material 2", "local": "Fora de Operação", "pesoBrutoKg": 10710, "motorista": "Motorista 3", "numeroNf": "NF-1026" }
+      ]
+    },
+    { "numero": "P020", "tipoRecipiente": "POLI_CONVENCIONAL", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 980, "proprietario": "Transportadora B", "local": "Fora de Operação", "statusCarga": "COLETADA",
+      "historico": [
+        { "dias": 31, "op": "SAIDA_VAZIA", "subcontratada": "Unidade Externa 3", "material": "Material 3", "motorista": "Motorista 4" },
+        { "dias": 15, "op": "RETORNO_CHEIA", "local": "Pátio Cheias", "pesoBrutoKg": 4320, "numeroNf": "NF-1027", "pesoNfKg": 3370, "motorista": "Motorista 1" },
+        { "dias": 13, "op": "PROGRAMAR_COLETA", "compradora": "Compradora B", "emDias": -9 },
+        { "dias": 9, "op": "VENDA_COLETA", "material": "Material 3", "local": "Fora de Operação", "pesoBrutoKg": 4280, "motorista": "Motorista 2" }
+      ]
+    },
+    { "numero": "R044", "tipoRecipiente": "ROLL_ON_RETA", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 2490, "proprietario": "Transportadora B", "local": "Fora de Operação", "statusCarga": "COLETADA",
+      "historico": [
+        { "dias": 28, "op": "SAIDA_VAZIA", "subcontratada": "Unidade Externa 1", "material": "Material 3", "motorista": "Motorista 3" },
+        { "dias": 12, "op": "RETORNO_CHEIA", "local": "Pátio Cheias", "pesoBrutoKg": 11000, "numeroNf": "NF-1028", "pesoNfKg": 8490, "motorista": "Motorista 4" },
+        { "dias": 10, "op": "PROGRAMAR_COLETA", "compradora": "Compradora B", "emDias": -6 },
+        { "dias": 6, "op": "VENDA_COLETA", "material": "Material 3", "local": "Fora de Operação", "pesoBrutoKg": 10960, "motorista": "Motorista 1", "numeroNf": "NF-1029" }
+      ]
+    },
+    { "numero": "P021", "tipoRecipiente": "POLI_ECOLOGICA", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 1100, "proprietario": "Transportadora B", "local": "Fora de Operação", "statusCarga": "COLETADA",
+      "historico": [
+        { "dias": 25, "op": "SAIDA_VAZIA", "subcontratada": "Unidade Externa 2", "material": "Material 3", "motorista": "Motorista 2" },
+        { "dias": 9, "op": "RETORNO_CHEIA", "local": "Pátio Cheias", "pesoBrutoKg": 4780, "numeroNf": "NF-1030", "pesoNfKg": 3710, "motorista": "Motorista 3" },
+        { "dias": 3, "op": "VENDA_COLETA", "material": "Material 3", "local": "Fora de Operação", "pesoBrutoKg": 4740, "motorista": "Motorista 4" }
+      ]
+    },
+    { "numero": "R045", "tipoRecipiente": "ROLL_ON_RETA", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 2400, "proprietario": "Transportadora A", "local": "Fora de Operação", "statusCarga": "COLETADA",
+      "historico": [
+        { "dias": 24, "op": "SAIDA_VAZIA", "subcontratada": "Unidade Externa 3", "material": "Material 2", "motorista": "Motorista 1" },
+        { "dias": 8, "op": "RETORNO_CHEIA", "local": "Pátio Cheias", "pesoBrutoKg": 11250, "numeroNf": "NF-1031", "pesoNfKg": 8830, "motorista": "Motorista 2" },
+        { "dias": 2, "op": "VENDA_COLETA", "material": "Material 2", "local": "Fora de Operação", "pesoBrutoKg": 11210, "motorista": "Motorista 3" }
+      ]
+    },
+    { "numero": "R046", "tipoRecipiente": "ROLL_ON_ECOLOGICA", "perfilUso": "GIRO_SUBCONTRATADA", "taraPadraoKg": 2580, "proprietario": "Transportadora A", "local": "Fora de Operação", "statusCarga": "COLETADA",
+      "historico": [
+        { "dias": 23, "op": "SAIDA_VAZIA", "subcontratada": "Unidade Externa 1", "material": "Material 1", "motorista": "Motorista 4" },
+        { "dias": 7, "op": "RETORNO_CHEIA", "local": "Pátio Cheias", "pesoBrutoKg": 11600, "numeroNf": "NF-1032", "pesoNfKg": 9050, "motorista": "Motorista 1" },
+        { "dias": 1, "op": "VENDA_COLETA", "material": "Material 1", "local": "Fora de Operação", "pesoBrutoKg": 11560, "motorista": "Motorista 2" }
+      ]
     }
   ]
 }
