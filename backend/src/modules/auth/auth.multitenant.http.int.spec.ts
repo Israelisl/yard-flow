@@ -136,7 +136,7 @@ describe('Autenticação multi-tenant por código da empresa (HTTP, banco de tes
       MSG_LOGIN_INVALIDO,
     );
 
-    await expect(authService.login('alfa', email, senha, '198.51.100.99')).rejects.toThrow(/Muitas tentativas/);
+    await expect(authService.login('alfa', email, senha, '198.51.100.99')).rejects.toThrow(/redefinir sua senha/);
 
     const loginBeta = await authService.login('beta', email, senha, '198.51.100.99');
     expect(loginBeta.usuario.nome).toBe('User Beta');

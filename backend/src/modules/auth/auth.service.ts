@@ -42,7 +42,8 @@ import { gerarTokenSessao, hashTokenSessao, LimitadorFalhasSessaoIp, parseTokenS
 
 export const MSG_LOGIN_INVALIDO = 'Credenciais inválidas';
 export const MSG_SESSAO_INVALIDA = 'Sessão inválida ou expirada. Faça login novamente';
-const MSG_CONTA_BLOQUEADA = 'Muitas tentativas para esta conta. Aguarde antes de tentar novamente.';
+const MSG_CONTA_BLOQUEADA =
+  'Muitas tentativas para esta conta. Aguarde até 15 minutos ou peça ao administrador para redefinir sua senha.';
 const MSG_SESSAO_IP_BLOQUEADO = 'Muitas tentativas inválidas de sessão. Aguarde antes de tentar novamente.';
 const MSG_MFA_INVALIDO = 'Código de verificação inválido.';
 const MSG_MFA_BLOQUEADO = 'Muitas tentativas inválidas de verificação. Aguarde antes de tentar novamente.';
@@ -51,7 +52,7 @@ export const EXPIRACAO_ABSOLUTA_SESSAO_MS = 12 * 60 * 60 * 1000;
 export const EXPIRACAO_INATIVIDADE_SESSAO_MS = 2 * 60 * 60 * 1000;
 export const INTERVALO_ATUALIZACAO_ULTIMO_ACESSO_MS = 60_000;
 
-const MSG_LOGIN_IP_BLOQUEADO = 'Muitas tentativas de login neste endereço. Aguarde antes de tentar novamente.';
+const MSG_LOGIN_IP_BLOQUEADO = 'Muitas tentativas de login neste endereço. Aguarde 1 minuto e tente de novo.';
 
 /** Falhas seguidas da mesma conta vindas do mesmo IP */
 const FALHAS_ORIGEM_PARA_BLOQUEIO = 5;
