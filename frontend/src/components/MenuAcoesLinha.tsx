@@ -20,9 +20,10 @@ export function MenuAcoesLinha({
 }) {
   const menuId = useId();
   const [aberto, setAberto] = useState(false);
-  const [posicao, setPosicao] = useState<{ top: number; right: number } | null>(null);
+  const [posicao, setPosicao] = useState<{ top?: string; bottom?: string; right: string } | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
+  const painelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!aberto) return;
@@ -59,9 +60,19 @@ export function MenuAcoesLinha({
   function alternar() {
     if (!aberto && btnRef.current) {
       const rect = btnRef.current.getBoundingClientRect();
+      const painel = painelRef.current;
+      let altura = 0;
+      if (painel) {
+        // escondido, o painel mede zero
+        painel.hidden = false;
+        altura = painel.offsetHeight + 4;
+        painel.hidden = true;
+      }
+      // rolar fecha o menu: abrir além da janela o deixaria inalcançável
+      const paraCima = rect.bottom + altura > window.innerHeight && rect.top >= altura;
       setPosicao({
-        top: rect.bottom + 4,
-        right: Math.max(8, window.innerWidth - rect.right),
+        ...(paraCima ? { bottom: `${window.innerHeight - rect.top + 4}px` } : { top: `${rect.bottom + 4}px` }),
+        right: `${Math.max(8, window.innerWidth - rect.right)}px`,
       });
     }
     setAberto((atual) => !atual);
@@ -87,11 +98,12 @@ export function MenuAcoesLinha({
       </button>
 
       <div
+        ref={painelRef}
         id={menuId}
         role="menu"
         className="linha-menu"
         hidden={!aberto}
-        style={posicao ? { position: 'fixed', top: `${posicao.top}px`, right: `${posicao.right}px` } : undefined}
+        style={posicao ? { position: 'fixed', top: 'auto', ...posicao } : undefined}
       >
         {itens.map((item) => {
           const classe = item.perigo ? 'linha-menu-item linha-menu-item-perigo' : 'linha-menu-item';
