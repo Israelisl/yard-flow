@@ -403,6 +403,8 @@ export class AuthService {
   }
 
   async iniciarMfa(usuario: UsuarioAutenticado) {
+    // no primeiro acesso do ADMIN a senha acabou de ser conferida; fora dele, sessão furtada não cadastra autenticador
+    if (!usuario.mfaPendente) exigirReautenticacaoRecente(usuario);
     return this.gerarSegredoPendente(usuario, (_tx, atual) => {
       if (atual.mfaAtivo) {
         throw new BadRequestException('MFA já está ativo. Use a reconfiguração com reautenticação.');

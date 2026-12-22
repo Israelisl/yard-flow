@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { garantirRolesBanco, ROLE_RUNTIME, urlComoRole } from '../../db/roles';
-import { auditoria, empresas, tentativasLogin, usuarios } from '../../db/schema';
+import { auditoria, empresas, sessoes, tentativasLogin, usuarios } from '../../db/schema';
 import { criarAppDeTeste } from '../../test-utils/app-teste';
 import { abrirBancoDeTeste } from '../../test-utils/banco-teste';
 import { MSG_LOGIN_INVALIDO } from './auth.service';
@@ -400,6 +400,24 @@ describe('Onboarding por senha temporária (72h), teto de usuários, MFA TOTP e 
       expect((await chamar('GET', '/usuarios', token)).status).toBe(200);
     });
 
+    it('quem não é obrigado a ter MFA só cadastra autenticador depois de confirmar a senha', async () => {
+      await banco.db.insert(usuarios).values({
+        tenantId,
+        nome: 'Operador',
+        email: 'op@atk.local',
+        senhaHash: await hashSenha(SENHA),
+        perfil: 'LOGISTICA',
+      });
+      const token = await entrar('op@atk.local');
+      await banco.db.update(sessoes).set({ reautenticadoEm: null });
+      const recusa = await chamar('POST', '/auth/mfa/iniciar', token);
+      expect(recusa.status).toBe(403);
+      expect(recusa.corpo.codigo).toBe('REAUTENTICACAO_OBRIGATORIA');
+
+      expect((await chamar('POST', '/auth/reautenticar', token, { senha: SENHA })).status).toBe(200);
+      expect((await chamar('POST', '/auth/mfa/iniciar', token)).status).toBe(200);
+    });
+
     it('reautenticar bloqueia após 5 senhas erradas', async () => {
       const token = await entrar();
       await ativarMfa(token);
@@ -439,6 +457,8 @@ describe('Onboarding por senha temporária (72h), teto de usuários, MFA TOTP e 
         .where(eq(usuarios.id, criado.usuario.id));
       expect((await chamar('POST', `${rota}/reset-mfa`, token)).status).toBe(200);
       expect((await chamar('GET', '/auth/me', sessaoOperador)).status).toBe(401);
+
+      expect((await chamar('POST', '/usuarios', token, { ...novo(9), nome: '   ' })).status).toBe(400);
 
       expect((await chamar('PATCH', rota, token, { ativo: false, perfil: 'AUDITOR' })).corpo).toMatchObject({
         ativo: false,
