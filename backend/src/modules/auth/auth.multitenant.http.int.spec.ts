@@ -1,10 +1,12 @@
 import type { INestApplication } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { empresas, usuarios } from '../../db/schema';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { empresas, tentativasLogin, usuarios } from '../../db/schema';
 import { criarAppDeTeste } from '../../test-utils/app-teste';
 import { abrirBancoDeTeste } from '../../test-utils/banco-teste';
 import { AuthService, MSG_LOGIN_INVALIDO } from './auth.service';
+import { chaveTentativaLogin } from './dispositivo-login';
+import { gerarSenhaTemporaria } from './mfa-totp';
 import { hashSenha } from './senha';
 
 describe('Autenticação multi-tenant por código da empresa (HTTP, banco de testes)', () => {
@@ -125,21 +127,86 @@ describe('Autenticação multi-tenant por código da empresa (HTTP, banco de tes
     }
     await expect(authService.login('alfa', email, senha, '198.51.100.200')).rejects.toThrow(/Muitas tentativas/);
 
-    // mais 15 de IPs variados (total 20) -> bloqueia alfa para IP desconhecido; beta continua entrando
-    for (let i = 0; i < 15; i++) {
-      await expect(authService.login('alfa', email, 'SenhaErrada123!', `198.51.100.${10 + i}`)).rejects.toThrow(
-        MSG_LOGIN_INVALIDO,
-      );
-    }
+    // a 20ª falha somada, de um IP qualquer, bloqueia alfa para IP desconhecido; beta continua entrando
+    await banco.db
+      .update(tentativasLogin)
+      .set({ falhas: 19 })
+      .where(eq(tentativasLogin.chaveConta, chaveTentativaLogin('alfa', email)));
+    await expect(authService.login('alfa', email, 'SenhaErrada123!', '198.51.100.10')).rejects.toThrow(
+      MSG_LOGIN_INVALIDO,
+    );
 
     await expect(authService.login('alfa', email, senha, '198.51.100.99')).rejects.toThrow(/Muitas tentativas/);
 
     const loginBeta = await authService.login('beta', email, senha, '198.51.100.99');
     expect(loginBeta.usuario.nome).toBe('User Beta');
 
+    // aparelho novo, IP novo, conta sob ataque: a senha temporária do reset entra mesmo assim
+    const temporaria = gerarSenhaTemporaria();
+    await banco.db
+      .update(usuarios)
+      .set({ senhaHash: await hashSenha(temporaria) })
+      .where(eq(usuarios.tenantId, empA.id));
+    await expect(authService.login('alfa', email, gerarSenhaTemporaria(), '198.51.100.98')).rejects.toThrow(
+      MSG_LOGIN_INVALIDO,
+    );
+    await authService.login('alfa', email, temporaria, '198.51.100.98');
+    await banco.db.update(usuarios).set({ senhaHash: hash }).where(eq(usuarios.tenantId, empA.id));
+    await banco.db.insert(tentativasLogin).values({
+      chaveConta: chaveTentativaLogin('alfa', email),
+      falhas: 20,
+      bloqueadoAte: new Date(Date.now() + 60_000),
+    });
+    await expect(authService.login('alfa', email, senha, '192.0.2.10')).rejects.toThrow(/Muitas tentativas/);
+
     // quem sabe só código e e-mail não deixa a pessoa para fora: o IP de onde ela já entrou passa e zera o bloqueio
     const loginAlfa = await authService.login('alfa', email, senha, '203.0.113.50');
     expect(loginAlfa.usuario.nome).toBe('User Alfa');
     expect((await authService.login('alfa', email, senha, '198.51.100.99')).usuario.nome).toBe('User Alfa');
+  });
+
+  it('atacante na mesma rede não tranca o navegador em que a pessoa já entrou', async () => {
+    vi.stubEnv('COFRE_CHAVE_V1', 'ab'.repeat(32));
+    try {
+      const [emp] = await banco.db
+        .insert(empresas)
+        .values({ codigo: 'rede', nome: 'Rede', estado: 'ATIVA' })
+        .returning();
+      const [email, senha] = ['pessoa@exemplo.com', 'SenhaValida12345!'];
+      const senhaHash = await hashSenha(senha);
+      await banco.db
+        .insert(usuarios)
+        .values({ tenantId: emp.id, nome: 'Pessoa', email, senhaHash, perfil: 'LOGISTICA' });
+      const entrar = async (senhaUsada: string, dispositivo?: string) => {
+        const r = await fetch(`${base}/api/auth/login`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ codigoEmpresa: 'rede', email, senha: senhaUsada, dispositivo }),
+        });
+        return { status: r.status, dispositivo: ((await r.json()) as { dispositivo?: string }).dispositivo };
+      };
+      const { dispositivo } = await entrar(senha);
+      expect(dispositivo).toBeTruthy();
+
+      // esgota as falhas e também o teto de 30 por minuto do IP
+      const ataque: number[] = [];
+      for (let i = 0; i < 32; i++) ataque.push((await entrar('SenhaErrada123!')).status);
+      expect(ataque[0]).toBe(401);
+      expect(ataque.slice(5).every((s) => s === 429)).toBe(true);
+      expect((await entrar(senha)).status).toBe(429);
+      expect((await entrar(senha, 'forjado.abc.def')).status).toBe(429);
+
+      const legitimo = await entrar(senha, dispositivo);
+      expect(legitimo.status).toBe(200);
+
+      // comprovante furtado não dá tentativas livres
+      const furtado = await Promise.all(
+        Array.from({ length: 7 }, () => entrar('SenhaErrada123!', legitimo.dispositivo)),
+      );
+      expect(furtado.filter((r) => r.status === 401)).toHaveLength(5);
+      expect(furtado.filter((r) => r.status === 429)).toHaveLength(2);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

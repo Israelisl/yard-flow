@@ -16,7 +16,9 @@ import { empresas, sessoes, tentativasLogin, usuarios } from '../../db/schema';
 import { TenantDbService, type Transacao } from '../../db/tenant-db.service';
 import { AuditoriaService } from '../auditoria/auditoria.service';
 import { UsuarioAutenticado } from './auth.types';
+import { chaveTentativaLogin, dispositivoConhecido, renovarDispositivo } from './dispositivo-login';
 import {
+  ehFormatoSenhaTemporaria,
   gerarCodigosRecuperacao,
   gerarOtpAuthUri,
   gerarSegredoTotp,
@@ -88,15 +90,8 @@ export function resumoLogEmail(email: string): string {
   return createHash('sha256').update(email.trim().toLowerCase()).digest('hex').slice(0, 12);
 }
 
-/** Chave determinística por (empresa, email) sem expor dados em claro na tabela tentativas_login. */
-export function chaveTentativaLogin(codigoEmpresa: string, email: string): string {
-  const emp = codigoEmpresa.trim().toLowerCase();
-  const em = email.trim().toLowerCase();
-  return createHash('sha256').update(`${emp}:${em}`).digest('hex');
-}
-
-const chaveTentativaOrigem = (chaveConta: string, ip: string) =>
-  createHash('sha256').update(`${chaveConta}:${ip}`).digest('hex');
+const chaveTentativaOrigem = (chaveConta: string, origem: string) =>
+  createHash('sha256').update(`${chaveConta}:${origem}`).digest('hex');
 
 @Injectable()
 export class AuthService {
@@ -113,25 +108,31 @@ export class AuthService {
     this.limitadorSessaoIp = limitadorSessaoIp ?? new LimitadorFalhasSessaoIp();
   }
 
-  async login(codigoEmpresa: string, email: string, senha: string, ip: string) {
+  async login(codigoEmpresa: string, email: string, senha: string, ip: string, dispositivos?: string) {
     const codigoNorm = codigoEmpresa.trim().toLowerCase();
     const emailNorm = email.trim().toLowerCase();
     const chaveConta = chaveTentativaLogin(codigoNorm, emailNorm);
     const contaResumo = chaveConta.slice(0, 12);
     const ipLimpo = sanitizarLogTexto(ip);
-    const chaveOrigem = chaveTentativaOrigem(chaveConta, ipLimpo);
+    // navegador em que a pessoa já entrou conta as próprias falhas, mesmo na rede de quem está atacando
+    const dispositivo = dispositivoConhecido(dispositivos, chaveConta);
+    const origem = dispositivo ? `dispositivo:${dispositivo}` : ipLimpo;
+    const chaveOrigem = chaveTentativaOrigem(chaveConta, origem);
+    // 96 bits sorteados não se adivinham: o reset de senha sempre tira do bloqueio quem está em aparelho novo
+    const ignoraBloqueio = ehFormatoSenhaTemporaria(senha);
 
-    if (this.limitadorLoginIp.estaBloqueado(ipLimpo)) {
+    if (!ignoraBloqueio && this.limitadorLoginIp.estaBloqueado(origem)) {
       this.logger.warn(formatarLogEstruturado('warn', 'auth.login_ip_bloqueado', { conta: contaResumo, ip: ipLimpo }));
       throw new HttpException(MSG_LOGIN_IP_BLOQUEADO, HttpStatus.TOO_MANY_REQUESTS);
     }
     // Conta antes de conferir a senha, para tentativas paralelas não passarem do limite; o acerto devolve
-    this.limitadorLoginIp.registrarFalha(ipLimpo);
+    this.limitadorLoginIp.registrarFalha(origem);
 
     const bloqueadas = await this.chavesBloqueadas([chaveOrigem, chaveConta]);
     if (
-      bloqueadas.has(chaveOrigem) ||
-      (bloqueadas.has(chaveConta) && !(await this.origemConhecida(codigoNorm, emailNorm, ipLimpo)))
+      !ignoraBloqueio &&
+      (bloqueadas.has(chaveOrigem) ||
+        (bloqueadas.has(chaveConta) && !dispositivo && !(await this.origemConhecida(codigoNorm, emailNorm, ipLimpo))))
     ) {
       this.logger.warn(formatarLogEstruturado('warn', 'auth.conta_bloqueada', { conta: contaResumo, ip: ipLimpo }));
       throw new HttpException(MSG_CONTA_BLOQUEADA, HttpStatus.TOO_MANY_REQUESTS);
@@ -177,7 +178,7 @@ export class AuthService {
       throw new UnauthorizedException(MSG_LOGIN_INVALIDO);
     }
 
-    this.limitadorLoginIp.desfazerFalha(ipLimpo);
+    this.limitadorLoginIp.desfazerFalha(origem);
     await this.limparFalhasLogin(chaveOrigem, chaveConta);
 
     const resposta = await this.tenantDb.emTransacao(async (tx) => {
@@ -188,7 +189,7 @@ export class AuthService {
     }, empresa.id);
 
     this.logger.log(formatarLogEstruturado('info', 'auth.login_ok', { usuarioId: usuario.id, ip: ipLimpo }));
-    return resposta;
+    return { ...resposta, dispositivo: renovarDispositivo(dispositivos, chaveConta) };
   }
 
   async validarToken(token: string, ip = 'desconhecido'): Promise<UsuarioAutenticado> {

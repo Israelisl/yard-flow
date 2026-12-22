@@ -5,7 +5,12 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import PrivacidadePage from '@/app/privacidade/page';
 import TermosPage from '@/app/termos/page';
-import { NOME_COOKIE_SESSAO_DEV, NOME_COOKIE_SESSAO_HOST } from './api-client';
+import {
+  NOME_COOKIE_DISPOSITIVO_DEV,
+  NOME_COOKIE_DISPOSITIVO_HOST,
+  NOME_COOKIE_SESSAO_DEV,
+  NOME_COOKIE_SESSAO_HOST,
+} from './api-client';
 import { REGISTRO_COOKIES_E_STORAGE } from './registro-cookies-storage';
 
 function listarArquivosProducao(dir: string): string[] {
@@ -42,6 +47,8 @@ describe('Inventário de cookies/storage e páginas legais (/privacidade e /term
 
     expect(chavesCookiesRegistradas.has(NOME_COOKIE_SESSAO_HOST)).toBe(true);
     expect(chavesCookiesRegistradas.has(NOME_COOKIE_SESSAO_DEV)).toBe(true);
+    expect(chavesCookiesRegistradas.has(NOME_COOKIE_DISPOSITIVO_HOST)).toBe(true);
+    expect(chavesCookiesRegistradas.has(NOME_COOKIE_DISPOSITIVO_DEV)).toBe(true);
 
     const arquivos = listarArquivosProducao(join(process.cwd(), 'src'));
 
@@ -70,7 +77,7 @@ describe('Inventário de cookies/storage e páginas legais (/privacidade e /term
       let mCookie: RegExpExecArray | null;
       while ((mCookie = regexCookie.exec(conteudo)) !== null) {
         const expr = mCookie[1].trim();
-        if (expr === 'nomeCookieSessao()' || expr === 'nomeCookie') continue;
+        if (['nomeCookieSessao()', 'nomeCookie', 'nomeCookieDispositivo()'].includes(expr)) continue;
         const literal = expr.match(/^['"]([^'"]+)['"]$/)?.[1] ?? constantes[expr];
         expect(
           literal && chavesCookiesRegistradas.has(literal),

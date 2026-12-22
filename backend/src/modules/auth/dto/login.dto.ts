@@ -1,6 +1,6 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsEmail, IsNotEmpty, IsString, Matches, MaxLength } from 'class-validator';
+import { IsEmail, IsNotEmpty, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
 
 export class LoginDto {
   @ApiProperty({ example: 'demo' })
@@ -24,4 +24,10 @@ export class LoginDto {
   @IsNotEmpty({ message: 'informe a senha' })
   @MaxLength(200)
   senha: string;
+
+  @ApiPropertyOptional({ description: 'Valor de `dispositivo` devolvido no último login deste navegador' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  dispositivo?: string;
 }

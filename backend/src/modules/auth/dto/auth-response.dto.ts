@@ -22,4 +22,7 @@ export class LoginResponseDto {
 
   @ApiProperty({ type: UsuarioResponseDto })
   usuario: UsuarioResponseDto;
+
+  @ApiProperty({ required: false, description: 'Só no login: guarde e reenvie no próximo, não dá acesso sozinho' })
+  dispositivo?: string;
 }

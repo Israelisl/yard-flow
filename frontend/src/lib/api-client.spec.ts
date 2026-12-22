@@ -140,6 +140,29 @@ describe('API fora do ar ou com erro', () => {
     expect((await (await tentar()).json()).message).toContain('Credenciais inválidas');
   });
 
+  it('login reenvia o comprovante do navegador e guarda o novo só em cookie inacessível a scripts', async () => {
+    const chamada = vi
+      .fn()
+      .mockImplementation(async () => Response.json({ accessToken: 't', usuario: { id: 1 }, dispositivo: 'novo.a.b' }));
+    vi.stubGlobal('fetch', chamada);
+    const tentar = (cookie: string) =>
+      entrar(
+        requisicao('/api/sessao/login', {
+          method: 'POST',
+          headers: { origin: 'http://localhost:3001', host: 'localhost:3001', cookie },
+          body: JSON.stringify({ codigoEmpresa: 'empresa', email: 'a@exemplo.com', senha: 'senha-ficticia' }),
+        }),
+      );
+    const resposta = await tentar('yard_flow_dispositivo=antigo.a.b');
+    expect(JSON.parse(chamada.mock.calls[0][1].body).dispositivo).toBe('antigo.a.b');
+    expect(await resposta.json()).toEqual({ usuario: { id: 1 } });
+    const gravado = resposta.headers.getSetCookie().find((c) => c.startsWith('yard_flow_dispositivo='));
+    expect(gravado).toMatch(/novo\.a\.b.*HttpOnly/i);
+
+    await tentar(`yard_flow_dispositivo=${'x'.repeat(2001)}`);
+    expect(JSON.parse(chamada.mock.calls[1][1].body).dispositivo).toBeUndefined();
+  });
+
   it('corpo acima de 100 KB é recusado sem chegar à API, com ou sem content-length', async () => {
     const chamada = vi.fn().mockImplementation(async () => Response.json({ ok: true }));
     vi.stubGlobal('fetch', chamada);

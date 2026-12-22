@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { erroDeSenhaNova } from './senha';
 import {
   gerarCodigoTotp,
+  ehFormatoSenhaTemporaria,
   gerarCodigosRecuperacao,
   gerarOtpAuthUri,
   gerarSegredoTotp,
@@ -39,6 +40,8 @@ describe('mfa-totp e senha temporária', () => {
   it('gera senha temporária forte e códigos de recuperação salvos apenas como hash', () => {
     const temp = gerarSenhaTemporaria();
     expect(erroDeSenhaNova(temp)).toBeNull();
+    expect(ehFormatoSenhaTemporaria(temp)).toBe(true);
+    expect(ehFormatoSenhaTemporaria('SenhaValida12345!')).toBe(false);
 
     const { emClaro, hashes } = gerarCodigosRecuperacao(8);
     expect(emClaro).toHaveLength(8);

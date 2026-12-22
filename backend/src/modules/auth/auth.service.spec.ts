@@ -6,12 +6,12 @@ import { TenantDbService } from '../../db/tenant-db.service';
 import type { AuditoriaService } from '../auditoria/auditoria.service';
 import {
   AuthService,
-  chaveTentativaLogin,
   MSG_LOGIN_INVALIDO,
   MSG_SESSAO_INVALIDA,
   resumoLogEmail,
   sanitizarLogTexto,
 } from './auth.service';
+import { chaveTentativaLogin, dispositivoConhecido, renovarDispositivo } from './dispositivo-login';
 import { compararEmTempoConstante, erroDeSenhaNova, hashSenha } from './senha';
 import {
   gerarTokenSessao,
@@ -142,6 +142,39 @@ describe('senha e contrato do token de sessão', () => {
   });
 });
 
+describe('comprovante de navegador conhecido', () => {
+  const cofre = 'ab'.repeat(32);
+  const [ana, bia] = ['ana@exemplo.com', 'bia@exemplo.com'].map((e) => chaveTentativaLogin('demo', e));
+
+  it('vale só para a conta que entrou, convive com outras no mesmo navegador e vence', () => {
+    const deAna = renovarDispositivo(undefined, ana, 1_000, cofre)!;
+    const deAmbas = renovarDispositivo(deAna, bia, 2_000, cofre)!;
+    const id = dispositivoConhecido(deAmbas, ana, 3_000, cofre);
+    expect(id).toBeTruthy();
+    expect(dispositivoConhecido(deAmbas, bia, 3_000, cofre)).not.toBe(id);
+    expect(dispositivoConhecido(deAna, bia, 3_000, cofre)).toBeNull();
+    expect(dispositivoConhecido(deAna, ana, 181 * 86_400_000, cofre)).toBeNull();
+
+    expect(renovarDispositivo(deAmbas, ana, 4_000, cofre)!.split('~')).toHaveLength(2);
+  });
+
+  it('recusa comprovante alterado, de outra chave ou lixo, e limita quantos guarda', () => {
+    const valido = renovarDispositivo(undefined, ana, 1_000, cofre)!;
+    const [emitido, id, assinatura] = valido.split('.');
+    for (const ruim of [`${emitido}x.${id}.${assinatura}`, `${emitido}.outro.${assinatura}`, 'a.b', '~~', { a: 1 }]) {
+      expect(dispositivoConhecido(ruim, ana, 2_000, cofre)).toBeNull();
+    }
+    expect(dispositivoConhecido(valido, ana, 2_000, 'cd'.repeat(32))).toBeNull();
+    expect(dispositivoConhecido(valido, ana, 2_000, '')).toBeNull();
+
+    let muitos = '<script>~';
+    for (let i = 0; i < 30; i++) muitos = renovarDispositivo(muitos, `conta-${i}`, 1_000, cofre)!;
+    expect(muitos.split('~')).toHaveLength(20);
+    expect(muitos).not.toContain('<');
+    expect(muitos.length).toBeLessThan(2_000);
+  });
+});
+
 describe('LimitadorFalhasSessaoIp', () => {
   it('no teto de IPs descarta só o mais antigo, sem zerar os bloqueios vigentes', () => {
     const limitador = new LimitadorFalhasSessaoIp(1, 60_000);
@@ -217,10 +250,11 @@ describe('AuthService — hardening, parser sem banco e rate limit de 401 por IP
 
   it('bloqueia a conta com 429 após 20 falhas somadas de IPs diferentes', async () => {
     const warnSpy = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
-    const { db, auditoria } = criarDbFalso({ usuario: null });
+    const { db, auditoria, estado } = criarDbFalso({ usuario: null });
     const service = new AuthService(db, auditoria);
 
-    for (let i = 1; i <= 20; i++) {
+    estado.tentativas.set(chaveTentativaLogin('demo', 'alvo@exemplo.com'), { falhas: 15, bloqueadoAte: null });
+    for (let i = 16; i <= 20; i++) {
       await expect(service.login('demo', 'alvo@exemplo.com', 'errada-123456', `198.51.100.${i}`)).rejects.toThrow(
         UnauthorizedException,
       );

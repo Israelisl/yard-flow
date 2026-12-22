@@ -136,6 +136,8 @@ export function gerarSenhaTemporaria(): string {
   return `Yf#${randomBytes(12).toString('base64url')}`;
 }
 
+export const ehFormatoSenhaTemporaria = (senha: string) => /^Yf#[\w-]{16}$/.test(senha);
+
 export function normalizarCodigoRecuperacao(codigo: string): string {
   return codigo
     .trim()

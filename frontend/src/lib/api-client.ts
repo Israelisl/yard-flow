@@ -1,6 +1,11 @@
 export const NOME_COOKIE_SESSAO_DEV = 'yard_flow_session';
 export const NOME_COOKIE_SESSAO_HOST = '__Host-yard_flow_session';
 
+/** Comprovante de que alguém já entrou neste navegador; não dá acesso, só evita bloqueio causado por terceiros. */
+export const NOME_COOKIE_DISPOSITIVO_DEV = 'yard_flow_dispositivo';
+export const NOME_COOKIE_DISPOSITIVO_HOST = '__Host-yard_flow_dispositivo';
+export const VALIDADE_COOKIE_DISPOSITIVO_S = 60 * 60 * 24 * 180;
+
 export const CABECALHOS_PRIVADOS = {
   'cache-control': 'private, no-store',
   vary: 'Cookie',
@@ -20,6 +25,10 @@ export function usarCookieSeguro(env: NodeJS.ProcessEnv = process.env): boolean 
 
 export function nomeCookieSessao(seguro = usarCookieSeguro()): string {
   return seguro ? NOME_COOKIE_SESSAO_HOST : NOME_COOKIE_SESSAO_DEV;
+}
+
+export function nomeCookieDispositivo(seguro = usarCookieSeguro()): string {
+  return seguro ? NOME_COOKIE_DISPOSITIVO_HOST : NOME_COOKIE_DISPOSITIVO_DEV;
 }
 
 export function opcoesCookieSessao(seguro = usarCookieSeguro()): OpcoesCookieSessao {
