@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { obterTenantAtual } from '../../../db/tenant-db.service';
 import { validarUrlAppsScript } from './sheets-url';
 
 export const SHEETS_MIRROR_OPCOES = Symbol('SHEETS_MIRROR_OPCOES');
@@ -67,6 +68,8 @@ export class SheetsMirrorService {
     const urlBruta = this.config.get<string>('GOOGLE_APPS_SCRIPT_URL')?.trim();
     const token = this.config.get<string>('GOOGLE_WEBHOOK_TOKEN')?.trim();
     if (!urlBruta || !token) return 'IGNORADO';
+    // a planilha da env é de uma empresa só: evento de outra nunca pode ir para ela
+    if (obterTenantAtual() !== this.config.get<string>('GOOGLE_ESPELHO_EMPRESA_ID')) return 'IGNORADO';
 
     if (this.enviados.has(evento.id)) return 'DUPLICADO';
     if (agora < this.circuitoAbertoAte) return 'CIRCUITO_ABERTO';
