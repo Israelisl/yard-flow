@@ -612,7 +612,7 @@ h2 {
 }
 
 .hero-title {
-  margin: 0 0 clamp(48px, 9vh, 96px);
+  margin: 0 0 clamp(140px, 24vh, 220px);
   font-size: clamp(2.6rem, 5.2vw, 4.1rem);
   line-height: 1.12;
 }
@@ -849,6 +849,10 @@ h2 {
     display: none;
   }
 
+  .hero-title {
+    margin-bottom: var(--space-6);
+  }
+
   .summary-strip {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -895,10 +899,6 @@ h2 {
 
   .conta-menu-item {
     min-height: var(--touch-min);
-  }
-
-  .hero-title {
-    margin-bottom: var(--space-6);
   }
 
   .summary-strip {
