@@ -1,11 +1,10 @@
 import { ApiPropertyOptional, IntersectionType } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { IsBoolean, IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
+import { paraBooleano } from '../../../common/dto/entrada';
 import { IdOpcional } from '../../../common/decorators/id-opcional.decorator';
 import { PaginacaoQuery } from '../../../common/dto/paginacao.query';
 import { perfilUsoEnum, statusCargaEnum, tipoRecipienteEnum } from '../../../db/schema';
-
-const paraBooleano = ({ value }: { value: unknown }) => (value === 'true' ? true : value === 'false' ? false : value);
 
 export class ListarCacambasQuery {
   @ApiPropertyOptional({ enum: statusCargaEnum.enumValues })

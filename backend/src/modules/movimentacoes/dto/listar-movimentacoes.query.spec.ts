@@ -18,6 +18,7 @@ describe('ListarMovimentacoesQuery', () => {
       tipoOperacao: 'SAIDA_VAZIA',
       limite: '10',
       deslocamento: '20',
+      nfPendente: 'false',
     });
     expect(erros).toEqual([]);
     expect(dto).toMatchObject({
@@ -26,6 +27,7 @@ describe('ListarMovimentacoesQuery', () => {
       tipoOperacao: 'SAIDA_VAZIA',
       limite: 10,
       deslocamento: 20,
+      nfPendente: false,
     });
   });
 
@@ -35,6 +37,7 @@ describe('ListarMovimentacoesQuery', () => {
     ['cacambaId', '2147483648'],
     ['subcontratadaId', '-1'],
     ['tipoOperacao', 'INVENTADA'],
+    ['nfPendente', 'talvez'],
     ['limite', '0'],
     ['limite', '201'],
     ['limite', '1.5'],

@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional, OmitType } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
-import { IsIn, IsInt, IsISO8601, IsOptional, Matches, Max, Min } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import { IsBoolean, IsIn, IsInt, IsISO8601, IsOptional, Matches, Max, Min } from 'class-validator';
+import { paraBooleano } from '../../../common/dto/entrada';
 import { INT4_MAX } from '../../../common/dto/id-param.dto';
 import { IdOpcional } from '../../../common/decorators/id-opcional.decorator';
 import { tipoOperacaoEnum } from '../../../db/schema';
@@ -19,6 +20,12 @@ export class ListarMovimentacoesQuery {
   @IsOptional()
   @IsIn(tipoOperacaoEnum.enumValues, { message: 'tipoOperacao inválido' })
   tipoOperacao?: (typeof tipoOperacaoEnum.enumValues)[number];
+
+  @ApiPropertyOptional({ description: 'true lista só as vendas não estornadas e sem NF; false, todo o resto' })
+  @IsOptional()
+  @Transform(paraBooleano)
+  @IsBoolean({ message: 'nfPendente deve ser true ou false' })
+  nfPendente?: boolean;
 
   @ApiPropertyOptional({ minimum: 1, maximum: LIMITE_MAXIMO, default: LIMITE_PADRAO })
   @IsOptional()
