@@ -38,8 +38,6 @@ jobs:
     env:
       DATABASE_URL: postgresql://ci:ci@localhost:5432/yard_flow_ci
       DATABASE_URL_TEST: postgresql://ci:ci@localhost:5432/yard_flow_ci_test
-      JWT_SECRET: segredo-somente-para-o-ci-com-mais-de-32-caracteres
-      JWT_EXPIRES_IN: 12h
       TOLERANCIA_PESO_PERCENT: 4
 
     steps:
@@ -99,7 +97,6 @@ jobs:
           POSTGRES_ADMIN_USER: postgres
           POSTGRES_ADMIN_PASSWORD: ci
           DATABASE_URL_APP: postgresql://yard_flow_app:ci@postgres:5432/yard_flow
-          JWT_SECRET: teste
           COFRE_CHAVE_V1: teste
           CORS_ORIGINS: https://exemplo.local
           APP_PUBLIC_ORIGIN: https://exemplo.local
@@ -169,7 +166,6 @@ jobs:
             -e NODE_ENV=production \
             -e PORT=3000 \
             -e DATABASE_URL=postgresql://yard_flow_app:ci@yf-pg-ci:5432/yard_flow_ci \
-            -e JWT_SECRET=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa \
             -e CORS_ORIGINS=http://127.0.0.1:3001 \
             -e TRUST_PROXY=1 \
             -e COFRE_CHAVE_V1=$(openssl rand -hex 32) \

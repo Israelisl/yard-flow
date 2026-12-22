@@ -2,7 +2,7 @@ import '@nestjs/common'; // carrega reflect-metadata, usado pelos decorators de 
 import { describe, expect, it } from 'vitest';
 import { validateEnv } from './env.validation';
 
-const minimo = { DATABASE_URL: 'postgresql://u:s@localhost/x', JWT_SECRET: 'x'.repeat(32) };
+const minimo = { DATABASE_URL: 'postgresql://u:s@localhost/x' };
 const CHAVE = 'ab'.repeat(32);
 const SHEETS = {
   GOOGLE_APPS_SCRIPT_URL: 'https://script.google.com/macros/s/abc/exec',

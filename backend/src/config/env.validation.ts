@@ -8,7 +8,6 @@ import {
   Matches,
   Max,
   Min,
-  MinLength,
   ValidateIf,
   validateSync,
 } from 'class-validator';
@@ -41,14 +40,6 @@ class EnvironmentVariables {
     message: 'deve começar com postgresql://',
   })
   DATABASE_URL: string;
-
-  @IsString({ message: 'não foi definida' })
-  @MinLength(32, { message: 'deve ter pelo menos 32 caracteres (gere um segredo aleatório)' })
-  JWT_SECRET: string;
-
-  // ex.: 12h, 30m, 7d (número sem unidade seria lido como milissegundos)
-  @Matches(/^\d+[smhd]$/, { message: 'use número + unidade s, m, h ou d (ex.: 12h)' })
-  JWT_EXPIRES_IN: string = '12h';
 
   @IsNumber()
   @Min(0)

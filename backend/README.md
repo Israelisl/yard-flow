@@ -68,8 +68,6 @@ Copie `.env.example` para `.env`. A API recusa iniciar se uma variável obrigat�
 |---|---|---|---|
 | `DATABASE_URL` | Sim | | Conexão com o PostgreSQL (`postgresql://usuario:senha@host:porta/banco`) |
 | `DATABASE_URL_TEST` | Só para os testes | | Banco usado pelos testes de integração: mesmo servidor, com nome terminado em `_test`. Os testes apagam os dados dele; nunca aponte para o banco real |
-| `JWT_SECRET` | Sim | | Segredo de assinatura dos tokens, com pelo menos 32 caracteres |
-| `JWT_EXPIRES_IN` | Não | `12h` | Validade do token: número seguido de `s`, `m`, `h` ou `d` |
 | `TOLERANCIA_PESO_PERCENT` | Não | `4` | Divergência máxima aceita entre o peso da nota fiscal e o peso aferido, de 0 a 100. No retorno cheia, acima dela a justificativa é obrigatória e a caçamba fica bloqueada; na correção de NF, dentro dela a caçamba é liberada |
 | `PORT` | Não | `3000` | Porta da API |
 | `GOOGLE_APPS_SCRIPT_URL` | Não | | URL `https://script.google.com/macros/s/...` do espelho assíncrono no Google Sheets |

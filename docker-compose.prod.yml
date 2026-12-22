@@ -69,7 +69,6 @@ services:
       NODE_ENV: production
       PORT: 3000
       DATABASE_URL: ${DATABASE_URL_APP:?defina DATABASE_URL_APP com a role yard_flow_app}
-      JWT_SECRET: ${JWT_SECRET:?defina JWT_SECRET}
       COFRE_CHAVE_V1: ${COFRE_CHAVE_V1:?defina COFRE_CHAVE_V1}
       CORS_ORIGINS: ${CORS_ORIGINS:?defina CORS_ORIGINS}
       # Número exato de saltos confiáveis (nunca true; desligado = 0 sem proxy; conte o BFF como salto).

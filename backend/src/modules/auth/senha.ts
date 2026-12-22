@@ -32,14 +32,6 @@ export function erroDeSenhaNova(senha: string): string | null {
   return null;
 }
 
-/**
- * Impressão digital do hash da senha. Vai no token: se a senha mudar,
- * a impressão muda e todos os tokens antigos deixam de valer.
- */
-export function impressaoDaSenha(senhaHash: string): string {
-  return createHash('sha256').update(senhaHash).digest('base64url').slice(0, 16);
-}
-
 export function compararEmTempoConstante(a: string, b: string): boolean {
   const bufA = Buffer.from(a, 'utf8');
   const bufB = Buffer.from(b, 'utf8');
