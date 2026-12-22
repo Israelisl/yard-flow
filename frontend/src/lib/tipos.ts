@@ -147,6 +147,9 @@ const PERFIS_POR_ACAO: Record<AcaoOperacional, readonly PerfilUsuario[]> = {
   ESTORNO: ['ADMIN', 'CONTROLE'],
 };
 
+/** Mesmos perfis de /relatorios na API. */
+export const podeExportar = (perfil: PerfilUsuario) => perfil !== 'LOGISTICA';
+
 export function podeExecutar(perfil: PerfilUsuario, acao: AcaoOperacional): boolean {
   return PERFIS_POR_ACAO[acao].includes(perfil);
 }

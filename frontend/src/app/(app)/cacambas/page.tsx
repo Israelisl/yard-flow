@@ -4,10 +4,12 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import { AlertaOperacao, EstadoErro, EstadoVazio, SkeletonTabela } from '@/components/Estados';
+import { BotaoExportar } from '@/components/BotaoExportar';
+import { Janela } from '@/components/Janela';
 import { MenuAcoesLinha } from '@/components/MenuAcoesLinha';
 import { chamarProxyCliente, formatarKgPtBr, rotuloPerfilUso, rotuloTipoRecipiente } from '@/lib/erros-api';
 import { montarQueryCacambas, situacaoInicial } from '@/lib/filtro-cacambas';
-import type { Cacamba, ItemResumo, Usuario } from '@/lib/tipos';
+import { podeExportar, type Cacamba, type ItemResumo, type Usuario } from '@/lib/tipos';
 import { VOCABULARIO } from '@/lib/vocabulario';
 
 const ROTULO_STATUS: Record<Cacamba['statusCarga'], { texto: string; classe: string }> = {
@@ -115,18 +117,6 @@ function CacambasConteudo() {
       ativo = false;
     };
   }, [ehAdmin]);
-
-  useEffect(() => {
-    if (!modalAberto && !alvoExclusao) return;
-    function aoTeclar(e: KeyboardEvent) {
-      if (e.key === 'Escape') {
-        setModalAberto(false);
-        setAlvoExclusao(null);
-      }
-    }
-    document.addEventListener('keydown', aoTeclar);
-    return () => document.removeEventListener('keydown', aoTeclar);
-  }, [modalAberto, alvoExclusao]);
 
   function abrirNova() {
     setEditandoId(null);
@@ -236,12 +226,9 @@ function CacambasConteudo() {
           </p>
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-          <a
-            href={`/api/proxy/relatorios/cacambas.xlsx${queryFiltros}`}
-            className="btn-secondary"
-          >
-            Exportar Excel (.xlsx)
-          </a>
+          {usuario && podeExportar(usuario.perfil) ? (
+            <BotaoExportar arquivo="cacambas.xlsx" query={queryFiltros} />
+          ) : null}
           {ehAdmin ? (
             <button type="button" className="btn-primary" onClick={abrirNova}>
               + Nova caçamba
@@ -292,7 +279,7 @@ function CacambasConteudo() {
 
       {carregando ? (
         <SkeletonTabela linhas={6} />
-      ) : lista.length === 0 ? (
+      ) : lista.length === 0 && erro ? null : lista.length === 0 ? (
         <EstadoVazio
           titulo="Nenhuma caçamba encontrada"
           descricao="Ajuste os filtros de busca ou situação para ver outros resultados."
@@ -377,197 +364,177 @@ function CacambasConteudo() {
       )}
 
       {modalAberto ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={editandoId === null ? 'Nova caçamba' : 'Editar caçamba'}
-          className="modal-backdrop"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setModalAberto(false);
-          }}
-        >
-          <div className="card modal-card">
-            <div className="modal-header">
-              <h2 style={{ margin: 0, fontSize: '1.25rem' }}>
-                {editandoId === null ? 'Nova caçamba' : 'Editar caçamba'}
-              </h2>
-              <button type="button" className="btn-secondary" onClick={() => setModalAberto(false)}>
-                Fechar
-              </button>
+        <Janela rotulo={editandoId === null ? 'Nova caçamba' : 'Editar caçamba'} aoFechar={() => setModalAberto(false)}>
+          <div className="modal-header">
+            <h2 style={{ margin: 0, fontSize: '1.25rem' }}>
+              {editandoId === null ? 'Nova caçamba' : 'Editar caçamba'}
+            </h2>
+            <button type="button" className="btn-secondary" onClick={() => setModalAberto(false)}>
+              Fechar
+            </button>
+          </div>
+          {erroModal ? (
+            <div className="alert alert-danger" role="alert" style={{ marginBottom: 0 }}>
+              {erroModal}
             </div>
-            {erroModal ? (
-              <div className="alert alert-danger" role="alert" style={{ marginBottom: 0 }}>
-                {erroModal}
+          ) : null}
+          <form onSubmit={salvarCacamba} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            <div className="form-grid">
+              <div className="field">
+                <label htmlFor="cac-numero">Número</label>
+                <input
+                  id="cac-numero"
+                  type="text"
+                  required
+                  maxLength={50}
+                  placeholder="Ex.: R020"
+                  value={numero}
+                  onChange={(e) => setNumero(e.target.value)}
+                />
               </div>
-            ) : null}
-            <form onSubmit={salvarCacamba} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              <div className="field">
+                <label htmlFor="cac-tara">Tara padrão (kg)</label>
+                <input
+                  id="cac-tara"
+                  type="text"
+                  inputMode="decimal"
+                  required
+                  value={taraPadraoKg}
+                  onChange={(e) => setTaraPadraoKg(e.target.value)}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="cac-tipo">Tipo de recipiente</label>
+                <select id="cac-tipo" value={tipoRecipiente} onChange={(e) => setTipoRecipiente(e.target.value)}>
+                  {TIPOS_RECIPIENTE.map((tipo) => (
+                    <option key={tipo} value={tipo}>
+                      {rotuloTipoRecipiente(tipo)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="field">
+                <label htmlFor="cac-perfil">Perfil de uso</label>
+                <select id="cac-perfil" value={perfilUso} onChange={(e) => setPerfilUso(e.target.value)}>
+                  {PERFIS_USO.map((p) => (
+                    <option key={p} value={p}>
+                      {rotuloPerfilUso(p)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="field">
+                <label htmlFor="cac-prop">Proprietário (transportadora)</label>
+                <select
+                  id="cac-prop"
+                  required
+                  value={proprietarioId}
+                  onChange={(e) => setProprietarioId(e.target.value)}
+                >
+                  <option value="">Selecione...</option>
+                  {transportadoras.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.nome}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="field">
+                <label htmlFor="cac-mat-padrao">Material padrão (opcional)</label>
+                <select
+                  id="cac-mat-padrao"
+                  value={materialPadraoId}
+                  onChange={(e) => setMaterialPadraoId(e.target.value)}
+                >
+                  <option value="">Nenhum</option>
+                  {materiais.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.nome}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {editandoId === null ? (
               <div className="form-grid">
                 <div className="field">
-                  <label htmlFor="cac-numero">Número</label>
-                  <input
-                    id="cac-numero"
-                    type="text"
-                    required
-                    maxLength={50}
-                    placeholder="Ex.: R020"
-                    value={numero}
-                    onChange={(e) => setNumero(e.target.value)}
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor="cac-tara">Tara padrão (kg)</label>
-                  <input
-                    id="cac-tara"
-                    type="text"
-                    inputMode="decimal"
-                    required
-                    value={taraPadraoKg}
-                    onChange={(e) => setTaraPadraoKg(e.target.value)}
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor="cac-tipo">Tipo de recipiente</label>
-                  <select id="cac-tipo" value={tipoRecipiente} onChange={(e) => setTipoRecipiente(e.target.value)}>
-                    {TIPOS_RECIPIENTE.map((tipo) => (
-                      <option key={tipo} value={tipo}>
-                        {rotuloTipoRecipiente(tipo)}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="field">
-                  <label htmlFor="cac-perfil">Perfil de uso</label>
-                  <select id="cac-perfil" value={perfilUso} onChange={(e) => setPerfilUso(e.target.value)}>
-                    {PERFIS_USO.map((p) => (
-                      <option key={p} value={p}>
-                        {rotuloPerfilUso(p)}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="field">
-                  <label htmlFor="cac-prop">Proprietário (transportadora)</label>
+                  <label htmlFor="cac-onde">Onde inicia</label>
                   <select
-                    id="cac-prop"
-                    required
-                    value={proprietarioId}
-                    onChange={(e) => setProprietarioId(e.target.value)}
+                    id="cac-onde"
+                    value={ondeInicia}
+                    onChange={(e) => setOndeInicia(e.target.value as 'local' | 'unidade')}
                   >
-                    <option value="">Selecione...</option>
-                    {transportadoras.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.nome}
-                      </option>
-                    ))}
+                    <option value="local">No pátio (local)</option>
+                    <option value="unidade">Em {VOCABULARIO.unidadeExternaMin}</option>
                   </select>
                 </div>
-                <div className="field">
-                  <label htmlFor="cac-mat-padrao">Material padrão (opcional)</label>
-                  <select
-                    id="cac-mat-padrao"
-                    value={materialPadraoId}
-                    onChange={(e) => setMaterialPadraoId(e.target.value)}
-                  >
-                    <option value="">Nenhum</option>
-                    {materiais.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.nome}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              {editandoId === null ? (
-                <div className="form-grid">
+                {ondeInicia === 'local' ? (
                   <div className="field">
-                    <label htmlFor="cac-onde">Onde inicia</label>
-                    <select
-                      id="cac-onde"
-                      value={ondeInicia}
-                      onChange={(e) => setOndeInicia(e.target.value as 'local' | 'unidade')}
-                    >
-                      <option value="local">No pátio (local)</option>
-                      <option value="unidade">Em {VOCABULARIO.unidadeExternaMin}</option>
+                    <label htmlFor="cac-local">Local inicial</label>
+                    <select id="cac-local" value={localId} onChange={(e) => setLocalId(e.target.value)}>
+                      <option value="">Padrão de vazias</option>
+                      {locais.map((l) => (
+                        <option key={l.id} value={l.id}>
+                          {l.nome}
+                        </option>
+                      ))}
                     </select>
                   </div>
-                  {ondeInicia === 'local' ? (
-                    <div className="field">
-                      <label htmlFor="cac-local">Local inicial</label>
-                      <select id="cac-local" value={localId} onChange={(e) => setLocalId(e.target.value)}>
-                        <option value="">Padrão de vazias</option>
-                        {locais.map((l) => (
-                          <option key={l.id} value={l.id}>
-                            {l.nome}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  ) : (
-                    <div className="field">
-                      <label htmlFor="cac-unidade">{VOCABULARIO.unidadeExterna} inicial</label>
-                      <select
-                        id="cac-unidade"
-                        required
-                        value={subcontratadaId}
-                        onChange={(e) => setSubcontratadaId(e.target.value)}
-                      >
-                        <option value="">Selecione...</option>
-                        {unidades.map((u) => (
-                          <option key={u.id} value={u.id}>
-                            {u.nome}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-                  Para alterar local, situação ou bloqueio de uma caçamba existente, registre uma movimentação ou use
-                  Corrigir lançamento.
-                </p>
-              )}
-
-              <div className="modal-acoes">
-                <button type="button" className="btn-secondary" onClick={() => setModalAberto(false)}>
-                  Cancelar
-                </button>
-                <button type="submit" className="btn-primary" disabled={salvando}>
-                  {salvando ? 'Salvando...' : 'Salvar'}
-                </button>
+                ) : (
+                  <div className="field">
+                    <label htmlFor="cac-unidade">{VOCABULARIO.unidadeExterna} inicial</label>
+                    <select
+                      id="cac-unidade"
+                      required
+                      value={subcontratadaId}
+                      onChange={(e) => setSubcontratadaId(e.target.value)}
+                    >
+                      <option value="">Selecione...</option>
+                      {unidades.map((u) => (
+                        <option key={u.id} value={u.id}>
+                          {u.nome}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
               </div>
-            </form>
-          </div>
-        </div>
+            ) : (
+              <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+                Para alterar local, situação ou bloqueio de uma caçamba existente, registre uma movimentação ou use
+                Corrigir lançamento.
+              </p>
+            )}
+
+            <div className="modal-acoes">
+              <button type="button" className="btn-secondary" onClick={() => setModalAberto(false)}>
+                Cancelar
+              </button>
+              <button type="submit" className="btn-primary" disabled={salvando}>
+                {salvando ? 'Salvando...' : 'Salvar'}
+              </button>
+            </div>
+          </form>
+        </Janela>
       ) : null}
 
       {alvoExclusao ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Confirmar exclusão de caçamba"
-          className="modal-backdrop"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setAlvoExclusao(null);
-          }}
-        >
-          <div className="card modal-card" style={{ maxWidth: '440px' }}>
-            <h2 style={{ margin: 0, fontSize: '1.2rem' }}>Confirmar exclusão</h2>
-            <p style={{ margin: 0, color: 'var(--text-muted)' }}>
-              Deseja excluir a caçamba <strong>{alvoExclusao.numero}</strong>? Se houver movimentações ou programações
-              vinculadas, o sistema impedirá a exclusão.
-            </p>
-            <div className="modal-acoes">
-              <button type="button" className="btn-secondary" onClick={() => setAlvoExclusao(null)} disabled={excluindo}>
-                Cancelar
-              </button>
-              <button type="button" className="btn-danger" onClick={() => void confirmarExclusao()} disabled={excluindo}>
-                {excluindo ? 'Excluindo...' : 'Excluir'}
-              </button>
-            </div>
+        <Janela rotulo="Confirmar exclusão de caçamba" larguraMaxima="440px" aoFechar={() => setAlvoExclusao(null)}>
+          <h2 style={{ margin: 0, fontSize: '1.2rem' }}>Confirmar exclusão</h2>
+          <p style={{ margin: 0, color: 'var(--text-muted)' }}>
+            Deseja excluir a caçamba <strong>{alvoExclusao.numero}</strong>? Se houver movimentações ou programações
+            vinculadas, o sistema impedirá a exclusão.
+          </p>
+          <div className="modal-acoes">
+            <button type="button" className="btn-secondary" onClick={() => setAlvoExclusao(null)} disabled={excluindo}>
+              Cancelar
+            </button>
+            <button type="button" className="btn-danger" onClick={() => void confirmarExclusao()} disabled={excluindo}>
+              {excluindo ? 'Excluindo...' : 'Excluir'}
+            </button>
           </div>
-        </div>
+        </Janela>
       ) : null}
     </div>
   );

@@ -2,12 +2,14 @@
 
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { BotaoExportar } from '@/components/BotaoExportar';
 import { AlertaOperacao, EstadoErro, EstadoVazio, SkeletonTabela } from '@/components/Estados';
 import { MenuAcoesLinha, type ItemMenuAcao } from '@/components/MenuAcoesLinha';
 import {
   chamarProxyCliente,
   formatarDataPtBr,
   formatarKgPtBr,
+  hojeEmSaoPaulo,
   rotuloStatusCarga,
   rotuloTipoOperacao,
 } from '@/lib/erros-api';
@@ -15,6 +17,7 @@ import { prepararFormularioParaCorrecao, type AbaMovimentacao } from '@/lib/movi
 import { VOCABULARIO } from '@/lib/vocabulario';
 import {
   podeExecutar,
+  podeExportar,
   type AcaoOperacional,
   type AvisoApi,
   type Cacamba,
@@ -75,6 +78,8 @@ function MovimentacoesConteudo() {
   const [estornoModo, setEstornoModo] = useState<'desfazer' | 'corrigir'>('desfazer');
   const [estornoJustificativa, setEstornoJustificativa] = useState('');
   const [versao, setVersao] = useState(0);
+  const [exportarDe, setExportarDe] = useState(() => `${hojeEmSaoPaulo().slice(0, 8)}01`);
+  const [exportarAte, setExportarAte] = useState(() => hojeEmSaoPaulo());
 
   const cacambaSelecionada = cacambas.find((c) => String(c.id) === cacambaId) ?? null;
   const localDestinoSelecionado = locais.find((l) => String(l.id) === localDestinoId) ?? null;
@@ -141,6 +146,7 @@ function MovimentacoesConteudo() {
 
   const fixasVisiveis = aba === 'RETORNO_COMPRADORA' && cacambaId ? fixasSubstituiveis : [];
 
+  // o AUDITOR não lança nada: sem isto ele veria um formulário que a API sempre recusa
   const abasVisiveis = usuario ? ABAS.filter((item) => podeExecutar(usuario.perfil, item.acao)) : ABAS;
 
   async function enviarMovimentacao(e: React.FormEvent) {
@@ -330,208 +336,231 @@ function MovimentacoesConteudo() {
         <AlertaOperacao tipo={retornoOp.tipo} mensagem={retornoOp.mensagem} avisos={retornoOp.avisos} />
       ) : null}
 
-      <section ref={formRef} className="card" aria-label="Novo lançamento">
-        <div className="tabs" role="tablist" aria-label="Tipo de operação">
-          {abasVisiveis.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              role="tab"
-              aria-selected={aba === item.id}
-              className={aba === item.id ? 'btn-primary' : 'btn-secondary'}
-              onClick={() => {
-                setAba(item.id);
-                setRetornoOp(null);
-              }}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-
-        <form onSubmit={enviarMovimentacao} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          <div className="form-grid">
-            <div className="field">
-              <label htmlFor="mov-cacamba">Caçamba</label>
-              <select id="mov-cacamba" required value={cacambaId} onChange={(e) => setCacambaId(e.target.value)}>
-                <option value="">Selecione...</option>
-                {cacambas.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.numero} ({rotuloStatusCarga(c.statusCarga)}
-                    {c.bloqueada ? ' · Bloqueada' : ''})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {aba === 'SAIDA_VAZIA' ? (
-              <div className="field">
-                <label htmlFor="mov-sub">{VOCABULARIO.unidadeExterna}</label>
-                <select id="mov-sub" required value={subcontratadaId} onChange={(e) => setSubcontratadaId(e.target.value)}>
-                  <option value="">Selecione...</option>
-                  {subcontratadas.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.nome}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            ) : null}
-
-            {aba === 'SAIDA_VAZIA' || aba === 'RETORNO_CHEIA' || aba === 'VENDA_COLETA' || precisaMaterialInterna ? (
-              <div className="field">
-                <label htmlFor="mov-material">
-                  Material{' '}
-                  {aba === 'RETORNO_CHEIA'
-                    ? '(opcional, padrão: o da saída)'
-                    : precisaMaterialInterna
-                      ? '(obrigatório para baia de fixas)'
-                      : ''}
-                </label>
-                <select
-                  id="mov-material"
-                  required={aba !== 'RETORNO_CHEIA'}
-                  value={materialId}
-                  onChange={(e) => setMaterialId(e.target.value)}
-                >
-                  <option value="">Selecione...</option>
-                  {materiais.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.nome}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            ) : null}
-
-            {aba === 'RETORNO_CHEIA' || aba === 'VENDA_COLETA' ? (
-              <div className="field">
-                <label htmlFor="mov-bruto">Peso bruto (kg)</label>
-                <input
-                  id="mov-bruto"
-                  type="text"
-                  inputMode="decimal"
-                  required
-                  value={pesoBrutoKg}
-                  onChange={(e) => setPesoBrutoKg(e.target.value)}
-                />
-              </div>
-            ) : null}
-
-            {aba === 'RETORNO_CHEIA' || aba === 'CORRECAO_NF' || aba === 'VENDA_COLETA' ? (
-              <div className="field">
-                <label htmlFor="mov-nf">
-                  Número da NF {aba === 'RETORNO_CHEIA' ? '(obrigatório)' : '(opcional)'}
-                </label>
-                <input
-                  id="mov-nf"
-                  type="text"
-                  required={aba === 'RETORNO_CHEIA'}
-                  value={numeroNf}
-                  onChange={(e) => setNumeroNf(e.target.value)}
-                />
-              </div>
-            ) : null}
-
-            {aba === 'RETORNO_CHEIA' || aba === 'CORRECAO_NF' ? (
-              <div className="field">
-                <label htmlFor="mov-peso-nf">Peso líquido da NF (kg)</label>
-                <input
-                  id="mov-peso-nf"
-                  type="text"
-                  inputMode="decimal"
-                  required={aba === 'RETORNO_CHEIA'}
-                  value={pesoNfKg}
-                  onChange={(e) => setPesoNfKg(e.target.value)}
-                />
-              </div>
-            ) : null}
-
-            {aba === 'RETORNO_COMPRADORA' ? (
-              <div className="field">
-                <label htmlFor="mov-fixa">Fixa substituída (troca na baia, opcional)</label>
-                <select
-                  id="mov-fixa"
-                  value={cacambaSubstituidaId}
-                  onChange={(e) => setCacambaSubstituidaId(e.target.value)}
-                >
-                  <option value="">Volta para área de vazias</option>
-                  {fixasVisiveis.map((f) => (
-                    <option key={f.id} value={f.id}>
-                      {f.numero} ({f.local?.nome ?? 'Baia'} · {f.materialAtual?.nome ?? 'Sem material'})
-                    </option>
-                  ))}
-                </select>
-              </div>
-            ) : null}
-
-            {aba !== 'SAIDA_VAZIA' && aba !== 'CORRECAO_NF' ? (
-              <div className="field">
-                <label htmlFor="mov-local">
-                  Local de destino {aba === 'MOVIMENTACAO_INTERNA' ? '(obrigatório)' : '(opcional)'}
-                </label>
-                <select
-                  id="mov-local"
-                  required={aba === 'MOVIMENTACAO_INTERNA'}
-                  value={localDestinoId}
-                  onChange={(e) => setLocalDestinoId(e.target.value)}
-                >
-                  <option value="">Padrão do sistema</option>
-                  {locais.map((l) => (
-                    <option key={l.id} value={l.id}>
-                      {l.nome}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            ) : null}
-
-            {aba === 'RETORNO_CHEIA' || aba === 'CORRECAO_NF' ? (
-              <div className="field">
-                <label htmlFor="mov-just">Justificativa (obrigatória se houver divergência)</label>
-                <input
-                  id="mov-just"
-                  type="text"
-                  value={justificativa}
-                  onChange={(e) => setJustificativa(e.target.value)}
-                />
-              </div>
-            ) : null}
-
-            {aba !== 'CORRECAO_NF' ? (
-              <div className="field">
-                <label htmlFor="mov-motorista">Motorista (opcional)</label>
-                <input
-                  id="mov-motorista"
-                  type="text"
-                  value={motorista}
-                  onChange={(e) => setMotorista(e.target.value)}
-                />
-              </div>
-            ) : null}
-
-            <div className="field">
-              <label htmlFor="mov-obs">Observação (opcional)</label>
-              <input id="mov-obs" type="text" value={observacao} onChange={(e) => setObservacao(e.target.value)} />
-            </div>
+      {abasVisiveis.length > 0 ? (
+        <section ref={formRef} className="card" aria-label="Novo lançamento">
+          <div className="tabs" role="tablist" aria-label="Tipo de operação">
+            {abasVisiveis.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={aba === item.id}
+                className={aba === item.id ? 'btn-primary' : 'btn-secondary'}
+                onClick={() => {
+                  setAba(item.id);
+                  setRetornoOp(null);
+                }}
+              >
+                {item.label}
+              </button>
+            ))}
           </div>
 
-          <div>
-            <button type="submit" className="btn-primary" disabled={enviando}>
-              {enviando ? 'Registrando...' : 'Registrar movimentação'}
-            </button>
-          </div>
-        </form>
-      </section>
+          <form onSubmit={enviarMovimentacao} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <div className="form-grid">
+              <div className="field">
+                <label htmlFor="mov-cacamba">Caçamba</label>
+                <select id="mov-cacamba" required value={cacambaId} onChange={(e) => setCacambaId(e.target.value)}>
+                  <option value="">Selecione...</option>
+                  {cacambas.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.numero} ({rotuloStatusCarga(c.statusCarga)}
+                      {c.bloqueada ? ' · Bloqueada' : ''})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {aba === 'SAIDA_VAZIA' ? (
+                <div className="field">
+                  <label htmlFor="mov-sub">{VOCABULARIO.unidadeExterna}</label>
+                  <select id="mov-sub" required value={subcontratadaId} onChange={(e) => setSubcontratadaId(e.target.value)}>
+                    <option value="">Selecione...</option>
+                    {subcontratadas.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.nome}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : null}
+
+              {aba === 'SAIDA_VAZIA' || aba === 'RETORNO_CHEIA' || aba === 'VENDA_COLETA' || precisaMaterialInterna ? (
+                <div className="field">
+                  <label htmlFor="mov-material">
+                    Material{' '}
+                    {aba === 'RETORNO_CHEIA'
+                      ? '(opcional, padrão: o da saída)'
+                      : precisaMaterialInterna
+                        ? '(obrigatório para baia de fixas)'
+                        : ''}
+                  </label>
+                  <select
+                    id="mov-material"
+                    required={aba !== 'RETORNO_CHEIA'}
+                    value={materialId}
+                    onChange={(e) => setMaterialId(e.target.value)}
+                  >
+                    <option value="">Selecione...</option>
+                    {materiais.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.nome}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : null}
+
+              {aba === 'RETORNO_CHEIA' || aba === 'VENDA_COLETA' ? (
+                <div className="field">
+                  <label htmlFor="mov-bruto">Peso bruto (kg)</label>
+                  <input
+                    id="mov-bruto"
+                    type="text"
+                    inputMode="decimal"
+                    required
+                    value={pesoBrutoKg}
+                    onChange={(e) => setPesoBrutoKg(e.target.value)}
+                  />
+                </div>
+              ) : null}
+
+              {aba === 'RETORNO_CHEIA' || aba === 'CORRECAO_NF' || aba === 'VENDA_COLETA' ? (
+                <div className="field">
+                  <label htmlFor="mov-nf">
+                    Número da NF {aba === 'RETORNO_CHEIA' ? '(obrigatório)' : '(opcional)'}
+                  </label>
+                  <input
+                    id="mov-nf"
+                    type="text"
+                    required={aba === 'RETORNO_CHEIA'}
+                    value={numeroNf}
+                    onChange={(e) => setNumeroNf(e.target.value)}
+                  />
+                </div>
+              ) : null}
+
+              {aba === 'RETORNO_CHEIA' || aba === 'CORRECAO_NF' ? (
+                <div className="field">
+                  <label htmlFor="mov-peso-nf">Peso líquido da NF (kg)</label>
+                  <input
+                    id="mov-peso-nf"
+                    type="text"
+                    inputMode="decimal"
+                    required={aba === 'RETORNO_CHEIA'}
+                    value={pesoNfKg}
+                    onChange={(e) => setPesoNfKg(e.target.value)}
+                  />
+                </div>
+              ) : null}
+
+              {aba === 'RETORNO_COMPRADORA' ? (
+                <div className="field">
+                  <label htmlFor="mov-fixa">Fixa substituída (troca na baia, opcional)</label>
+                  <select
+                    id="mov-fixa"
+                    value={cacambaSubstituidaId}
+                    onChange={(e) => setCacambaSubstituidaId(e.target.value)}
+                  >
+                    <option value="">Volta para área de vazias</option>
+                    {fixasVisiveis.map((f) => (
+                      <option key={f.id} value={f.id}>
+                        {f.numero} ({f.local?.nome ?? 'Baia'} · {f.materialAtual?.nome ?? 'Sem material'})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : null}
+
+              {aba !== 'SAIDA_VAZIA' && aba !== 'CORRECAO_NF' ? (
+                <div className="field">
+                  <label htmlFor="mov-local">
+                    Local de destino {aba === 'MOVIMENTACAO_INTERNA' ? '(obrigatório)' : '(opcional)'}
+                  </label>
+                  <select
+                    id="mov-local"
+                    required={aba === 'MOVIMENTACAO_INTERNA'}
+                    value={localDestinoId}
+                    onChange={(e) => setLocalDestinoId(e.target.value)}
+                  >
+                    <option value="">Padrão do sistema</option>
+                    {locais.map((l) => (
+                      <option key={l.id} value={l.id}>
+                        {l.nome}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : null}
+
+              {aba === 'RETORNO_CHEIA' || aba === 'CORRECAO_NF' ? (
+                <div className="field">
+                  <label htmlFor="mov-just">Justificativa (obrigatória se houver divergência)</label>
+                  <input
+                    id="mov-just"
+                    type="text"
+                    value={justificativa}
+                    onChange={(e) => setJustificativa(e.target.value)}
+                  />
+                </div>
+              ) : null}
+
+              {aba !== 'CORRECAO_NF' ? (
+                <div className="field">
+                  <label htmlFor="mov-motorista">Motorista (opcional)</label>
+                  <input
+                    id="mov-motorista"
+                    type="text"
+                    value={motorista}
+                    onChange={(e) => setMotorista(e.target.value)}
+                  />
+                </div>
+              ) : null}
+
+              <div className="field">
+                <label htmlFor="mov-obs">Observação (opcional)</label>
+                <input id="mov-obs" type="text" value={observacao} onChange={(e) => setObservacao(e.target.value)} />
+              </div>
+            </div>
+
+            <div>
+              <button type="submit" className="btn-primary" disabled={enviando}>
+                {enviando ? 'Registrando...' : 'Registrar movimentação'}
+              </button>
+            </div>
+          </form>
+        </section>
+      ) : null}
 
       <section aria-labelledby="titulo-historico">
         <h2 id="titulo-historico" style={{ fontSize: '1.25rem', marginBottom: '12px' }}>
-          Histórico recente {filtroCacambaId ? `(caçamba #${filtroCacambaId})` : ''}
+          Histórico recente {filtroCacambaId ? `(caçamba ${cacambas.find((c) => String(c.id) === filtroCacambaId)?.numero ?? ''})` : ''}
         </h2>
+
+        {usuario && podeExportar(usuario.perfil) ? (
+          <div
+            role="group"
+            aria-label="Exportar movimentações de um período"
+            style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'end', gap: '12px', marginBottom: '16px' }}
+          >
+            <div className="field">
+              <label htmlFor="exp-de">Exportar de</label>
+              <input id="exp-de" type="date" value={exportarDe} onChange={(e) => setExportarDe(e.target.value)} />
+            </div>
+            <div className="field">
+              <label htmlFor="exp-ate">Até</label>
+              <input id="exp-ate" type="date" value={exportarAte} onChange={(e) => setExportarAte(e.target.value)} />
+            </div>
+            <BotaoExportar
+              arquivo="movimentacoes.xlsx"
+              query={`?${new URLSearchParams({ de: exportarDe, ate: exportarAte, ...(filtroCacambaId ? { cacambaId: filtroCacambaId } : {}) })}`}
+            />
+          </div>
+        ) : null}
 
         {carregando ? (
           <SkeletonTabela linhas={5} />
-        ) : historico.length === 0 ? (
+        ) : historico.length === 0 && erroCarga ? null : historico.length === 0 ? (
           <EstadoVazio
             titulo="Nenhuma movimentação registrada"
             descricao="Os lançamentos realizados aparecerão aqui em ordem da mais recente para a mais antiga."

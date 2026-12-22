@@ -201,7 +201,7 @@ export default function ProgramacoesPage() {
 
         {carregando ? (
           <SkeletonTabela linhas={4} />
-        ) : lista.length === 0 ? (
+        ) : lista.length === 0 && erro ? null : lista.length === 0 ? (
           <EstadoVazio
             titulo="Nenhuma programação encontrada"
             descricao="Nenhuma coleta cadastrada para o filtro selecionado."

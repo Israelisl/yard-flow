@@ -117,6 +117,8 @@ export function MenuAcoesLinha({
               disabled={item.desabilitado}
               onClick={() => {
                 setAberto(false);
+                // a janela que abrir devolve o foco para cá ao fechar
+                btnRef.current?.focus();
                 item.onClick?.();
               }}
             >
