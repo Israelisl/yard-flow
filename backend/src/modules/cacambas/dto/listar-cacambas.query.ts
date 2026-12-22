@@ -31,6 +31,14 @@ export class ListarCacambasQuery {
   @IdOpcional('Id da subcontratada onde a caçamba está')
   subcontratadaId?: number;
 
+  @ApiPropertyOptional({
+    enum: ['PATIO', 'UNIDADE_EXTERNA'],
+    description: 'PATIO filtra caçambas em locais do pátio; UNIDADE_EXTERNA filtra em unidades externas',
+  })
+  @IsOptional()
+  @IsIn(['PATIO', 'UNIDADE_EXTERNA'], { message: 'onde inválido' })
+  onde?: 'PATIO' | 'UNIDADE_EXTERNA';
+
   @IdOpcional('Id do material atual')
   materialId?: number;
 

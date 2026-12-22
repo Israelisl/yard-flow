@@ -100,6 +100,11 @@ export class CacambasService {
             f.proprietarioId ? eq(cacambas.proprietarioId, f.proprietarioId) : undefined,
             f.localId ? eq(cacambas.localId, f.localId) : undefined,
             f.subcontratadaId ? eq(cacambas.subcontratadaId, f.subcontratadaId) : undefined,
+            f.onde === 'PATIO'
+              ? isNotNull(cacambas.localId)
+              : f.onde === 'UNIDADE_EXTERNA'
+                ? isNotNull(cacambas.subcontratadaId)
+                : undefined,
             f.materialId ? eq(cacambas.materialAtualId, f.materialId) : undefined,
             f.semMaterial === undefined
               ? undefined
