@@ -1,5 +1,6 @@
 import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus, Logger } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import type { UsuarioAutenticado } from '../../modules/auth/auth.types';
 import { obterRequestIdAtual } from './request-context';
 import { formatarLogEstruturado } from './sanitizador-log';
 
@@ -24,6 +25,22 @@ function origemNaPilha(exception: unknown) {
 export class HttpExceptionRequestIdFilter implements ExceptionFilter {
   private readonly logger = new Logger('HttpErro');
 
+  /** Login recusado, acesso negado, validação e limite de taxa só viram alerta se deixarem linha no log. */
+  private registrarRecusa(req: Request, status: number, detalhes: Record<string, unknown> = {}) {
+    const usuario = (req as Request & { user?: UsuarioAutenticado }).user;
+    const nivel = status >= 500 ? 'error' : 'warn';
+    this.logger[nivel](
+      formatarLogEstruturado(nivel, 'http.recusado', {
+        status,
+        metodo: req.method,
+        rota: req.path,
+        ip: req.ip,
+        ...(usuario ? { usuarioId: usuario.id, tenantId: usuario.tenantId, perfil: usuario.perfil } : {}),
+        ...detalhes,
+      }),
+    );
+  }
+
   catch(exception: unknown, host: ArgumentsHost) {
     const ctx = host.switchToHttp();
     const res = ctx.getResponse<Response>();
@@ -33,6 +50,10 @@ export class HttpExceptionRequestIdFilter implements ExceptionFilter {
     if (exception instanceof HttpException) {
       const status = exception.getStatus();
       const resposta = exception.getResponse();
+      const { codigo, message } =
+        typeof resposta === 'string' ? ({} as Record<string, unknown>) : (resposta as Record<string, unknown>);
+      // as mensagens de validação citam o campo, não o valor enviado
+      this.registrarRecusa(req, status, { codigo, ...(status === 400 ? { motivo: message } : {}) });
       const corpo =
         typeof resposta === 'string'
           ? { statusCode: status, message: resposta }
@@ -48,6 +69,7 @@ export class HttpExceptionRequestIdFilter implements ExceptionFilter {
     // erros do body-parser (corpo grande ou malformado) não são HttpException, mas são culpa da requisição
     const statusCliente = (exception as { status?: unknown } | null)?.status;
     if (typeof statusCliente === 'number' && statusCliente >= 400 && statusCliente < 500) {
+      this.registrarRecusa(req, statusCliente);
       res.status(statusCliente).json({
         statusCode: statusCliente,
         message: statusCliente === 413 ? 'Corpo da requisição muito grande.' : 'Requisição inválida.',

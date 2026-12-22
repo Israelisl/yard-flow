@@ -1,4 +1,4 @@
-import { Logger, type ArgumentsHost } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Logger, type ArgumentsHost } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { HttpExceptionRequestIdFilter } from './http-exception-request-id.filter';
 import { executarComTenant } from '../../db/tenant-db.service';
@@ -85,5 +85,42 @@ describe('HttpExceptionRequestIdFilter', () => {
     expect(linha).toContain('insert into t values ($1)');
     expect(linha).not.toMatch(/Fulano|outra linha/);
     expect(JSON.stringify(json.mock.calls)).not.toContain('Failed query');
+  });
+
+  it('registra acesso negado, validação e corpo inválido com quem pediu, sem dado sensível', () => {
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const host = {
+      switchToHttp: () => ({
+        getResponse: () => ({ status: () => ({ json: vi.fn() }) }),
+        getRequest: () => ({
+          method: 'POST',
+          path: '/api/usuarios',
+          ip: '192.0.2.8',
+          user: { id: 7, tenantId: 'empresa-x', perfil: 'LOGISTICA', email: 'pessoa@exemplo.com' },
+          headers: { authorization: 'Bearer segredo-do-token' },
+          body: { senha: 'SenhaSecreta123!' },
+        }),
+      }),
+    } as unknown as ArgumentsHost;
+    const filtro = new HttpExceptionRequestIdFilter();
+    filtro.catch(new ForbiddenException({ message: 'Sem permissão', codigo: 'PERFIL_SEM_PERMISSAO' }), host);
+    filtro.catch(new BadRequestException(['perfil inválido']), host);
+    filtro.catch(Object.assign(new Error('entity too large'), { status: 413 }), host);
+
+    const texto = warn.mock.calls.map((c) => String(c[0])).join('\n');
+    const linhas = texto.split('\n').map((l) => JSON.parse(l) as Record<string, unknown>);
+    warn.mockRestore();
+    expect(linhas[0]).toMatchObject({
+      evento: 'http.recusado',
+      status: 403,
+      codigo: 'PERFIL_SEM_PERMISSAO',
+      rota: '/api/usuarios',
+      ip: '192.0.2.8',
+      usuarioId: 7,
+      tenantId: 'empresa-x',
+    });
+    expect(linhas[1]).toMatchObject({ status: 400, motivo: ['perfil inválido'] });
+    expect(linhas[2]).toMatchObject({ status: 413 });
+    expect(texto).not.toMatch(/pessoa@exemplo|segredo-do-token|SenhaSecreta/);
   });
 });
