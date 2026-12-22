@@ -489,5 +489,43 @@ describe('Onboarding por senha temporária (72h), teto de usuários, MFA TOTP e 
       expect((await chamar('PATCH', rota, token, {})).status).toBe(400);
       expect((await chamar('PATCH', `/usuarios/${(await admin()).id}`, token, { ativo: false })).status).toBe(403);
     });
+
+    it('admin edita nome e e-mail: exige senha recente, e-mail livre e só derruba sessão se o acesso mudar', async () => {
+      const token = await entrar();
+      await ativarMfa(token);
+      const criado = (
+        await chamar('POST', '/usuarios', token, { nome: 'Operador', email: 'op@atk.local', perfil: 'LOGISTICA' })
+      ).corpo as unknown as { usuario: { id: number }; senhaTemporaria: string };
+      const rota = `/usuarios/${criado.usuario.id}`;
+      const sessaoOperador = await entrar('op@atk.local', criado.senhaTemporaria);
+
+      expect((await chamar('PATCH', rota, token, { nome: '  Operador Novo ' })).corpo).toMatchObject({
+        nome: 'Operador Novo',
+        email: 'op@atk.local',
+      });
+      expect((await chamar('GET', '/auth/me', sessaoOperador)).status).toBe(200);
+
+      expect((await chamar('PATCH', rota, token, { nome: '   ', ativo: true })).status).toBe(400);
+      expect((await chamar('PATCH', rota, token, { email: 'sem-arroba' })).status).toBe(400);
+      expect((await chamar('PATCH', rota, token, { email: 'ADMIN@atk.local' })).corpo.codigo).toBe(
+        'EMAIL_JA_CADASTRADO',
+      );
+
+      expect((await chamar('PATCH', rota, token, { email: 'Novo@atk.local' })).corpo.email).toBe('novo@atk.local');
+      expect((await chamar('GET', '/auth/me', sessaoOperador)).status).toBe(401);
+      expect(await entrar('op@atk.local', criado.senhaTemporaria)).toBeUndefined();
+      expect(await entrar('novo@atk.local', criado.senhaTemporaria)).toBeTruthy();
+
+      const { itens } = (await chamar('GET', '/auditoria?acao=USUARIO_ATUALIZADO', token)).corpo as unknown as {
+        itens: { estadoNovo: object }[];
+      };
+      expect(itens.map((i) => i.estadoNovo)).toEqual([
+        { perfil: 'LOGISTICA', ativo: true, camposAlterados: ['email'] },
+        { perfil: 'LOGISTICA', ativo: true, camposAlterados: ['nome'] },
+      ]);
+
+      await banco.db.update(sessoes).set({ reautenticadoEm: new Date(Date.now() - 6 * 60_000) });
+      expect((await chamar('PATCH', rota, token, { nome: 'Outro' })).corpo.codigo).toBe('REAUTENTICACAO_OBRIGATORIA');
+    });
   });
 });
