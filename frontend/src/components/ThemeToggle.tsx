@@ -13,7 +13,12 @@ export function ThemeToggle({ compacto = false }: { compacto?: boolean } = {}) {
   const [tema, setTema] = useState<Tema>('light');
 
   useEffect(() => {
-    const salvo = window.localStorage.getItem(CHAVE_TEMA);
+    let salvo: string | null = null;
+    try {
+      salvo = window.localStorage.getItem(CHAVE_TEMA);
+    } catch {
+      // armazenamento bloqueado no navegador: segue a preferência do sistema
+    }
     const inicial: Tema =
       salvo === 'light' || salvo === 'dark'
         ? salvo
@@ -27,7 +32,11 @@ export function ThemeToggle({ compacto = false }: { compacto?: boolean } = {}) {
   function selecionar(novo: Tema) {
     setTema(novo);
     aplicarTemaNoDocumento(novo);
-    window.localStorage.setItem(CHAVE_TEMA, novo);
+    try {
+      window.localStorage.setItem(CHAVE_TEMA, novo);
+    } catch {
+      // sem armazenamento, o tema vale só até recarregar
+    }
   }
 
   const tamanhoIcone = compacto ? 13 : 15;
