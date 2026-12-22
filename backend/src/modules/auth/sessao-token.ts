@@ -36,6 +36,9 @@ export class LimitadorFalhasSessaoIp {
   static readonly MAXIMO_IPS = 10_000;
   private readonly registros = new Map<string, { falhas: number; expiraEm: number }>();
 
+  /** Sessões já aceitas: seguem passando quando outro aparelho da mesma rede estoura o limite do IP. */
+  private readonly sessoesConhecidas = new Set<string>();
+
   constructor(
     private readonly limite = 20,
     private readonly janelaMs = 60_000,
@@ -50,6 +53,23 @@ export class LimitadorFalhasSessaoIp {
       return false;
     }
     return reg.falhas >= this.limite;
+  }
+
+  conheceSessao(tokenHash: string): boolean {
+    return this.sessoesConhecidas.has(tokenHash);
+  }
+
+  lembrarSessao(tokenHash: string): void {
+    // reinserir deixa no início a sessão usada há mais tempo, que é a que sai no teto
+    this.sessoesConhecidas.delete(tokenHash);
+    if (this.sessoesConhecidas.size >= LimitadorFalhasSessaoIp.MAXIMO_IPS) {
+      this.sessoesConhecidas.delete(this.sessoesConhecidas.values().next().value!);
+    }
+    this.sessoesConhecidas.add(tokenHash);
+  }
+
+  esquecerSessao(tokenHash: string): void {
+    this.sessoesConhecidas.delete(tokenHash);
   }
 
   registrarFalha(ip: string, agora = Date.now()): void {
@@ -69,5 +89,6 @@ export class LimitadorFalhasSessaoIp {
 
   limpar(): void {
     this.registros.clear();
+    this.sessoesConhecidas.clear();
   }
 }

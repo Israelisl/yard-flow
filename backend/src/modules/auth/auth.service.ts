@@ -167,7 +167,8 @@ export class AuthService {
 
   async validarToken(token: string, ip = 'desconhecido'): Promise<UsuarioAutenticado> {
     const ipLimpo = sanitizarLogTexto(ip);
-    if (this.limitadorSessaoIp.estaBloqueado(ipLimpo)) {
+    const tokenHash = hashTokenSessao(token);
+    if (this.limitadorSessaoIp.estaBloqueado(ipLimpo) && !this.limitadorSessaoIp.conheceSessao(tokenHash)) {
       throw new HttpException(MSG_SESSAO_IP_BLOQUEADO, HttpStatus.TOO_MANY_REQUESTS);
     }
 
@@ -186,11 +187,11 @@ export class AuthService {
     );
 
     if (!empresa || empresa.estado !== 'ATIVA') {
+      this.limitadorSessaoIp.esquecerSessao(tokenHash);
       this.limitadorSessaoIp.registrarFalha(ipLimpo);
       throw new UnauthorizedException(MSG_SESSAO_INVALIDA);
     }
 
-    const tokenHash = hashTokenSessao(token);
     const agoraMs = Date.now();
 
     const autenticado = await this.tenantDb.emTransacao(async (tx) => {
@@ -260,10 +261,12 @@ export class AuthService {
     }, empresa.id);
 
     if (!autenticado) {
+      this.limitadorSessaoIp.esquecerSessao(tokenHash);
       this.limitadorSessaoIp.registrarFalha(ipLimpo);
       throw new UnauthorizedException(MSG_SESSAO_INVALIDA);
     }
 
+    this.limitadorSessaoIp.lembrarSessao(tokenHash);
     return autenticado;
   }
 
@@ -644,6 +647,7 @@ export class AuthService {
         ipCriacao: ipLimpo || null,
       })
       .returning({ id: sessoes.id });
+    this.limitadorSessaoIp.lembrarSessao(tokenHash);
 
     await this.auditoria.registrar(
       {

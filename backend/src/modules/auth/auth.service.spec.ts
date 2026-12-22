@@ -154,6 +154,19 @@ describe('LimitadorFalhasSessaoIp', () => {
   });
 });
 
+describe('LimitadorFalhasSessaoIp — sessões conhecidas', () => {
+  it('no teto esquece só a sessão usada há mais tempo', () => {
+    const limitador = new LimitadorFalhasSessaoIp();
+    for (let i = 0; i < LimitadorFalhasSessaoIp.MAXIMO_IPS; i++) limitador.lembrarSessao(`s-${i}`);
+    limitador.lembrarSessao('s-0');
+    limitador.lembrarSessao('nova');
+    expect(limitador.conheceSessao('s-0')).toBe(true);
+    expect(limitador.conheceSessao('s-1')).toBe(false);
+    limitador.esquecerSessao('nova');
+    expect(limitador.conheceSessao('nova')).toBe(false);
+  });
+});
+
 describe('AuthService — hardening, parser sem banco e rate limit de 401 por IP', () => {
   it('recusa token com formato inválido com 401 sem tocar no banco e bloqueia excesso de falhas por IP', async () => {
     const { db, auditoria, estado } = criarDbFalso({});

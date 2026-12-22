@@ -241,6 +241,42 @@ describe('Sessões revogáveis, expirações, TRUST_PROXY e faxina em lotes (int
     }
   });
 
+  it('tokens inválidos em massa não derrubam quem já está logado na mesma rede, e a sessão revogada volta a ser barrada', async () => {
+    const { app, base } = await criarAppDeTeste(urlRuntime);
+    try {
+      const [emp] = await banco.db
+        .insert(empresas)
+        .values({ codigo: 'nat-a', nome: 'Rede A', estado: 'ATIVA' })
+        .returning();
+      const senha = 'SenhaRedeCompartilhada1!';
+      await banco.db.insert(usuarios).values({
+        tenantId: emp.id,
+        nome: 'Operador Rede',
+        email: 'op@nat.local',
+        senhaHash: await hashSenha(senha),
+        perfil: 'LOGISTICA',
+      });
+      const login = await fetch(`${base}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ codigoEmpresa: 'nat-a', email: 'op@nat.local', senha }),
+      });
+      const { accessToken } = (await login.json()) as { accessToken: string };
+      const me = async (token: string) =>
+        (await fetch(`${base}/api/auth/me`, { headers: { authorization: `Bearer ${token}` } })).status;
+
+      for (let i = 0; i < 20; i++) expect(await me('token-invalido')).toBe(401);
+      expect(await me('token-invalido')).toBe(429);
+      expect(await me(accessToken)).toBe(200);
+
+      await banco.db.update(sessoes).set({ revogadaEm: new Date() });
+      expect(await me(accessToken)).toBe(401);
+      expect(await me(accessToken)).toBe(429);
+    } finally {
+      await app.close();
+    }
+  });
+
   it('login em andamento com a senha antiga não abre sessão depois que a senha é trocada', async () => {
     const { app, base } = await criarAppDeTeste(urlRuntime);
     const troca = await banco.pool.connect();
