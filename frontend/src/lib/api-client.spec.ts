@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { GET as sessaoAtual } from '@/app/api/sessao/me/route';
 import { POST as entrar } from '@/app/api/sessao/login/route';
-import { GET as proxy } from '@/app/api/proxy/[...caminho]/route';
+import { GET as proxy, POST as proxyEnviar } from '@/app/api/proxy/[...caminho]/route';
 import {
   CABECALHOS_PRIVADOS,
   chamarApiServidor,
@@ -138,6 +138,50 @@ describe('API fora do ar ou com erro', () => {
 
     apiResponde(401);
     expect((await (await tentar()).json()).message).toContain('Credenciais inválidas');
+  });
+
+  it('corpo acima de 100 KB é recusado sem chegar à API, com ou sem content-length', async () => {
+    const chamada = vi.fn().mockImplementation(async () => Response.json({ ok: true }));
+    vi.stubGlobal('fetch', chamada);
+    const cabecalhos = { origin: 'http://localhost:3001', host: 'localhost:3001', 'content-type': 'application/json' };
+    const grande = JSON.stringify({ observacao: 'x'.repeat(200_000) });
+    const emPartes = new ReadableStream({
+      start(c) {
+        c.enqueue(new TextEncoder().encode(grande));
+        c.close();
+      },
+    });
+    for (const body of [grande, emPartes]) {
+      const req = requisicao('/api/sessao/login', { method: 'POST', headers: cabecalhos, body, duplex: 'half' } as never);
+      expect((await entrar(req)).status).toBe(413);
+    }
+    const ctx = { params: Promise.resolve({ caminho: ['movimentacoes', 'saida-vazia'] }) };
+    const enviar = (body: string) =>
+      proxyEnviar(
+        requisicao('/api/proxy/movimentacoes/saida-vazia', {
+          method: 'POST',
+          headers: { ...cabecalhos, 'idempotency-key': 'chave-de-teste' },
+          body,
+        }),
+        ctx,
+      );
+    expect((await enviar(grande)).status).toBe(413);
+    expect(chamada).not.toHaveBeenCalled();
+
+    expect((await enviar('{"cacambaId":1,"observacao":"ação"}')).status).toBe(200);
+    expect(chamada.mock.calls[0][1]).toMatchObject({
+      body: '{"cacambaId":1,"observacao":"ação"}',
+      headers: { 'idempotency-key': 'chave-de-teste' },
+    });
+  });
+
+  it('exportação recusada mostra o motivo da API', async () => {
+    apiResponde(422);
+    const resposta = await proxy(requisicao('/api/proxy/relatorios/movimentacoes.xlsx'), {
+      params: Promise.resolve({ caminho: ['relatorios', 'movimentacoes.xlsx'] }),
+    });
+    expect(resposta.status).toBe(422);
+    expect((await resposta.json()).message).toBe('x');
   });
 
   it('proxy devolve 503 na consulta e na exportação', async () => {

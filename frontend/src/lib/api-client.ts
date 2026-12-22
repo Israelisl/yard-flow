@@ -63,6 +63,35 @@ export function sessaoRecusada(status: number): boolean {
   return status === 401 || status === 403;
 }
 
+/** API travada também vira 503, em vez de segurar a conexão do navegador e do servidor web. */
+export const TEMPO_LIMITE_API_MS = 30_000;
+
+/** Mesmo teto do corpo JSON na API: sem ele, o servidor web guardaria na memória o que qualquer um enviasse. */
+const TAMANHO_MAXIMO_CORPO = 100 * 1024;
+
+/** JSON inválido vira `undefined`; corpo acima do teto para de ser lido no meio. */
+export async function lerCorpoJson(
+  req: Request,
+): Promise<{ grandeDemais: true } | { grandeDemais: false; corpo: unknown }> {
+  if (Number(req.headers.get('content-length')) > TAMANHO_MAXIMO_CORPO) return { grandeDemais: true };
+  const partes: Uint8Array[] = [];
+  let total = 0;
+  try {
+    // o content-length pode faltar (chunked), então o que vale é o que chegou
+    for await (const parte of (req.body ?? []) as unknown as AsyncIterable<Uint8Array>) {
+      total += parte.byteLength;
+      if (total > TAMANHO_MAXIMO_CORPO) return { grandeDemais: true };
+      partes.push(parte);
+    }
+    return { grandeDemais: false, corpo: JSON.parse(Buffer.concat(partes).toString('utf8')) };
+  } catch {
+    return { grandeDemais: false, corpo: undefined };
+  }
+}
+
+export const respostaCorpoGrande = () =>
+  Response.json({ message: 'Corpo da requisição muito grande.' }, { status: 413, headers: CABECALHOS_PRIVADOS });
+
 export async function chamarApiServidor<T>(
   caminho: string,
   opcoes: {
@@ -70,9 +99,10 @@ export async function chamarApiServidor<T>(
     token?: string;
     corpo?: unknown;
     ipCliente?: string;
+    chaveIdempotencia?: string;
   } = {},
 ): Promise<{ ok: true; status: number; dados: T } | { ok: false; status: number; erro: ErroApi }> {
-  const { metodo = 'GET', token, corpo, ipCliente } = opcoes;
+  const { metodo = 'GET', token, corpo, ipCliente, chaveIdempotencia } = opcoes;
   const url = `${obterApiUrlServidor()}${caminho}`;
   const resposta = await fetch(url, {
     method: metodo,
@@ -80,9 +110,11 @@ export async function chamarApiServidor<T>(
       ...(corpo === undefined ? {} : { 'content-type': 'application/json' }),
       ...(token ? { authorization: `Bearer ${token}` } : {}),
       ...(ipCliente ? { 'x-forwarded-for': ipCliente } : {}),
+      ...(chaveIdempotencia ? { 'idempotency-key': chaveIdempotencia } : {}),
     },
     body: corpo === undefined ? undefined : JSON.stringify(corpo),
     cache: 'no-store',
+    signal: AbortSignal.timeout(TEMPO_LIMITE_API_MS),
   }).catch(() => null);
   if (!resposta) return { ok: false, status: 503, erro: ERRO_API_INDISPONIVEL };
 

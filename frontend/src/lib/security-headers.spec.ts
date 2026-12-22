@@ -19,4 +19,11 @@ describe('security-headers', () => {
     expect(mapa.get('Referrer-Policy')).toBe('strict-origin-when-cross-origin');
     expect(mapa.get('Content-Security-Policy')).toContain("frame-ancestors 'none'");
   });
+
+  it('só força HTTPS (HSTS) em produção', () => {
+    const hsts = (producao: boolean) =>
+      montarCabecalhosSeguranca(producao).find((h) => h.key === 'Strict-Transport-Security')?.value;
+    expect(hsts(true)).toBe('max-age=31536000');
+    expect(hsts(false)).toBeUndefined();
+  });
 });

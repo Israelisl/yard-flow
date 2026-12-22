@@ -5,9 +5,12 @@ import {
   chamarApiServidor,
   ERRO_API_INDISPONIVEL,
   extrairIpCliente,
+  lerCorpoJson,
   nomeCookieSessao,
   obterApiUrlServidor,
   opcoesCookieSessao,
+  respostaCorpoGrande,
+  TEMPO_LIMITE_API_MS,
 } from '@/lib/api-client';
 import { validarCsrfMutacao } from '@/lib/csrf';
 import { validarCaminhoProxy } from '@/lib/proxy-allowlist';
@@ -45,19 +48,23 @@ async function encaminhar(
         ...(ipCliente ? { 'x-forwarded-for': ipCliente } : {}),
       },
       cache: 'no-store',
+      signal: AbortSignal.timeout(TEMPO_LIMITE_API_MS),
     }).catch(() => null);
     if (!resp) return NextResponse.json(ERRO_API_INDISPONIVEL, { status: 503, headers: CABECALHOS_PRIVADOS });
     if (!resp.ok) {
-      const resposta = NextResponse.json(
-        { message: 'Não foi possível exportar o relatório.' },
-        { status: resp.status, headers: CABECALHOS_PRIVADOS },
-      );
+      // o motivo da API (período grande demais, por exemplo) é o que diz ao usuário o que ajustar
+      const erro = resp.status < 500 ? await resp.json().catch(() => null) : null;
+      const resposta = NextResponse.json(erro ?? { message: 'Não foi possível exportar o relatório.' }, {
+        status: resp.status,
+        headers: CABECALHOS_PRIVADOS,
+      });
       if (resp.status === 401) {
         resposta.cookies.set(nomeCookie, '', { ...opcoesCookieSessao(), maxAge: 0 });
       }
       return resposta;
     }
-    const bytes = await resp.arrayBuffer();
+    const bytes = await resp.arrayBuffer().catch(() => null);
+    if (!bytes) return NextResponse.json(ERRO_API_INDISPONIVEL, { status: 503, headers: CABECALHOS_PRIVADOS });
     return new NextResponse(bytes, {
       status: 200,
       headers: {
@@ -70,8 +77,19 @@ async function encaminhar(
     });
   }
 
-  const corpo = metodo === 'GET' || metodo === 'DELETE' ? undefined : await req.json().catch(() => undefined);
-  const res = await chamarApiServidor<unknown>(`${caminhoValidado}${query}`, { metodo, token, corpo, ipCliente });
+  let corpo: unknown;
+  if (metodo !== 'GET' && metodo !== 'DELETE') {
+    const lido = await lerCorpoJson(req);
+    if (lido.grandeDemais) return respostaCorpoGrande();
+    corpo = lido.corpo;
+  }
+  const res = await chamarApiServidor<unknown>(`${caminhoValidado}${query}`, {
+    metodo,
+    token,
+    corpo,
+    ipCliente,
+    chaveIdempotencia: req.headers.get('idempotency-key') ?? undefined,
+  });
 
   if (!res.ok) {
     const resposta = NextResponse.json(res.erro, { status: res.status, headers: CABECALHOS_PRIVADOS });

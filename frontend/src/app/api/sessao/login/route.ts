@@ -4,8 +4,10 @@ import {
   chamarApiServidor,
   ERRO_API_INDISPONIVEL,
   extrairIpCliente,
+  lerCorpoJson,
   nomeCookieSessao,
   opcoesCookieSessao,
+  respostaCorpoGrande,
 } from '@/lib/api-client';
 import { validarCsrfMutacao } from '@/lib/csrf';
 import type { Usuario } from '@/lib/tipos';
@@ -16,7 +18,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ message: 'Origem da requisição não permitida.' }, { status: 403, headers: CABECALHOS_PRIVADOS });
   }
 
-  const corpo = (await req.json().catch(() => null)) as {
+  const lido = await lerCorpoJson(req);
+  if (lido.grandeDemais) return respostaCorpoGrande();
+  const corpo = lido.corpo as {
     codigoEmpresa?: string;
     email?: string;
     senha?: string;

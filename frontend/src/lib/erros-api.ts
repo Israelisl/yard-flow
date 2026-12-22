@@ -106,18 +106,42 @@ export function extrairMensagemErro(payload: unknown, fallback = 'Não foi poss�
   return fallback;
 }
 
+/** Data de hoje (AAAA-MM-DD) em São Paulo: `toISOString` já vira o dia seguinte às 21h. */
+export function hojeEmSaoPaulo(agora = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(agora);
+}
+
+/** Chaves de envios sem resposta confirmada: repetir o mesmo envio usa a mesma chave e não grava em dobro. */
+const enviosSemResposta = new Map<string, string>();
+
+function chaveDoEnvio(envio: string): string {
+  const existente = enviosSemResposta.get(envio);
+  if (existente) return existente;
+  // randomUUID só existe em HTTPS ou localhost
+  const chave = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+  enviosSemResposta.set(envio, chave);
+  return chave;
+}
+
 export async function chamarProxyCliente<T>(
   caminho: string,
   opcoes: { metodo?: 'GET' | 'POST' | 'PATCH' | 'DELETE'; corpo?: unknown } = {},
 ): Promise<{ ok: true; status: number; dados: T } | { ok: false; status: number; mensagem: string; codigo?: string }> {
   const { metodo = 'GET', corpo } = opcoes;
+  const envio =
+    metodo === 'POST' && /^\/(movimentacoes|suporte)\//.test(caminho) ? `${caminho} ${JSON.stringify(corpo)}` : null;
   try {
     const resposta = await fetch(`/api/proxy${caminho}`, {
       method: metodo,
-      headers: corpo === undefined ? undefined : { 'content-type': 'application/json' },
+      headers: {
+        ...(corpo === undefined ? {} : { 'content-type': 'application/json' }),
+        ...(envio ? { 'idempotency-key': chaveDoEnvio(envio) } : {}),
+      },
       body: corpo === undefined ? undefined : JSON.stringify(corpo),
       cache: 'no-store',
     });
+
+    if (envio && resposta.status < 500) enviosSemResposta.delete(envio);
 
     if (resposta.status === 401 && typeof window !== 'undefined') {
       const destino = encodeURIComponent(window.location.pathname + window.location.search);
