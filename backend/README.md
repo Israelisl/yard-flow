@@ -45,18 +45,23 @@ Exceto `login` e `health`, todas exigem o cabeçalho `Authorization: Bearer <acc
 | `POST /api/movimentacoes/retorno-cheia` | Registra o retorno de uma caçamba cheia da subcontratada, com pesagem e conferência da NF |
 | `POST /api/movimentacoes/correcao-nf` | Corrige a NF da subcontratada de uma caçamba bloqueada; libera a caçamba se a divergência voltar para dentro da tolerância |
 | `POST /api/movimentacoes/venda-coleta` | Registra a venda e a coleta de uma caçamba pela compradora, com pesagem; a caçamba sai de operação e a NF da venda pode ficar pendente |
-| `PATCH /api/movimentacoes/:id/nf-venda` | Preenche o número da NF da venda em uma `VENDA_COLETA` criada com NF pendente (`ADMIN` e `BALANCA`) |
+| `PATCH /api/movimentacoes/:id/nf-venda` | Preenche o número da NF da venda em uma `VENDA_COLETA` criada com NF pendente (`ADMIN`, `CONTROLE` e `LOGISTICA`) |
 | `POST /api/movimentacoes/retorno-compradora` | Registra a volta vazia de uma caçamba coletada (para área de vazias ou troca de fixa em baia) |
 | `POST /api/movimentacoes/interna` | Transfere uma caçamba no pátio de um local para outro compatível com sua situação |
-| `POST /api/movimentacoes/:id/estorno` | Desfaz a última movimentação válida de uma caçamba (ou par de troca de fixas) sem apagar o histórico (`ADMIN`) |
-| `GET /api/programacoes`, `POST /api/programacoes`, `PATCH /api/programacoes/:id/cancelar` | Lista, agenda e cancela coletas diárias (`ADMIN` e `BALANCA` para escrita) |
-| `GET /api/relatorios/cacambas.xlsx`, `/movimentacoes.xlsx`, `/estoque-subcontratadas.xlsx` | Exporta planilhas `.xlsx` em memória com proteção contra *Formula Injection* (`10/min`) |
+| `POST /api/movimentacoes/:id/estorno` | Desfaz a última movimentação válida de uma caçamba (ou par de troca de fixas) sem apagar o histórico (`ADMIN` e `CONTROLE`) |
+| `GET /api/programacoes`, `POST /api/programacoes`, `PATCH /api/programacoes/:id/cancelar` | Lista, agenda e cancela coletas diárias (`ADMIN` e `CONTROLE` para escrita) |
+| `GET /api/relatorios/cacambas.xlsx`, `/movimentacoes.xlsx`, `/estoque-subcontratadas.xlsx` | Exporta planilhas `.xlsx` em memória com proteção contra *Formula Injection* (`10/min`); a de movimentações exige `de` e `ate` |
+| `GET /api/auditoria` | Trilha de auditoria paginada, com filtros (`ADMIN` e `AUDITOR`) |
 | `POST /api/consulta-ia` | Consulta em linguagem natural (somente leitura, catálogo fechado de consultas, `15/min`) |
 | `GET /api/locais`, `/materiais`, `/compradoras`, `/subcontratadas`, `/transportadoras` | Listam os cadastros (e `/:id` busca um) |
 
 Filtros de `GET /api/cacambas`: `statusCarga`, `perfilUso`, `tipoRecipiente`, `proprietarioId`, `localId`, `subcontratadaId`, `materialId`, `semMaterial` e `busca` (parte do número). Os dois endpoints do painel aceitam `proprietarioId`. As listas de cadastros aceitam `ativo`, e `/materiais` também `compradoraId`.
 
 Filtros de `GET /api/movimentacoes`: `cacambaId`, `subcontratadaId`, `tipoOperacao`, `limite` (padrão 50, máximo 200) e `deslocamento`.
+
+Filtros de `GET /api/auditoria`: `acao`, `alvoTipo`, `alvoId`, `de`, `ate`, `limite` e `deslocamento`.
+
+Os `POST` de movimentação e de `/api/suporte/chamados` aceitam o cabeçalho `Idempotency-Key`, para repetir um envio sem gravar em dobro.
 
 Os códigos de erro de regra de negócio estão documentados em [../docs/regras-de-negocio.md](../docs/regras-de-negocio.md). Controles de segurança e resposta a incidentes ficam em [../SECURITY.md](../SECURITY.md).
 
@@ -71,7 +76,7 @@ Copie `.env.example` para `.env`. A API recusa iniciar se uma variável obrigat�
 | `TOLERANCIA_PESO_PERCENT` | Não | `4` | Divergência máxima aceita entre o peso da nota fiscal e o peso aferido, de 0 a 100. No retorno cheia, acima dela a justificativa é obrigatória e a caçamba fica bloqueada; na correção de NF, dentro dela a caçamba é liberada |
 | `PORT` | Não | `3000` | Porta da API |
 | `GOOGLE_APPS_SCRIPT_URL` | Não | | URL `https://script.google.com/macros/s/...` do espelho assíncrono no Google Sheets |
-| `GOOGLE_WEBHOOK_TOKEN` | Não | | Token enviado no cabeçalho `X-Yard-Flow-Token` para autenticar o espelho no Apps Script |
+| `GOOGLE_WEBHOOK_TOKEN` | Não | | Token enviado no cabeçalho `X-Webhook-Token` para autenticar o espelho no Apps Script |
 | `GOOGLE_ESPELHO_EMPRESA_ID` | Com o espelho | | Id da única empresa cujas movimentações vão para a planilha |
 | `COFRE_CHAVE_V1` | Em produção | | 32 bytes em hexadecimal; cifra o segredo do MFA e as credenciais de integração |
 

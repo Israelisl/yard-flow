@@ -31,10 +31,10 @@ O Jest 30 com `ts-jest` não carrega os pacotes ESM do NestJS 12 nessa configura
 
 ## Autenticação
 
-- JWT com algoritmo fixado em HS256.
-- O token carrega uma impressão digital do hash da senha. Trocar ou redefinir a senha invalida os tokens anteriores.
+- Token opaco e aleatório, não JWT: o banco guarda só o SHA-256 dele, junto da sessão. A sessão expira em 12 horas ou após 2 horas sem uso e pode ser revogada na hora.
+- Trocar ou redefinir a senha encerra as sessões abertas do usuário.
 - O usuário é recarregado do banco a cada requisição, então desativar um usuário vale imediatamente.
-- Senhas com bcrypt (custo 12), mínimo de 10 caracteres.
+- Senhas com bcrypt (custo 12), mínimo de 12 caracteres.
 - Para e-mails inexistentes o login também executa uma comparação de hash, de modo que o tempo de resposta não revela quais e-mails existem.
 - Limite de requisições por IP, mais restrito no login e na troca de senha.
 

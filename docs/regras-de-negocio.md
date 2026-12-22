@@ -28,6 +28,18 @@ Funções de local:
 
 Tipos de recipiente: poli ecológica, poli convencional, roll-on ecológica e roll-on reta.
 
+**Em vigor**, ao alterar cadastros:
+
+| Código | HTTP | Motivo |
+|---|---|---|
+| `CACAMBA_EM_USO` | 409 | Tipo, perfil de uso e proprietário só mudam com a caçamba vazia no pátio |
+| `LOCAL_EM_USO` | 409 | O local tem caçamba e não pode ser desativado, nem mudar para uma função que não aceita as que estão nele |
+| `UNIDADE_EXTERNA_EM_USO` | 409 | A subcontratada tem caçamba e não pode ser desativada |
+| `SUBCONTRATADA_INATIVA` | 422 | Caçamba nova não pode começar em subcontratada inativa |
+| `CACAMBA_SOMENTE_FIXA` | 422 | Caçamba somente-fixa não pode começar em subcontratada |
+
+A caçamba cadastrada direto em um local do pátio segue as regras da movimentação interna para uma caçamba vazia, com os mesmos códigos (por exemplo, `LOCAL_INATIVO` e `LOCAL_INADEQUADO`).
+
 ## 2. Caçamba
 
 **Em vigor**
@@ -157,8 +169,9 @@ Erros de situação (a caçamba não está como a operação exige) devolvem 409
 - A caçamba precisa estar **em enchimento em uma subcontratada**. Ela volta para o pátio, fica cheia para venda e deixa de estar na subcontratada.
 - Obrigatórios: a caçamba, o **peso bruto**, o **número da NF** e o **peso líquido da NF** da subcontratada. O sistema calcula o peso líquido (bruto − tara). Opcionais: tara da viagem (sem ela, vale a tara cadastrada), material, local de destino, justificativa, motorista, data e hora e observação.
 - **Material**: vale o da saída e pode ser trocado, e então o sistema avisa. Se a caçamba não tem material registrado, ele precisa ser informado.
-- **Divergência** = |peso líquido pesado − peso líquido da NF| ÷ peso líquido da NF × 100, arredondada a 2 casas (a metade sobe). A tolerância é `TOLERANCIA_PESO_PERCENT` (padrão 4%) e é comparada com a divergência já arredondada, que é a gravada e a mostrada: exatamente 4,00% ainda está dentro; 4,01% passa da tolerância.
+- **Divergência** = |peso líquido pesado − peso líquido da NF| ÷ peso líquido da NF × 100, arredondada a 2 casas (a metade sobe). A tolerância é a configurada pela empresa (sem configuração, vale `TOLERANCIA_PESO_PERCENT`, padrão 4%) e é comparada com a divergência já arredondada, que é a gravada e a mostrada: exatamente 4,00% ainda está dentro; 4,01% passa da tolerância.
 - Se a divergência passar da tolerância, exige-se uma **justificativa** e a caçamba fica **bloqueada** até a correção da NF (veja Correção de NF).
+- A empresa pode **desligar a comparação de peso**: nesse caso o retorno não bloqueia nem exige justificativa, e a correção de NF libera a caçamba. Desligar não libera sozinho as que já estavam bloqueadas.
 - **Local de destino**: deve ser informado, estar ativo e ser de cheias ou misto. A única exceção é a caçamba bloqueada sem local informado, que vai para o único local misto ativo; se não houver nenhum ou houver mais de um, o local passa a ser obrigatório.
 - Data e hora, quem lançou e a gravação em uma única transação, com a caçamba travada, seguem as mesmas regras da saída vazia.
 - A resposta traz a movimentação, a caçamba como ficou e uma lista de **avisos**: o retorno foi aceito, mas a tela deve mostrá-los.
@@ -275,7 +288,7 @@ Dados malformados (campo ausente, tipo errado, mais de 2 casas decimais, peso fo
 
 ### Preenchimento da NF da venda
 
-**Em vigor.** `PATCH /api/movimentacoes/:id/nf-venda`. Perfis permitidos: `ADMIN` e `BALANCA` (`CAMPO` recebe `403`).
+**Em vigor.** `PATCH /api/movimentacoes/:id/nf-venda`. Perfis permitidos: `ADMIN`, `CONTROLE` e `LOGISTICA` (`AUDITOR` recebe `403`).
 
 - Alvo deve ser uma movimentação existente (`404` `MOVIMENTACAO_NAO_ENCONTRADA`) do tipo `VENDA_COLETA` (`409` `MOVIMENTACAO_NAO_E_VENDA`) com `numeroNf IS NULL` (`409` `NF_VENDA_JA_PREENCHIDA`).
 - Preenche `numeroNf` e grava quem preencheu (`nfPreenchidaPorId`) e quando (`nfPreenchidaEm`), sem alterar peso, material, compradora, `usuarioId` original nem o estado atual da caçamba.
@@ -342,7 +355,7 @@ A lista de fixas substituíveis devolve 404 (`CACAMBA_NAO_ENCONTRADA`) para caç
 
 ### Movimentação interna
 
-Muda a caçamba de um local para outro do pátio (`POST /api/movimentacoes/interna`), sem alterar peso, material, `statusCarga` nem `bloqueada`. Perfis permitidos: `ADMIN`, `BALANCA` e `CAMPO`.
+Muda a caçamba de um local para outro do pátio (`POST /api/movimentacoes/interna`), sem alterar peso, material, `statusCarga` nem `bloqueada`. Perfis permitidos: `ADMIN`, `CONTROLE` e `LOGISTICA`.
 
 - Só vale para caçamba no pátio: recusa com `409` se estiver em subcontratada (`CACAMBA_NA_SUBCONTRATADA`), coletada (`CACAMBA_COLETADA`) ou sem local (`CACAMBA_SEM_LOCAL`).
 - O local de destino precisa existir (`LOCAL_NAO_ENCONTRADO`), estar ativo (`LOCAL_INATIVO`), ser diferente do atual (`MESMO_LOCAL`) e compatível com a situação da caçamba (`LOCAL_INADEQUADO`):
@@ -353,7 +366,7 @@ Muda a caçamba de um local para outro do pátio (`POST /api/movimentacoes/inter
 
 ### Estorno
 
-**Em vigor.** `POST /api/movimentacoes/:id/estorno` (exibido na interface como **"Desfazer lançamento"**). Perfil permitido: exclusivamente `ADMIN` (`BALANCA` e `CAMPO` recebem `403`).
+**Em vigor.** `POST /api/movimentacoes/:id/estorno` (exibido na interface como **"Desfazer lançamento"**). Perfis permitidos: `ADMIN` e `CONTROLE` (`LOGISTICA` e `AUDITOR` recebem `403`).
 
 - Movimentações **nunca são apagadas** (`DELETE`). O estorno grava uma nova movimentação do tipo `ESTORNO` vinculada via `estornaMovimentacaoId` (com índice único impedindo estorno duplo) e justificativa obrigatória (5–1000 caracteres).
 - Apenas a **última movimentação não estornada** da caçamba pode ser estornada (`409` `APENAS_ULTIMA_MOVIMENTACAO_PODE_SER_ESTORNADA`, `MOVIMENTACAO_JA_ESTORNADA`, `MOVIMENTACAO_E_ESTORNO`).
@@ -362,9 +375,15 @@ Muda a caçamba de um local para outro do pátio (`POST /api/movimentacoes/inter
 - Restaura exatamente o estado anterior da caçamba (`localId`, `subcontratadaId`, `statusCarga`, `materialAtualId`, `bloqueada`) a partir do snapshot `estadoAnteriorCacamba` gravado na movimentação original e incrementa `versaoBackend`.
 - Se a movimentação pertencer a um `grupoTrocaId` (troca de fixas), estorna o par atomicamente sob lock `for('update')` ordenado por `cacambas.id` (previne deadlock), exigindo que ambas sejam a última movimentação válida de suas respectivas caçambas.
 
+### Envio repetido
+
+**Em vigor.** Os `POST` de movimentação e a abertura de chamado de suporte aceitam o cabeçalho opcional `Idempotency-Key` (8 a 64 letras, números, `_` ou `-`; fora disso, 400). Repetir o envio com a mesma chave devolve o primeiro resultado, sem gravar de novo. Usar a mesma chave em um envio diferente devolve 409 (`CHAVE_IDEMPOTENCIA_REUTILIZADA`).
+
 ## 6. Situação exibida e painel
 
 **Em vigor.** O painel (`GET /api/dashboard/resumo`) mostra o total de caçambas e as quantidades por status de carga, por local, por subcontratada, por proprietário e as cheias para venda por material. O estoque por subcontratada (`GET /api/dashboard/subcontratadas`) lista, para cada uma, quantas caçambas há, quais números e com qual material.
+
+As caçambas paradas são contadas desde a última movimentação de cada uma, e as coletadas não entram. Quando a lista vem cortada pelo limite, o total informado continua sendo o real.
 
 **Definida.** Para cada caçamba o sistema derivará uma situação, usada para exibição e cores:
 
@@ -378,7 +397,13 @@ Muda a caçamba de um local para outro do pátio (`POST /api/movimentacoes/inter
 
 O painel também passará a mostrar as caçambas fixas, calculadas como as que estão no pátio em enchimento, agrupadas por material, e o total de vendas sem NF.
 
+**Exportação (em vigor).** A planilha de movimentações exige o período (`de` e `ate`); a data inicial posterior à final devolve 422 (`PERIODO_INVALIDO`). Acima do limite de linhas da empresa a exportação é recusada com 422 (`LIMITE_LINHAS_EXPORTACAO_EXCEDIDO`), nunca cortada.
+
 ## 7. Decisões de projeto
 
 - O sistema não exige conferência física periódica do pátio. A pesagem na venda é a salvaguarda de consistência.
-- Um único perfil de usuário administrador por enquanto; os perfis `ADMIN`, `BALANCA` e `CAMPO` já existem no banco.
+- Quatro perfis de usuário:
+  - `ADMIN`: tudo, inclusive usuários e configurações;
+  - `CONTROLE`: todos os lançamentos, estorno, programações e exportações;
+  - `LOGISTICA`: lançamentos, exceto correção de NF e estorno;
+  - `AUDITOR`: somente consulta, com exportações e trilha de auditoria.

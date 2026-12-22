@@ -279,7 +279,7 @@ export class MovimentacoesController {
   @ApiOperation({
     summary: 'Estorna a última movimentação não estornada de uma caçamba (ou par de troca de fixas)',
     description:
-      'Operação exclusiva de ADMIN. Nunca apaga o registro original: grava uma movimentação ESTORNO vinculada ' +
+      'Perfis ADMIN e CONTROLE. Nunca apaga o registro original: grava uma movimentação ESTORNO vinculada ' +
       'via estornaMovimentacaoId, restaura o estado anterior da caçamba e incrementa versaoBackend. ' +
       'Se a movimentação pertencer a um grupoTrocaId (troca de fixas), estorna o par atomicamente com lock ' +
       'ordenado por caçamba. Justificativa obrigatória.',
