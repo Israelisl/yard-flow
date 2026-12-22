@@ -6,6 +6,7 @@ export type PerfilUsuario = 'ADMIN' | 'CONTROLE' | 'LOGISTICA' | 'AUDITOR';
 export interface UsuarioAutenticado {
   id: number;
   tenantId: string;
+  empresa: string;
   sessaoId: string;
   nome: string;
   email: string;

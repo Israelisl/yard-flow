@@ -208,7 +208,7 @@ export class AuthService {
 
     const [empresa] = await this.tenantDb.semContextoGlobal((db) =>
       db
-        .select({ id: empresas.id, estado: empresas.estado })
+        .select({ id: empresas.id, nome: empresas.nome, estado: empresas.estado })
         .from(empresas)
         .where(eq(empresas.id, analisado.tenantId))
         .limit(1),
@@ -277,6 +277,7 @@ export class AuthService {
       return {
         id: linha.usuarioId,
         tenantId: linha.tenantId,
+        empresa: empresa.nome,
         sessaoId: linha.sessaoId,
         nome: linha.nome,
         email: linha.email,
