@@ -30,7 +30,7 @@ yard-flow/
 
 ## Início rápido
 
-Requisitos: **Node.js 22.12+**, **Docker Compose** e **Git**.
+Requisitos: **Node.js 26.15.1+**, **Docker Compose** e **Git**.
 
 ```bash
 # 1. Subir PostgreSQL local (127.0.0.1:5433)
