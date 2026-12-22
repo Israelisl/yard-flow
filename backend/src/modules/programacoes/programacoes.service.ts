@@ -82,8 +82,8 @@ export class ProgramacoesService {
     return linha;
   }
 
-  async criar(dto: CriarProgramacaoDto, usuarioId: number) {
-    const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+  async criar(dto: CriarProgramacaoDto, usuarioId: number, agora = new Date()) {
+    const hoje = agora.toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
     if (dto.dataPrevista < hoje) {
       throw new UnprocessableEntityException({
         statusCode: 422,

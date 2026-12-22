@@ -226,6 +226,7 @@ async function aplicarHistorico(
             dataPrevista: instante(-passo.emDias).toISOString().slice(0, 10),
           },
           usuarioId,
+          quando,
         );
         ultimaProgramacao.set(cacambaId, id);
         await tx
