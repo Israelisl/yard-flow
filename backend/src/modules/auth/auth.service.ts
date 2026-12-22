@@ -9,7 +9,7 @@ import {
   Optional,
   UnauthorizedException,
 } from '@nestjs/common';
-import { and, eq, isNull, ne, sql } from 'drizzle-orm';
+import { and, eq, isNull, lte, ne } from 'drizzle-orm';
 import { formatarLogEstruturado } from '../../common/logging/sanitizador-log';
 import { empresas, sessoes, tentativasLogin, usuarios } from '../../db/schema';
 import { TenantDbService, type Transacao } from '../../db/tenant-db.service';
@@ -222,7 +222,12 @@ export class AuthService {
         await tx
           .update(sessoes)
           .set({ ultimoAcessoEm: new Date(agoraMs) })
-          .where(and(eq(sessoes.id, linha.sessaoId), sql`${sessoes.ultimoAcessoEm} < now() - interval '60 seconds'`));
+          .where(
+            and(
+              eq(sessoes.id, linha.sessaoId),
+              lte(sessoes.ultimoAcessoEm, new Date(agoraMs - INTERVALO_ATUALIZACAO_ULTIMO_ACESSO_MS)),
+            ),
+          );
       }
 
       const exigeMfa = linha.mfaAtivo || (linha.perfil === 'ADMIN' && linha.mfaObrigatorio);
@@ -607,7 +612,9 @@ export class AuthService {
   private async criarSessao(tx: Transacao, usuario: typeof usuarios.$inferSelect, ipLimpo: string) {
     const accessToken = gerarTokenSessao(usuario.tenantId);
     const tokenHash = hashTokenSessao(accessToken);
-    const expiraEm = new Date(Date.now() + EXPIRACAO_ABSOLUTA_SESSAO_MS);
+    // relógio da API, o mesmo da validação: com o do banco atrasado, a sessão já nasceria expirada
+    const agora = new Date();
+    const expiraEm = new Date(agora.getTime() + EXPIRACAO_ABSOLUTA_SESSAO_MS);
 
     const [sessao] = await tx
       .insert(sessoes)
@@ -615,6 +622,8 @@ export class AuthService {
         tenantId: usuario.tenantId,
         usuarioId: usuario.id,
         tokenHash,
+        criadaEm: agora,
+        ultimoAcessoEm: agora,
         expiraEm,
         ipCriacao: ipLimpo || null,
       })
