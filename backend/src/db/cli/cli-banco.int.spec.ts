@@ -1,10 +1,13 @@
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { eq } from 'drizzle-orm';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { criarAppDeTeste } from '../../test-utils/app-teste';
 import { abrirBancoDeTeste } from '../../test-utils/banco-teste';
 import { mainMigrar } from '../migrar';
 import { ROLE_MANUTENCAO, ROLE_RUNTIME, urlComoRole } from '../roles';
-import { auditoria, empresas, suporteRegistros, usuarios } from '../schema';
+import { auditoria, empresas, sessoes, suporteRegistros, usuarios } from '../schema';
 import { mainFaxinaSessoes } from './faxina-sessoes';
 import { mainProvisionarEmpresa } from './provisionar-empresa';
 import { mainReativarEmpresa } from './reativar-empresa';
@@ -30,6 +33,46 @@ describe('CLIs compiladas de banco (integração ponta a ponta)', () => {
   afterAll(async () => {
     await banco?.encerrar();
   });
+
+  it('criar-usuario exige troca em 72 h e MFA do ADMIN, e --redefinir revoga as sessões abertas com auditoria', async () => {
+    const [emp] = await banco.db
+      .insert(empresas)
+      .values({ codigo: 'cli-usr', nome: 'Empresa Usuário', estado: 'ATIVA' })
+      .returning();
+    const rodar = async (...args: string[]) => {
+      const comando = ['node_modules/tsx/dist/cli.mjs', 'src/db/criar-usuario.ts', '--empresa', 'cli-usr', ...args];
+      const { stdout } = await promisify(execFile)(process.execPath, comando, {
+        env: { ...process.env, DATABASE_URL: banco.url },
+      });
+      return /^ {2}(Yf#\S+)$/m.exec(stdout)![1];
+    };
+    const ler = async () => (await banco.db.select().from(usuarios).where(eq(usuarios.tenantId, emp.id)))[0];
+
+    const senha1 = await rodar('--nome', 'Admin Local', '--email', 'admin@usr.local');
+    const criado = await ler();
+    expect(criado).toMatchObject({ perfil: 'ADMIN', trocaSenhaObrigatoria: true, mfaObrigatorio: true });
+    expect(criado.senhaTemporariaExpiraEm!.getTime()).toBeGreaterThan(Date.now());
+
+    await banco.db.update(usuarios).set({ trocaSenhaObrigatoria: false, senhaTemporariaExpiraEm: null });
+    await banco.db.insert(sessoes).values({
+      tenantId: emp.id,
+      usuarioId: criado.id,
+      tokenHash: 'c'.repeat(64),
+      expiraEm: new Date(Date.now() + 3_600_000),
+    });
+    const senha2 = await rodar('--email', 'admin@usr.local', '--redefinir');
+
+    const redefinido = await ler();
+    expect(redefinido.senhaHash).not.toBe(criado.senhaHash);
+    expect(redefinido.trocaSenhaObrigatoria).toBe(true);
+    expect(redefinido.senhaTemporariaExpiraEm).not.toBeNull();
+    expect((await banco.db.select().from(sessoes))[0].revogadaEm).not.toBeNull();
+
+    const trilha = await banco.db.select().from(auditoria);
+    expect(trilha.map((a) => a.acao).sort()).toEqual(['SENHA_RESETADA', 'USUARIO_CRIADO']);
+    expect(JSON.stringify(trilha)).not.toContain(senha1);
+    expect(JSON.stringify(trilha)).not.toContain(senha2);
+  }, 60_000);
 
   it('cria roles, migra, provisiona empresa, autentica via yard_flow_app e executa suspensão/reativação/reset/faxina/suporte sem vazar senha temporária na auditoria', async () => {
     const envAdmin = {

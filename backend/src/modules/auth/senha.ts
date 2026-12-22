@@ -32,11 +32,6 @@ export function erroDeSenhaNova(senha: string): string | null {
   return null;
 }
 
-/** Senha temporária aleatória (16 caracteres, ~96 bits) para o script de criação de usuário. */
-export function gerarSenhaTemporaria(): string {
-  return randomBytes(12).toString('base64url');
-}
-
 /**
  * Impressão digital do hash da senha. Vai no token: se a senha mudar,
  * a impressão muda e todos os tokens antigos deixam de valer.

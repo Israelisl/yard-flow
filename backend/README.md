@@ -91,7 +91,7 @@ Copie `.env.example` para `.env`. A API recusa iniciar se uma variável obrigat�
 | `npm run db:migrate` | Aplica as migrações pendentes |
 | `npm run db:seed -- <arquivo>` | Carrega cadastros iniciais (padrão: `seed-data/exemplo.json`) |
 | `npm run db:import-cacambas -- <csv> [--aplicar]` | Importa caçambas; sem `--aplicar` apenas simula |
-| `npm run db:criar-usuario -- --nome "..." --email "..."` | Cria um usuário com senha temporária; `--redefinir` gera nova senha |
+| `npm run db:criar-usuario -- --nome "..." --email "..."` | Cria um usuário com senha temporária de 72 h (ADMIN configura MFA no primeiro acesso); `--redefinir` gera nova senha e encerra as sessões |
 | `npm run db:push` | Sincroniza o schema sem gerar migração. **Use apenas em banco descartável** |
 
 ## Banco de dados
