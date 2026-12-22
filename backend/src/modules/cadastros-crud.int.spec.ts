@@ -469,10 +469,12 @@ describe('CRUD ADMIN de cadastros e caçambas com auditoria e isolamento (integr
       expect((await requisitar(base, tAdmin, 'DELETE', `/cacambas/${cac1.id}`)).status).toBe(200);
       expect((await requisitar(base, tAdmin, 'DELETE', `/cacambas/${cac2.id}`)).status).toBe(200);
       expect((await requisitar(base, tAdmin, 'DELETE', `/cacambas/${cac3.id}`)).status).toBe(200);
+      expect((await requisitar(base, tAdmin, 'DELETE', `/cacambas/${cacFixa.id}`)).status).toBe(200);
       expect((await requisitar(base, tAdmin, 'DELETE', `/materiais/${mat2.id}`)).status).toBe(200);
       expect((await requisitar(base, tAdmin, 'DELETE', `/materiais/${mat.id}`)).status).toBe(200);
       expect((await requisitar(base, tAdmin, 'DELETE', `/compradoras/${comp2.id}`)).status).toBe(200);
       expect((await requisitar(base, tAdmin, 'DELETE', `/compradoras/${comp.id}`)).status).toBe(200);
+      expect((await requisitar(base, tAdmin, 'DELETE', `/locais/${localFixas.id}`)).status).toBe(200);
       expect((await requisitar(base, tAdmin, 'DELETE', `/locais/${local2.id}`)).status).toBe(200);
       expect((await requisitar(base, tAdmin, 'DELETE', `/locais/${local.id}`)).status).toBe(200);
       expect((await requisitar(base, tAdmin, 'DELETE', `/subcontratadas/${unid2.id}`)).status).toBe(200);
