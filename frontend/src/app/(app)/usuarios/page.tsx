@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { CampoSenha } from '@/components/CampoSenha';
 import { EstadoErro, EstadoVazio, SkeletonTabela } from '@/components/Estados';
+import { BotaoCopiar } from '@/components/BotaoCopiar';
 import { Janela } from '@/components/Janela';
 import { MenuAcoesLinha } from '@/components/MenuAcoesLinha';
 import { chamarProxyCliente, formatarDataPtBr } from '@/lib/erros-api';
@@ -261,14 +262,12 @@ export default function UsuariosPage() {
             <code className="mono" style={{ fontSize: '1rem', fontWeight: 700 }}>
               {senhaEmitida.senhaTemporaria}
             </code>
-            <button
-              type="button"
-              className="btn-secondary"
+            <BotaoCopiar
+              key={senhaEmitida.senhaTemporaria}
+              texto={senhaEmitida.senhaTemporaria}
+              rotulo="Copiar senha"
               autoFocus
-              onClick={() => void navigator.clipboard?.writeText(senhaEmitida.senhaTemporaria)}
-            >
-              Copiar senha
-            </button>
+            />
           </div>
           {senhaEmitida.expiraEm ? (
             <span className="mono" style={{ fontSize: '0.78rem' }}>

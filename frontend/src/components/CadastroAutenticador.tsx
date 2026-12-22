@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { BotaoCopiar } from '@/components/BotaoCopiar';
 import { chamarProxyCliente } from '@/lib/erros-api';
 
 /** Confirma a chave já gerada com um código do aplicativo e mostra os códigos de recuperação. */
@@ -21,6 +22,7 @@ export function CadastroAutenticador({
 }) {
   const [codigo, setCodigo] = useState('');
   const [codigosRecuperacao, setCodigosRecuperacao] = useState<string[] | null>(null);
+  const [guardados, setGuardados] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
@@ -65,17 +67,20 @@ export function CadastroAutenticador({
           {codigosRecuperacao.join('\n')}
         </pre>
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-          <button
-            type="button"
-            className="btn-secondary"
-            onClick={() => void navigator.clipboard?.writeText(codigosRecuperacao.join('\n'))}
-          >
-            Copiar códigos
-          </button>
-          <button type="button" className="btn-primary" onClick={aoConcluir}>
-            {rotuloConcluir}
-          </button>
+          <BotaoCopiar texto={codigosRecuperacao.join('\n')} rotulo="Copiar códigos" />
         </div>
+        <label style={{ display: 'inline-flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}>
+          <input
+            id="codigosGuardados"
+            type="checkbox"
+            checked={guardados}
+            onChange={(e) => setGuardados(e.target.checked)}
+          />
+          <span>Guardei os códigos em um lugar seguro</span>
+        </label>
+        <button type="button" className="btn-primary" disabled={!guardados} onClick={aoConcluir}>
+          {rotuloConcluir}
+        </button>
       </div>
     );
   }
