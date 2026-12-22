@@ -135,7 +135,7 @@ export default async function HomePage() {
               </Link>
             </nav>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <div className="hero-header-acoes">
               <ThemeToggle />
               <Link href={autenticado ? '/dashboard' : '/login'} className="btn-primary">
                 {autenticado ? 'Acessar painel' : 'Entrar'}
