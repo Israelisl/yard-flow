@@ -74,7 +74,7 @@ export default function PrivacidadePage() {
           <h2>3. Retenção e descarte</h2>
           <ul>
             <li>
-              <strong>Logs operacionais:</strong> mantidos por até <strong>90 dias</strong> para diagnóstico e
+              <strong>Logs operacionais:</strong> usados só para diagnóstico e
               rastreabilidade técnica.
             </li>
             <li>

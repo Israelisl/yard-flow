@@ -90,7 +90,9 @@ describe('Inventário de cookies/storage e páginas legais (/privacidade e /term
   it('página /privacidade renderiza minuta, retenções, registro de cookies e omite detalhes técnicos de segurança', () => {
     const html = renderToStaticMarkup(createElement(PrivacidadePage));
     expect(html).toContain('Minuta sujeita a revisão jurídica');
-    expect(html).toContain('90 dias');
+    // sem número: nenhum código apaga log por prazo
+    expect(html).toContain('Logs operacionais');
+    expect(html).not.toContain('90 dias');
     // sem número: nada no sistema apaga backup vencido, então prometer prazo seria falso
     expect(html).toContain('prazo de guarda é combinado em contrato');
     expect(html).not.toContain('14 dias');
