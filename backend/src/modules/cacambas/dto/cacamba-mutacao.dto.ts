@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { IsIn, IsInt, IsNumber, IsOptional, IsString, Length, Max, Min, ValidateIf } from 'class-validator';
+import { Omitivel } from '../../../common/decorators/omitivel.decorator';
 import { IdObrigatorio } from '../../../common/decorators/id-obrigatorio.decorator';
 import { IdOpcionalNoCorpo } from '../../../common/decorators/id-opcional-no-corpo.decorator';
 import { INT4_MAX } from '../../../common/dto/id-param.dto';
@@ -47,29 +48,30 @@ export class CriarCacambaDto {
 
 export class AtualizarCacambaDto {
   @ApiPropertyOptional({ description: 'Nova identificação da caçamba', maxLength: 50 })
-  @IsOptional()
+  @Omitivel()
   @Transform(limparNumero)
   @IsString({ message: 'numero deve ser um texto' })
   @Length(1, 50, { message: 'numero deve ter de 1 a 50 caracteres' })
   numero?: string;
 
   @ApiPropertyOptional({ enum: TIPOS_RECIPIENTE })
-  @IsOptional()
+  @Omitivel()
   @IsIn(TIPOS_RECIPIENTE, { message: 'tipoRecipiente inválido' })
   tipoRecipiente?: (typeof TIPOS_RECIPIENTE)[number];
 
   @ApiPropertyOptional({ enum: PERFIS_USO })
-  @IsOptional()
+  @Omitivel()
   @IsIn(PERFIS_USO, { message: 'perfilUso inválido' })
   perfilUso?: (typeof PERFIS_USO)[number];
 
   @ApiPropertyOptional({ description: 'Nova tara padrão em kg', minimum: 1, maximum: 50000 })
-  @IsOptional()
+  @Omitivel()
   @IsNumber({ maxDecimalPlaces: 2 }, { message: 'taraPadraoKg deve ser um número com até 2 casas decimais' })
   @Min(1, { message: 'taraPadraoKg deve ser maior que zero' })
   @Max(50000, { message: 'taraPadraoKg fora do intervalo permitido' })
   taraPadraoKg?: number;
 
+  @Omitivel()
   @IdOpcionalNoCorpo('Novo id da transportadora proprietária')
   proprietarioId?: number;
 

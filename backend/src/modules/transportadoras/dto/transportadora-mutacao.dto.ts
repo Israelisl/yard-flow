@@ -1,5 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsBoolean, IsOptional } from 'class-validator';
+import { IsBoolean } from 'class-validator';
+import { Omitivel } from '../../../common/decorators/omitivel.decorator';
 import { NomeDeCadastro } from '../../../common/cadastro/nome';
 
 export class CriarTransportadoraDto {
@@ -12,7 +13,7 @@ export class AtualizarTransportadoraDto {
   nome?: string;
 
   @ApiPropertyOptional({ description: 'Ativa ou desativa a transportadora' })
-  @IsOptional()
+  @Omitivel()
   @IsBoolean({ message: 'ativo deve ser true ou false' })
   ativo?: boolean;
 }

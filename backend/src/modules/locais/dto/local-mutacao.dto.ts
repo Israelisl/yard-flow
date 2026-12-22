@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsBoolean, IsIn, IsOptional } from 'class-validator';
+import { IsBoolean, IsIn } from 'class-validator';
+import { Omitivel } from '../../../common/decorators/omitivel.decorator';
 import { NomeDeCadastro } from '../../../common/cadastro/nome';
 import { funcaoLocalEnum } from '../../../db/schema';
 
@@ -19,12 +20,12 @@ export class AtualizarLocalDto {
   nome?: string;
 
   @ApiPropertyOptional({ enum: FUNCOES_LOCAL, description: 'Nova função operacional do local' })
-  @IsOptional()
+  @Omitivel()
   @IsIn(FUNCOES_LOCAL, { message: 'funcao inválida' })
   funcao?: (typeof FUNCOES_LOCAL)[number];
 
   @ApiPropertyOptional({ description: 'Ativa ou desativa o local' })
-  @IsOptional()
+  @Omitivel()
   @IsBoolean({ message: 'ativo deve ser true ou false' })
   ativo?: boolean;
 }

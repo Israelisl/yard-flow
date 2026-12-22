@@ -3,6 +3,19 @@ import type { Request, Response } from 'express';
 import { obterRequestIdAtual } from './request-context';
 import { formatarLogEstruturado } from './sanitizador-log';
 
+function descreverCausa(exception: unknown) {
+  const causa = (exception as { cause?: { code?: string; constraint?: string; message?: string } } | null)?.cause;
+  return causa ? { codigo: causa.code, restricao: causa.constraint, mensagem: causa.message } : undefined;
+}
+
+function origemNaPilha(exception: unknown) {
+  if (!(exception instanceof Error)) return undefined;
+  return exception.stack
+    ?.split('\n')
+    .filter((linha) => linha.trimStart().startsWith('at '))
+    .slice(0, 4);
+}
+
 /**
  * Preserva o formato de erro HTTP do NestJS e inclui requestId na resposta
  * para correlação de suporte, sem expor stack trace nem dados sensíveis.
@@ -32,12 +45,26 @@ export class HttpExceptionRequestIdFilter implements ExceptionFilter {
       return;
     }
 
+    // erros do body-parser (corpo grande ou malformado) não são HttpException, mas são culpa da requisição
+    const statusCliente = (exception as { status?: unknown } | null)?.status;
+    if (typeof statusCliente === 'number' && statusCliente >= 400 && statusCliente < 500) {
+      res.status(statusCliente).json({
+        statusCode: statusCliente,
+        message: statusCliente === 413 ? 'Corpo da requisição muito grande.' : 'Requisição inválida.',
+        ...(requestId ? { requestId } : {}),
+      });
+      return;
+    }
+
     const mensagemErro = exception instanceof Error ? exception.message : 'Erro interno não tratado';
     this.logger.error(
       formatarLogEstruturado('error', 'http.erro_interno', {
         metodo: req.method,
         rota: req.path,
         erro: mensagemErro,
+        // a mensagem do Drizzle é só o SQL; o motivo real vem na causa
+        causa: descreverCausa(exception),
+        origem: origemNaPilha(exception),
       }),
     );
 

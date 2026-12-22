@@ -7,7 +7,6 @@ import {
   IsBoolean,
   IsInt,
   IsNumber,
-  IsOptional,
   IsString,
   Length,
   Matches,
@@ -17,28 +16,29 @@ import {
   MinLength,
   ValidateNested,
 } from 'class-validator';
+import { Omitivel } from '../../../common/decorators/omitivel.decorator';
 
 export class RotulosPerfisDto {
   @ApiPropertyOptional({ example: 'Administrador' })
-  @IsOptional()
+  @Omitivel()
   @IsString()
   @Length(2, 40)
   ADMIN?: string;
 
   @ApiPropertyOptional({ example: 'Controle' })
-  @IsOptional()
+  @Omitivel()
   @IsString()
   @Length(2, 40)
   CONTROLE?: string;
 
   @ApiPropertyOptional({ example: 'Logística' })
-  @IsOptional()
+  @Omitivel()
   @IsString()
   @Length(2, 40)
   LOGISTICA?: string;
 
   @ApiPropertyOptional({ example: 'Auditor' })
-  @IsOptional()
+  @Omitivel()
   @IsString()
   @Length(2, 40)
   AUDITOR?: string;
@@ -46,31 +46,31 @@ export class RotulosPerfisDto {
 
 export class AtualizarConfiguracoesDto {
   @ApiPropertyOptional({ type: RotulosPerfisDto })
-  @IsOptional()
+  @Omitivel()
   @ValidateNested()
   @Type(() => RotulosPerfisDto)
   rotulosPerfis?: RotulosPerfisDto;
 
   @ApiPropertyOptional({ description: 'Permite que o perfil AUDITOR veja o nome real do motorista (auditado).' })
-  @IsOptional()
+  @Omitivel()
   @IsBoolean()
   auditorVerMotoristaReal?: boolean;
 
   @ApiPropertyOptional({
     description: 'Exibe o indicador de Pátio interno / fixas separado das unidades externas no painel operacional.',
   })
-  @IsOptional()
+  @Omitivel()
   @IsBoolean()
   painelPatioInternoAtivo?: boolean;
 
   @ApiPropertyOptional({ example: 'Caçamba' })
-  @IsOptional()
+  @Omitivel()
   @IsString()
   @Length(2, 60)
   nomeRecipiente?: string;
 
   @ApiPropertyOptional({ example: ['R', 'P'] })
-  @IsOptional()
+  @Omitivel()
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(10)
@@ -79,14 +79,14 @@ export class AtualizarConfiguracoesDto {
   prefixosCacamba?: string[];
 
   @ApiPropertyOptional({ example: 4 })
-  @IsOptional()
+  @Omitivel()
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   @Max(50)
   toleranciaPesoPercent?: number;
 
   @ApiPropertyOptional({ example: 15 })
-  @IsOptional()
+  @Omitivel()
   @IsInt()
   @Min(1)
   @Max(365)
