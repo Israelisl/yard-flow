@@ -72,15 +72,14 @@ export class ProgramacoesService {
     );
   }
 
-  private async buscarPorId(id: number) {
-    const [linha] = await this.tenantDb.emTransacao((tx) => this.consulta(tx).where(eq(programacoesColeta.id, id)));
+  private async buscarPorId(tx: Transacao, id: number) {
+    const [linha] = await this.consulta(tx).where(eq(programacoesColeta.id, id));
     return linha;
   }
 
   async criar(dto: CriarProgramacaoDto, usuarioId: number) {
-    let programacaoId: number;
     try {
-      programacaoId = await this.tenantDb.emTransacao(async (tx) => {
+      return await this.tenantDb.emTransacao(async (tx) => {
         const [cacamba] = await tx.select().from(cacambas).where(eq(cacambas.id, dto.cacambaId)).for('update');
         if (!cacamba) {
           throw new NotFoundException({
@@ -164,7 +163,7 @@ export class ProgramacoesService {
           },
           tx,
         );
-        return criada.id;
+        return this.buscarPorId(tx, criada.id);
       });
     } catch (erro) {
       if (erroPgUnico(erro)) {
@@ -177,12 +176,10 @@ export class ProgramacoesService {
       }
       throw erro;
     }
-
-    return this.buscarPorId(programacaoId);
   }
 
   async cancelar(id: number, usuarioId: number) {
-    await this.tenantDb.emTransacao(async (tx) => {
+    return this.tenantDb.emTransacao(async (tx) => {
       const [prog] = await tx.select().from(programacoesColeta).where(eq(programacoesColeta.id, id)).for('update');
       if (!prog) {
         throw new NotFoundException({
@@ -219,8 +216,7 @@ export class ProgramacoesService {
         },
         tx,
       );
+      return this.buscarPorId(tx, id);
     });
-
-    return this.buscarPorId(id);
   }
 }

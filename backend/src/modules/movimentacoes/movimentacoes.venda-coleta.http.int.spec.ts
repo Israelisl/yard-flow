@@ -1,9 +1,10 @@
 import type { INestApplication } from '@nestjs/common';
 import { count, eq } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cacambas, movimentacoes } from '../../db/schema';
 import { criarAppDeTeste } from '../../test-utils/app-teste';
 import { abrirBancoDeTeste } from '../../test-utils/banco-teste';
+import { CacambasService } from '../cacambas/cacambas.service';
 import { Cenario, criarCenario, EMAIL_DE_TESTE, EMPRESA_DE_TESTE, SENHA_DE_TESTE } from '../../test-utils/cenario';
 
 describe('API de movimentações — venda/coleta (HTTP, banco de testes)', () => {
@@ -589,5 +590,73 @@ describe('API de movimentações — venda/coleta (HTTP, banco de testes)', () =
       'SAIDA_VAZIA',
       'VENDA_COLETA',
     ]);
+  });
+
+  describe('Idempotency-Key', () => {
+    const enviar = async (rota: string, corpo: unknown, chave?: string) => {
+      const r = await fetch(`${base}${rota}`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${token}`,
+          ...(chave === undefined ? {} : { 'idempotency-key': chave }),
+        },
+        body: JSON.stringify(corpo),
+      });
+      return { status: r.status, corpo: await r.json() };
+    };
+    const CHAVE = 'envio-0001';
+
+    it('envios repetidos ou simultâneos gravam uma vez e devolvem a mesma resposta', async () => {
+      const simultaneos = await Promise.all(Array.from({ length: 5 }, () => enviar(ROTA, venda(), CHAVE)));
+      const depois = await enviar(ROTA, venda(), CHAVE);
+      expect([...simultaneos, depois].map((r) => r.status)).toEqual(Array(6).fill(201));
+      for (const r of simultaneos) expect(r.corpo).toEqual(depois.corpo);
+      expect(depois.corpo.avisos).toHaveLength(1);
+      expect(await totalMovimentacoes()).toBe(1);
+
+      // o estorno também: repetir não vira "já estornada"
+      const estorno = `/api/movimentacoes/${depois.corpo.movimentacao.id}/estorno`;
+      const justificativa = { justificativa: 'Lançado por engano' };
+      const [e1, e2] = [
+        await enviar(estorno, justificativa, 'estorno-01'),
+        await enviar(estorno, justificativa, 'estorno-01'),
+      ];
+      expect(e1.status).toBe(201);
+      expect(e2).toEqual(e1);
+      expect(await totalMovimentacoes()).toBe(2);
+    });
+
+    it('a repetição da troca de fixas traz também a substituída', async () => {
+      await banco.db.update(cacambas).set({ perfilUso: 'SOMENTE_FIXA' }).where(eq(cacambas.id, c.cacambas.coletada.id));
+      const corpo = { cacambaId: c.cacambas.coletada.id, cacambaSubstituidaId: c.cacambas.fixa.id };
+      const primeiro = await enviar('/api/movimentacoes/retorno-compradora', corpo, CHAVE);
+      expect(primeiro.status).toBe(201);
+      expect(primeiro.corpo.substituida.cacamba.numero).toBe('RF01');
+      expect(await enviar('/api/movimentacoes/retorno-compradora', corpo, CHAVE)).toEqual(primeiro);
+      expect(await totalMovimentacoes()).toBe(2);
+    });
+
+    it('recusa a chave usada em outro envio (409) e a chave malformada (400)', async () => {
+      await enviar(ROTA, venda(), CHAVE);
+      const outro = await enviar(ROTA, { ...venda(), pesoBrutoKg: 12000 }, CHAVE);
+      expect(outro).toMatchObject({ status: 409, corpo: { codigo: 'CHAVE_IDEMPOTENCIA_REUTILIZADA' } });
+      expect((await enviar(ROTA, venda(), 'curta')).status).toBe(400);
+      expect((await enviar(ROTA, venda())).status).toBe(409); // sem chave, vale a regra de sempre
+      expect(await totalMovimentacoes()).toBe(1);
+    });
+
+    it('falha ao montar a resposta desfaz o lançamento', async () => {
+      const leitura = vi
+        .spyOn(CacambasService.prototype, 'buscarNaTransacao')
+        .mockRejectedValueOnce(new Error('conexão perdida'));
+      try {
+        expect((await enviar(ROTA, venda(), CHAVE)).status).toBe(500);
+      } finally {
+        leitura.mockRestore();
+      }
+      expect(await totalMovimentacoes()).toBe(0);
+      expect((await enviar(ROTA, venda(), CHAVE)).status).toBe(201);
+    });
   });
 });

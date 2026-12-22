@@ -111,6 +111,24 @@ describe('Suporte e feedback por empresa, autorização, Unicode e script do don
         ).status,
       ).toBe(201);
 
+      // Repetir o envio com a mesma chave devolve o mesmo chamado; outro texto com ela é recusado
+      const comChave = async (mensagem: string) => {
+        const r = await fetch(`${base}/api/suporte/chamados`, {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            authorization: `Bearer ${tokenAdminB}`,
+            'idempotency-key': 'chamado-b-01',
+          },
+          body: JSON.stringify({ assunto: 'Repetido', mensagem }),
+        });
+        return { status: r.status, id: ((await r.json()) as { id?: string }).id };
+      };
+      const [envio1, envio2] = await Promise.all([comChave('Mesmo texto'), comChave('Mesmo texto')]);
+      expect(envio1.status).toBe(201);
+      expect(envio2).toEqual(envio1);
+      expect((await comChave('Outro texto')).status).toBe(409);
+
       // Admin A abre chamado sem prioridade (usa padrão NORMAL) e lista os 2 chamados da empresa A
       const resChamDefault = await fetch(`${base}/api/suporte/chamados`, {
         method: 'POST',
@@ -127,9 +145,9 @@ describe('Suporte e feedback por empresa, autorização, Unicode e script do don
 
       // Script do dono lê registros (todos e filtrado por tipo) e rejeita ID inexistente na reclassificação
       const todosDono = await listarRegistrosSuporteDono(banco.db);
-      expect(todosDono).toHaveLength(4);
+      expect(todosDono).toHaveLength(5);
       const soSuporte = await listarRegistrosSuporteDono(banco.db, 'SUPORTE');
-      expect(soSuporte).toHaveLength(3);
+      expect(soSuporte).toHaveLength(4);
       await expect(
         reclassificarPrioridadeDono(banco.db, {
           id: '00000000-0000-4000-8000-999999999999',

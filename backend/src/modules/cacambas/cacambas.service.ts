@@ -180,8 +180,12 @@ export class CacambasService {
     );
   }
 
-  async buscarPorId(id: number) {
-    const [linha] = await this.tenantDb.emTransacao((tx) => this.consulta(tx).where(eq(cacambas.id, id)));
+  buscarPorId(id: number) {
+    return this.tenantDb.emTransacao((tx) => this.buscarNaTransacao(tx, id));
+  }
+
+  async buscarNaTransacao(tx: Transacao, id: number) {
+    const [linha] = await this.consulta(tx).where(eq(cacambas.id, id));
 
     if (!linha) {
       throw new NotFoundException(`Caçamba ${id} não encontrada`);

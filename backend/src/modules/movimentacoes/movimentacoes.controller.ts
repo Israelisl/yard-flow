@@ -3,12 +3,14 @@ import {
   ApiBadRequestResponse,
   ApiConflictResponse,
   ApiCreatedResponse,
+  ApiHeader,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
   ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
+import { CABECALHO_IDEMPOTENCIA, ChaveIdempotencia } from '../../common/idempotencia';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Perfis } from '../../common/decorators/perfis.decorator';
 import type { UsuarioAutenticado } from '../auth/auth.types';
@@ -38,6 +40,7 @@ import { VendaColetaDto } from './dto/venda-coleta.dto';
 import { MovimentacoesService } from './movimentacoes.service';
 
 @ApiTags('movimentacoes')
+@ApiHeader(CABECALHO_IDEMPOTENCIA)
 @Controller('movimentacoes')
 export class MovimentacoesController {
   constructor(
@@ -73,8 +76,12 @@ export class MovimentacoesController {
       'O pedido contraria uma regra: caçamba somente-fixa, subcontratada ou material inexistente/inativo, ' +
       'material que o proprietário não aceita, material só de roll-on em caçamba poli, data inválida',
   })
-  saidaVazia(@Body() dto: SaidaVaziaDto, @CurrentUser() usuario: UsuarioAutenticado) {
-    return this.service.registrarSaidaVazia(dto, usuario.id);
+  saidaVazia(
+    @Body() dto: SaidaVaziaDto,
+    @CurrentUser() usuario: UsuarioAutenticado,
+    @ChaveIdempotencia() chave?: string,
+  ) {
+    return this.service.registrarSaidaVazia(dto, usuario.id, undefined, chave);
   }
 
   @Post('retorno-cheia')
@@ -101,8 +108,12 @@ export class MovimentacoesController {
       'O pedido contraria uma regra: material ou local inexistente/inativo/inadequado, material obrigatório, ' +
       'pesagem inválida, justificativa ou local de destino obrigatórios, data inválida',
   })
-  retornoCheia(@Body() dto: RetornoCheiaDto, @CurrentUser() usuario: UsuarioAutenticado) {
-    return this.service.registrarRetornoCheia(dto, usuario.id);
+  retornoCheia(
+    @Body() dto: RetornoCheiaDto,
+    @CurrentUser() usuario: UsuarioAutenticado,
+    @ChaveIdempotencia() chave?: string,
+  ) {
+    return this.service.registrarRetornoCheia(dto, usuario.id, undefined, chave);
   }
 
   @Post('correcao-nf')
@@ -129,8 +140,12 @@ export class MovimentacoesController {
       'O pedido contraria uma regra: nada foi alterado (CORRECAO_SEM_ALTERACAO), divergência ainda acima ' +
       'da tolerância sem justificativa (JUSTIFICATIVA_OBRIGATORIA), data inválida',
   })
-  correcaoNf(@Body() dto: CorrecaoNfDto, @CurrentUser() usuario: UsuarioAutenticado) {
-    return this.service.registrarCorrecaoNf(dto, usuario.id);
+  correcaoNf(
+    @Body() dto: CorrecaoNfDto,
+    @CurrentUser() usuario: UsuarioAutenticado,
+    @ChaveIdempotencia() chave?: string,
+  ) {
+    return this.service.registrarCorrecaoNf(dto, usuario.id, undefined, chave);
   }
 
   @Post('venda-coleta')
@@ -159,8 +174,12 @@ export class MovimentacoesController {
       'O pedido contraria uma regra: caçamba somente-fixa vazia, material ou local inexistente/inativo/' +
       'inadequado, pesagem que não confirma a carga, local de destino obrigatório, data inválida',
   })
-  vendaColeta(@Body() dto: VendaColetaDto, @CurrentUser() usuario: UsuarioAutenticado) {
-    return this.service.registrarVendaColeta(dto, usuario.id);
+  vendaColeta(
+    @Body() dto: VendaColetaDto,
+    @CurrentUser() usuario: UsuarioAutenticado,
+    @ChaveIdempotencia() chave?: string,
+  ) {
+    return this.service.registrarVendaColeta(dto, usuario.id, undefined, chave);
   }
 
   @Post('retorno-compradora')
@@ -193,8 +212,12 @@ export class MovimentacoesController {
       'a somente-fixa, perfil ou tipo diferente da substituída, material da fixa inativo/de outro proprietário/só de ' +
       'roll-on, local inativo ou que não é de vazias, local de destino obrigatório, data inválida',
   })
-  retornoCompradora(@Body() dto: RetornoCompradoraDto, @CurrentUser() usuario: UsuarioAutenticado) {
-    return this.service.registrarRetornoCompradora(dto, usuario.id);
+  retornoCompradora(
+    @Body() dto: RetornoCompradoraDto,
+    @CurrentUser() usuario: UsuarioAutenticado,
+    @ChaveIdempotencia() chave?: string,
+  ) {
+    return this.service.registrarRetornoCompradora(dto, usuario.id, undefined, chave);
   }
 
   @Post('interna')
@@ -218,8 +241,12 @@ export class MovimentacoesController {
       'O pedido contraria uma regra: local inexistente, inativo, igual ao atual, incompatível com a situação ' +
       'da caçamba ou data inválida',
   })
-  interna(@Body() dto: MovimentacaoInternaDto, @CurrentUser() usuario: UsuarioAutenticado) {
-    return this.service.registrarMovimentacaoInterna(dto, usuario.id);
+  interna(
+    @Body() dto: MovimentacaoInternaDto,
+    @CurrentUser() usuario: UsuarioAutenticado,
+    @ChaveIdempotencia() chave?: string,
+  ) {
+    return this.service.registrarMovimentacaoInterna(dto, usuario.id, undefined, chave);
   }
 
   @Patch(':id/nf-venda')
@@ -269,8 +296,9 @@ export class MovimentacoesController {
     @Param() { id }: MovimentacaoIdParamDto,
     @Body() dto: EstornoDto,
     @CurrentUser() usuario: UsuarioAutenticado,
+    @ChaveIdempotencia() chave?: string,
   ) {
-    return this.service.estornarMovimentacao(id, dto, usuario.id);
+    return this.service.estornarMovimentacao(id, dto, usuario.id, undefined, chave);
   }
 
   @Get('retorno-compradora/fixas-substituiveis')

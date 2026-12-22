@@ -155,6 +155,13 @@
       "when": 1797957399258,
       "tag": "0021_mfa_segredo_pendente",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797961717943,
+      "tag": "0022_idempotencia_de_lancamentos",
+      "breakpoints": true
     }
   ]
 }

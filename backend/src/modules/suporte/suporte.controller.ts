@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Post } from '@nestjs/common';
-import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiHeader, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
+import { CABECALHO_IDEMPOTENCIA, ChaveIdempotencia } from '../../common/idempotencia';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Perfis } from '../../common/decorators/perfis.decorator';
 import type { UsuarioAutenticado } from '../auth/auth.types';
@@ -17,9 +18,14 @@ export class SuporteController {
   @Post('chamados')
   @Perfis('ADMIN')
   @Throttle(LIMITE_CANAL)
+  @ApiHeader(CABECALHO_IDEMPOTENCIA)
   @ApiOperation({ summary: 'Abre chamado de suporte técnico (exclusivo para ADMIN)' })
-  abrirChamado(@CurrentUser() admin: UsuarioAutenticado, @Body() dto: AbrirChamadoDto) {
-    return this.service.abrirChamado(admin, dto);
+  abrirChamado(
+    @CurrentUser() admin: UsuarioAutenticado,
+    @Body() dto: AbrirChamadoDto,
+    @ChaveIdempotencia() chave?: string,
+  ) {
+    return this.service.abrirChamado(admin, dto, chave);
   }
 
   @Get('chamados')
