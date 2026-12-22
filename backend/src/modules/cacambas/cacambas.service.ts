@@ -1,8 +1,18 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { and, asc, eq, ilike, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, ilike, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
+import { CACAMBA } from '../../common/cadastro/entidades';
+import { erroNegocio } from '../../common/cadastro/erro-negocio';
+import {
+  ehNumeroCacambaDuplicado,
+  ehViolacaoFkNoBanco,
+  registroEmUso,
+  semAlteracaoCadastro,
+} from '../../common/cadastro/persistencia';
 import { cacambas, locais, materiais, subcontratadas, transportadoras } from '../../db/schema';
-import { TenantDbService, type Transacao } from '../../db/tenant-db.service';
+import { obterTenantAtual, TenantDbService, type Transacao } from '../../db/tenant-db.service';
+import { AuditoriaService } from '../auditoria/auditoria.service';
+import type { AtualizarCacambaDto, CriarCacambaDto } from './dto/cacamba-mutacao.dto';
 import { ListarCacambasQuery } from './dto/listar-cacambas.query';
 
 // o mesmo material aparece duas vezes (atual e padrão), então cada junção precisa de um apelido
@@ -20,7 +30,10 @@ const ORDEM_NATURAL = [
 
 @Injectable()
 export class CacambasService {
-  constructor(private readonly tenantDb: TenantDbService) {}
+  constructor(
+    private readonly tenantDb: TenantDbService,
+    private readonly auditoria: AuditoriaService,
+  ) {}
 
   private consulta(tx: Transacao) {
     return tx
@@ -45,6 +58,34 @@ export class CacambasService {
       .leftJoin(subcontratadas, eq(cacambas.subcontratadaId, subcontratadas.id))
       .leftJoin(materialAtual, eq(cacambas.materialAtualId, materialAtual.id))
       .leftJoin(materialPadrao, eq(cacambas.materialPadraoId, materialPadrao.id));
+  }
+
+  private async validarProprietario(tx: Transacao, proprietarioId: number) {
+    const [transp] = await tx
+      .select({ id: transportadoras.id })
+      .from(transportadoras)
+      .where(eq(transportadoras.id, proprietarioId));
+    if (!transp) {
+      throw erroNegocio(422, 'PROPRIETARIO_INEXISTENTE', 'Transportadora proprietária informada não encontrada.');
+    }
+  }
+
+  private async validarMaterialPadrao(tx: Transacao, materialPadraoId: number) {
+    const [mat] = await tx.select({ id: materiais.id }).from(materiais).where(eq(materiais.id, materialPadraoId));
+    if (!mat) {
+      throw erroNegocio(422, 'MATERIAL_INEXISTENTE', 'Material padrão informado não encontrado.');
+    }
+  }
+
+  private async validarNumeroUnico(tx: Transacao, numero: string, ignorarId?: number) {
+    const [achado] = await tx
+      .select({ id: cacambas.id })
+      .from(cacambas)
+      .where(and(eq(cacambas.numero, numero), ignorarId === undefined ? undefined : ne(cacambas.id, ignorarId)))
+      .limit(1);
+    if (achado) {
+      throw erroNegocio(409, 'NUMERO_JA_EXISTE', `Já existe uma caçamba cadastrada com o número ${numero}.`);
+    }
   }
 
   listar(f: ListarCacambasQuery) {
@@ -90,5 +131,220 @@ export class CacambasService {
       throw new NotFoundException(`Caçamba ${id} não encontrada`);
     }
     return linha;
+  }
+
+  async criar(dto: CriarCacambaDto, usuarioId: number) {
+    if (dto.localId !== undefined && dto.subcontratadaId !== undefined) {
+      throw erroNegocio(
+        422,
+        'LOCAL_E_SUBCONTRATADA_JUNTOS',
+        'Informe apenas um local no pátio ou uma unidade externa inicial, não ambos.',
+      );
+    }
+
+    try {
+      return await this.tenantDb.emTransacao(async (tx) => {
+        const tenantId = obterTenantAtual()!;
+        await this.validarNumeroUnico(tx, dto.numero);
+        await this.validarProprietario(tx, dto.proprietarioId);
+        if (dto.materialPadraoId !== undefined) {
+          await this.validarMaterialPadrao(tx, dto.materialPadraoId);
+        }
+
+        let localId: number | null = null;
+        let subcontratadaId: number | null = null;
+        let statusCarga: 'VAZIA' | 'EM_ENCHIMENTO' = 'VAZIA';
+
+        if (dto.subcontratadaId !== undefined) {
+          const [sub] = await tx
+            .select({ id: subcontratadas.id })
+            .from(subcontratadas)
+            .where(eq(subcontratadas.id, dto.subcontratadaId));
+          if (!sub) {
+            throw erroNegocio(422, 'UNIDADE_EXTERNA_INEXISTENTE', 'Unidade externa informada não encontrada.');
+          }
+          subcontratadaId = sub.id;
+          statusCarga = 'EM_ENCHIMENTO';
+        } else if (dto.localId !== undefined) {
+          const [loc] = await tx.select({ id: locais.id }).from(locais).where(eq(locais.id, dto.localId));
+          if (!loc) {
+            throw erroNegocio(422, 'LOCAL_INEXISTENTE', 'Local informado não encontrado.');
+          }
+          localId = loc.id;
+        } else {
+          const vaziosAtivos = await tx
+            .select({ id: locais.id })
+            .from(locais)
+            .where(and(eq(locais.funcao, 'VAZIAS_GIRO'), eq(locais.ativo, true)));
+          if (vaziosAtivos.length !== 1) {
+            throw erroNegocio(422, 'LOCAL_OBRIGATORIO', 'Informe o local inicial da caçamba.');
+          }
+          localId = vaziosAtivos[0].id;
+        }
+
+        const [criada] = await tx
+          .insert(cacambas)
+          .values({
+            tenantId,
+            numero: dto.numero,
+            tipoRecipiente: dto.tipoRecipiente,
+            perfilUso: dto.perfilUso,
+            taraPadraoKg: dto.taraPadraoKg.toFixed(2),
+            proprietarioId: dto.proprietarioId,
+            localId,
+            subcontratadaId,
+            materialPadraoId: dto.materialPadraoId ?? null,
+            statusCarga,
+          })
+          .returning();
+
+        await this.auditoria.registrar(
+          {
+            tenantId,
+            autorUsuarioId: usuarioId,
+            autorTipo: 'USUARIO',
+            acao: 'CACAMBA_CRIADA',
+            alvoTipo: 'cacambas',
+            alvoId: String(criada.id),
+            estadoNovo: {
+              numero: criada.numero,
+              tipoRecipiente: criada.tipoRecipiente,
+              perfilUso: criada.perfilUso,
+              taraPadraoKg: criada.taraPadraoKg,
+              proprietarioId: criada.proprietarioId,
+              localId: criada.localId,
+              subcontratadaId: criada.subcontratadaId,
+              materialPadraoId: criada.materialPadraoId,
+              statusCarga: criada.statusCarga,
+            },
+          },
+          tx,
+        );
+        const [linha] = await this.consulta(tx).where(eq(cacambas.id, criada.id));
+        return linha;
+      });
+    } catch (erro) {
+      if (ehNumeroCacambaDuplicado(erro)) {
+        throw erroNegocio(409, 'NUMERO_JA_EXISTE', `Já existe uma caçamba cadastrada com o número ${dto.numero}.`);
+      }
+      throw erro;
+    }
+  }
+
+  async atualizar(id: number, dto: AtualizarCacambaDto, usuarioId: number) {
+    if (
+      dto.numero === undefined &&
+      dto.tipoRecipiente === undefined &&
+      dto.perfilUso === undefined &&
+      dto.taraPadraoKg === undefined &&
+      dto.proprietarioId === undefined &&
+      dto.materialPadraoId === undefined
+    ) {
+      throw semAlteracaoCadastro();
+    }
+
+    try {
+      return await this.tenantDb.emTransacao(async (tx) => {
+        const tenantId = obterTenantAtual()!;
+        const [atual] = await tx.select().from(cacambas).where(eq(cacambas.id, id)).for('update');
+        if (!atual) throw new NotFoundException(`Caçamba ${id} não encontrada`);
+
+        if (dto.numero !== undefined) {
+          await this.validarNumeroUnico(tx, dto.numero, id);
+        }
+        if (dto.proprietarioId !== undefined) {
+          await this.validarProprietario(tx, dto.proprietarioId);
+        }
+        if (dto.materialPadraoId !== undefined && dto.materialPadraoId !== null) {
+          await this.validarMaterialPadrao(tx, dto.materialPadraoId);
+        }
+
+        const [atualizada] = await tx
+          .update(cacambas)
+          .set({
+            ...(dto.numero !== undefined ? { numero: dto.numero } : {}),
+            ...(dto.tipoRecipiente !== undefined ? { tipoRecipiente: dto.tipoRecipiente } : {}),
+            ...(dto.perfilUso !== undefined ? { perfilUso: dto.perfilUso } : {}),
+            ...(dto.taraPadraoKg !== undefined ? { taraPadraoKg: dto.taraPadraoKg.toFixed(2) } : {}),
+            ...(dto.proprietarioId !== undefined ? { proprietarioId: dto.proprietarioId } : {}),
+            ...(dto.materialPadraoId !== undefined ? { materialPadraoId: dto.materialPadraoId } : {}),
+            versaoBackend: sql`${cacambas.versaoBackend} + 1`,
+          })
+          .where(eq(cacambas.id, id))
+          .returning();
+
+        await this.auditoria.registrar(
+          {
+            tenantId,
+            autorUsuarioId: usuarioId,
+            autorTipo: 'USUARIO',
+            acao: 'CACAMBA_ATUALIZADA',
+            alvoTipo: 'cacambas',
+            alvoId: String(id),
+            estadoAnterior: {
+              numero: atual.numero,
+              tipoRecipiente: atual.tipoRecipiente,
+              perfilUso: atual.perfilUso,
+              taraPadraoKg: atual.taraPadraoKg,
+              proprietarioId: atual.proprietarioId,
+              materialPadraoId: atual.materialPadraoId,
+            },
+            estadoNovo: {
+              numero: atualizada.numero,
+              tipoRecipiente: atualizada.tipoRecipiente,
+              perfilUso: atualizada.perfilUso,
+              taraPadraoKg: atualizada.taraPadraoKg,
+              proprietarioId: atualizada.proprietarioId,
+              materialPadraoId: atualizada.materialPadraoId,
+            },
+          },
+          tx,
+        );
+        const [linha] = await this.consulta(tx).where(eq(cacambas.id, id));
+        return linha;
+      });
+    } catch (erro) {
+      if (ehNumeroCacambaDuplicado(erro)) {
+        throw erroNegocio(
+          409,
+          'NUMERO_JA_EXISTE',
+          `Já existe uma caçamba cadastrada com o número ${dto.numero ?? ''}.`,
+        );
+      }
+      throw erro;
+    }
+  }
+
+  async excluir(id: number, usuarioId: number) {
+    try {
+      return await this.tenantDb.emTransacao(async (tx) => {
+        const tenantId = obterTenantAtual()!;
+        const [atual] = await tx.select().from(cacambas).where(eq(cacambas.id, id)).for('update');
+        if (!atual) throw new NotFoundException(`Caçamba ${id} não encontrada`);
+
+        await tx.delete(cacambas).where(eq(cacambas.id, id));
+        await this.auditoria.registrar(
+          {
+            tenantId,
+            autorUsuarioId: usuarioId,
+            autorTipo: 'USUARIO',
+            acao: 'CACAMBA_EXCLUIDA',
+            alvoTipo: 'cacambas',
+            alvoId: String(id),
+            estadoAnterior: {
+              numero: atual.numero,
+              tipoRecipiente: atual.tipoRecipiente,
+              perfilUso: atual.perfilUso,
+              taraPadraoKg: atual.taraPadraoKg,
+            },
+          },
+          tx,
+        );
+        return { excluido: true, id };
+      });
+    } catch (erro) {
+      if (ehViolacaoFkNoBanco(erro)) throw registroEmUso(CACAMBA);
+      throw erro;
+    }
   }
 }

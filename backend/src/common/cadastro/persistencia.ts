@@ -33,3 +33,23 @@ export function ehNomeDuplicadoNoBanco(erro: unknown) {
   const causa = (erro as { cause?: { code?: string; constraint?: string } })?.cause;
   return causa?.code === '23505' && /_(chave_nome_idx|nome_unique)$/.test(causa.constraint ?? '');
 }
+
+export function ehNumeroCacambaDuplicado(erro: unknown) {
+  const causa = (erro as { cause?: { code?: string; constraint?: string } })?.cause;
+  return causa?.code === '23505' && causa.constraint === 'cacambas_tenant_numero_unique';
+}
+
+export function ehViolacaoFkNoBanco(erro: unknown) {
+  const causa = (erro as { cause?: { code?: string } })?.cause;
+  return causa?.code === '23503';
+}
+
+export const registroEmUso = (entidade: Entidade) =>
+  erroNegocio(
+    409,
+    'REGISTRO_EM_USO',
+    `Não é possível excluir ${entidade.feminino ? 'esta' : 'este'} ${entidade.nome} porque há registros vinculados; desative para preservar o histórico.`,
+  );
+
+export const semAlteracaoCadastro = () =>
+  erroNegocio(422, 'NENHUM_CAMPO_INFORMADO', 'Informe ao menos um campo para atualizar.');
