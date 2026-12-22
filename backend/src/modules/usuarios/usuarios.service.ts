@@ -17,6 +17,16 @@ import { hashSenha } from '../auth/senha';
 import type { AtualizarUsuarioDto } from './dto/atualizar-usuario.dto';
 import type { CriarUsuarioDto } from './dto/criar-usuario.dto';
 
+const SEM_MFA = {
+  mfaAtivo: false,
+  mfaSegredo: null,
+  mfaSegredoPendente: null,
+  mfaUltimoPassoUsado: null,
+  mfaFalhas: 0,
+  mfaBloqueadoAte: null,
+  mfaCodigosRecuperacao: [],
+};
+
 @Injectable()
 export class UsuariosService {
   constructor(
@@ -37,7 +47,8 @@ export class UsuariosService {
           mfaAtivo: usuarios.mfaAtivo,
           criadoEm: usuarios.criadoEm,
         })
-        .from(usuarios),
+        .from(usuarios)
+        .where(isNull(usuarios.excluidoEm)),
     );
   }
 
@@ -61,17 +72,7 @@ export class UsuariosService {
     const criado = await this.db.emTransacao(async (tx) => {
       await this.exigirVagaDeUsuario(tx, admin.tenantId);
 
-      const [existente] = await tx
-        .select({ id: usuarios.id })
-        .from(usuarios)
-        .where(eq(usuarios.email, emailNorm))
-        .limit(1);
-      if (existente) {
-        throw new ConflictException({
-          message: 'Já existe um usuário com este e-mail nesta empresa.',
-          codigo: 'EMAIL_JA_CADASTRADO',
-        });
-      }
+      await this.exigirEmailLivre(tx, emailNorm);
 
       const [novo] = await tx
         .insert(usuarios)
@@ -160,19 +161,27 @@ export class UsuariosService {
 
   async atualizarPeloAdmin(admin: UsuarioAutenticado, alvoId: number, dto: AtualizarUsuarioDto) {
     exigirReautenticacaoRecente(admin);
-    if (dto.perfil === undefined && dto.ativo === undefined) {
-      throw new BadRequestException('Informe perfil ou ativo.');
+    if ([dto.nome, dto.email, dto.perfil, dto.ativo].every((v) => v === undefined)) {
+      throw new BadRequestException('Informe nome, e-mail, perfil ou ativo.');
     }
 
     return this.db.emTransacao(async (tx) => {
-      // mesma ordem de travas da criação: vaga da empresa antes da linha do usuário
-      if (dto.ativo) await this.travarVagas(tx, admin.tenantId);
+      // mesma ordem de travas da criação: vaga e e-mail da empresa antes da linha do usuário
+      if (dto.ativo || dto.email !== undefined) await this.travarVagas(tx, admin.tenantId);
       const alvo = await this.travarAlvoNaoAdmin(tx, alvoId);
       if (dto.ativo && !alvo.ativo) await this.exigirVagaDeUsuario(tx, admin.tenantId);
 
-      const novo = { perfil: dto.perfil ?? alvo.perfil, ativo: dto.ativo ?? alvo.ativo };
+      const novo = {
+        nome: dto.nome ?? alvo.nome,
+        email: dto.email?.toLowerCase() ?? alvo.email,
+        perfil: dto.perfil ?? alvo.perfil,
+        ativo: dto.ativo ?? alvo.ativo,
+      };
+      if (novo.email !== alvo.email) await this.exigirEmailLivre(tx, novo.email);
       await tx.update(usuarios).set(novo).where(eq(usuarios.id, alvo.id));
-      await this.revogarSessoes(tx, alvo.id);
+      // corrigir só o nome não muda o acesso
+      const mudouAcesso = novo.email !== alvo.email || novo.perfil !== alvo.perfil || novo.ativo !== alvo.ativo;
+      if (mudouAcesso) await this.revogarSessoes(tx, alvo.id);
       await this.auditoria.registrar(
         {
           tenantId: admin.tenantId,
@@ -182,11 +191,52 @@ export class UsuariosService {
           alvoTipo: 'usuario',
           alvoId: String(alvo.id),
           estadoAnterior: { perfil: alvo.perfil, ativo: alvo.ativo },
-          estadoNovo: novo,
+          // a trilha não pode ser apagada: guarda que o dado pessoal mudou, não o valor
+          estadoNovo: {
+            perfil: novo.perfil,
+            ativo: novo.ativo,
+            camposAlterados: (['nome', 'email', 'perfil', 'ativo'] as const).filter((c) => novo[c] !== alvo[c]),
+          },
         },
         tx,
       );
-      return { id: alvo.id, nome: alvo.nome, email: alvo.email, ...novo };
+      return { id: alvo.id, ...novo };
+    });
+  }
+
+  /** Tira o acesso para sempre e libera vaga e e-mail. Fica só o nome, que o histórico mostra. */
+  async excluirPeloAdmin(admin: UsuarioAutenticado, alvoId: number) {
+    exigirReautenticacaoRecente(admin);
+    const senhaHash = await hashSenha(gerarSenhaTemporaria());
+
+    return this.db.emTransacao(async (tx) => {
+      const alvo = await this.travarAlvoNaoAdmin(tx, alvoId);
+      await tx
+        .update(usuarios)
+        .set({
+          ativo: false,
+          excluidoEm: new Date(),
+          // sem "@": não coincide com e-mail que alguém possa cadastrar
+          email: `excluido:${alvo.id}`,
+          senhaHash,
+          senhaTemporariaExpiraEm: null,
+          ...SEM_MFA,
+        })
+        .where(eq(usuarios.id, alvo.id));
+      await this.revogarSessoes(tx, alvo.id);
+      await this.auditoria.registrar(
+        {
+          tenantId: admin.tenantId,
+          autorUsuarioId: admin.id,
+          autorTipo: 'USUARIO',
+          acao: 'USUARIO_EXCLUIDO',
+          alvoTipo: 'usuario',
+          alvoId: String(alvo.id),
+          estadoAnterior: { perfil: alvo.perfil, ativo: alvo.ativo },
+        },
+        tx,
+      );
+      return { usuarioId: alvo.id, excluido: true };
     });
   }
 
@@ -195,18 +245,7 @@ export class UsuariosService {
 
     return this.db.emTransacao(async (tx) => {
       const alvo = await this.travarAlvoNaoAdmin(tx, alvoId);
-      await tx
-        .update(usuarios)
-        .set({
-          mfaAtivo: false,
-          mfaSegredo: null,
-          mfaSegredoPendente: null,
-          mfaUltimoPassoUsado: null,
-          mfaFalhas: 0,
-          mfaBloqueadoAte: null,
-          mfaCodigosRecuperacao: [],
-        })
-        .where(eq(usuarios.id, alvo.id));
+      await tx.update(usuarios).set(SEM_MFA).where(eq(usuarios.id, alvo.id));
       await this.revogarSessoes(tx, alvo.id);
       await this.auditoria.registrar(
         {
@@ -223,8 +262,23 @@ export class UsuariosService {
     });
   }
 
+  private async exigirEmailLivre(tx: Transacao, email: string) {
+    const [existente] = await tx.select({ id: usuarios.id }).from(usuarios).where(eq(usuarios.email, email)).limit(1);
+    if (existente) {
+      throw new ConflictException({
+        message: 'Já existe um usuário com este e-mail nesta empresa.',
+        codigo: 'EMAIL_JA_CADASTRADO',
+      });
+    }
+  }
+
   private async travarAlvoNaoAdmin(tx: Transacao, alvoId: number) {
-    const [alvo] = await tx.select().from(usuarios).where(eq(usuarios.id, alvoId)).limit(1).for('update');
+    const [alvo] = await tx
+      .select()
+      .from(usuarios)
+      .where(and(eq(usuarios.id, alvoId), isNull(usuarios.excluidoEm)))
+      .limit(1)
+      .for('update');
     if (!alvo) {
       throw new NotFoundException('Usuário não encontrado.');
     }

@@ -227,8 +227,11 @@ export const usuarios = pgTable(
     mfaBloqueadoAte: timestamp('mfa_bloqueado_ate', { withTimezone: true }),
     mfaCodigosRecuperacao: jsonb('mfa_codigos_recuperacao').$type<string[]>().default([]).notNull(),
     criadoEm: timestamp('criado_em', { withTimezone: true }).defaultNow().notNull(),
+    // a linha fica porque o histórico aponta para ela; o e-mail é trocado na exclusão e pode ser usado de novo
+    excluidoEm: timestamp('excluido_em', { withTimezone: true }),
   },
   (t) => [
+    check('usuario_excluido_inativo', sql`${t.excluidoEm} IS NULL OR NOT ${t.ativo}`),
     unique('usuarios_tenant_id_uniq').on(t.tenantId, t.id),
     uniqueIndex('usuarios_tenant_email_idx').on(t.tenantId, t.email),
     index('usuarios_tenant_idx').on(t.tenantId),

@@ -176,6 +176,13 @@
       "when": 1797971244324,
       "tag": "0024_remove_apelidos_de_motorista",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797975933828,
+      "tag": "0025_usuario_excluido",
+      "breakpoints": true
     }
   ]
 }
