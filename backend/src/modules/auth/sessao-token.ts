@@ -33,6 +33,7 @@ export function hashTokenSessao(token: string): string {
  * verificado antes de abrir transação no Postgres para conter tokens bem formados gerados em massa.
  */
 export class LimitadorFalhasSessaoIp {
+  static readonly MAXIMO_IPS = 10_000;
   private readonly registros = new Map<string, { falhas: number; expiraEm: number }>();
 
   constructor(
@@ -55,8 +56,10 @@ export class LimitadorFalhasSessaoIp {
     const chave = ip.trim() || 'desconhecido';
     const reg = this.registros.get(chave);
     if (!reg || reg.expiraEm <= agora) {
-      if (this.registros.size > 10_000) {
-        this.registros.clear();
+      // reinserir mantém o Map em ordem de expiração: no teto, sai só o registro mais antigo
+      this.registros.delete(chave);
+      if (this.registros.size >= LimitadorFalhasSessaoIp.MAXIMO_IPS) {
+        this.registros.delete(this.registros.keys().next().value!);
       }
       this.registros.set(chave, { falhas: 1, expiraEm: agora + this.janelaMs });
       return;

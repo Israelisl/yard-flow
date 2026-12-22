@@ -221,6 +221,7 @@ export const usuarios = pgTable(
     mfaObrigatorio: boolean('mfa_obrigatorio').default(false).notNull(),
     mfaAtivo: boolean('mfa_ativo').default(false).notNull(),
     mfaSegredo: varchar('mfa_segredo', { length: 128 }),
+    mfaSegredoPendente: varchar('mfa_segredo_pendente', { length: 128 }),
     mfaUltimoPassoUsado: integer('mfa_ultimo_passo_usado'),
     mfaFalhas: integer('mfa_falhas').default(0).notNull(),
     mfaBloqueadoAte: timestamp('mfa_bloqueado_ate', { withTimezone: true }),

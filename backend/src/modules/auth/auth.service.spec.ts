@@ -66,17 +66,26 @@ function criarDbFalso(opcoes: {
       },
     }),
     insert: (tabela: unknown) => ({
-      values: (val: { chaveConta?: string; falhas?: number; bloqueadoAte?: Date | null }) => ({
-        onConflictDoUpdate: () => {
-          if (tabela === tentativasLogin && val.chaveConta) {
-            ultimaChaveConsultada = val.chaveConta;
-            estado.tentativas.set(val.chaveConta, { falhas: val.falhas ?? 1, bloqueadoAte: val.bloqueadoAte ?? null });
-          }
-          return Promise.resolve();
-        },
+      values: (val: { chaveConta?: string }) => ({
+        onConflictDoUpdate: () => ({
+          returning: () => {
+            ultimaChaveConsultada = val.chaveConta ?? 'default';
+            const falhas = (estado.tentativas.get(ultimaChaveConsultada)?.falhas ?? 0) + 1;
+            estado.tentativas.set(ultimaChaveConsultada, { falhas, bloqueadoAte: null });
+            return Promise.resolve([{ falhas }]);
+          },
+        }),
         returning: () => {
           if (tabela === sessoes) return Promise.resolve([{ id: '33333333-3333-4333-8333-333333333333' }]);
           return Promise.resolve([]);
+        },
+      }),
+    }),
+    update: () => ({
+      set: ({ bloqueadoAte }: { bloqueadoAte: Date }) => ({
+        where: () => {
+          estado.tentativas.get(ultimaChaveConsultada)!.bloqueadoAte = bloqueadoAte;
+          return Promise.resolve();
         },
       }),
     }),
@@ -132,6 +141,16 @@ describe('senha e contrato do token de sessão', () => {
     const chaveB = chaveTentativaLogin('empresa-b', 'admin@exemplo.com');
     expect(chaveA).not.toBe(chaveB);
     expect(chaveA).toBe(chaveTentativaLogin('  EMPRESA-A ', ' ADMIN@exemplo.com '));
+  });
+});
+
+describe('LimitadorFalhasSessaoIp', () => {
+  it('no teto de IPs descarta só o mais antigo, sem zerar os bloqueios vigentes', () => {
+    const limitador = new LimitadorFalhasSessaoIp(1, 60_000);
+    for (let i = 0; i <= LimitadorFalhasSessaoIp.MAXIMO_IPS; i++) limitador.registrarFalha(`ip-${i}`, 1_000);
+    expect(limitador.estaBloqueado('ip-0', 1_001)).toBe(false);
+    expect(limitador.estaBloqueado('ip-1', 1_001)).toBe(true);
+    expect(limitador.estaBloqueado(`ip-${LimitadorFalhasSessaoIp.MAXIMO_IPS}`, 1_001)).toBe(true);
   });
 });
 

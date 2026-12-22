@@ -161,13 +161,13 @@ describe('TenantThrottlerGuard (isolamento de 429 por empresa)', () => {
     // Simula req.user já populado pelo JwtAuthGuard (vem antes do TenantThrottlerGuard)
     app.use(
       (
-        req: { headers: Record<string, string | undefined>; user?: { tenantId: string } },
+        req: { headers: Record<string, string | undefined>; user?: { tenantId: string; id: number } },
         _res: unknown,
         next: () => void,
       ) => {
         const simulado = req.headers['x-test-auth-tenant'];
         if (simulado) {
-          req.user = { tenantId: simulado };
+          req.user = { tenantId: simulado, id: Number(req.headers['x-test-auth-usuario'] ?? 1) };
         }
         next();
       },
@@ -184,6 +184,10 @@ describe('TenantThrottlerGuard (isolamento de 429 por empresa)', () => {
       expect((await fetch(`${base}/ping-throttle`, { headers: { 'x-test-auth-tenant': empA } })).status).toBe(200);
       expect((await fetch(`${base}/ping-throttle`, { headers: { 'x-test-auth-tenant': empA } })).status).toBe(200);
       expect((await fetch(`${base}/ping-throttle`, { headers: { 'x-test-auth-tenant': empA } })).status).toBe(429);
+
+      // Colega da mesma empresa tem a própria cota
+      const colega = { 'x-test-auth-tenant': empA, 'x-test-auth-usuario': '2' };
+      expect((await fetch(`${base}/ping-throttle`, { headers: colega })).status).toBe(200);
 
       // Empresa B no mesmo IP continua recebendo 200
       expect((await fetch(`${base}/ping-throttle`, { headers: { 'x-test-auth-tenant': empB } })).status).toBe(200);

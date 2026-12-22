@@ -1,9 +1,10 @@
-import { Body, Controller, Get, HttpCode, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Patch, Post } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Perfis } from '../../common/decorators/perfis.decorator';
 import { IdParam } from '../../common/dto/id-param.dto';
 import type { UsuarioAutenticado } from '../auth/auth.types';
+import { AtualizarUsuarioDto } from './dto/atualizar-usuario.dto';
 import { CriarUsuarioDto } from './dto/criar-usuario.dto';
 import { UsuariosService } from './usuarios.service';
 
@@ -30,5 +31,18 @@ export class UsuariosController {
   @ApiOperation({ summary: 'Reseta senha de usuário não-admin gerando senha temporária de 72h e revogando sessões' })
   resetarSenha(@CurrentUser() admin: UsuarioAutenticado, @Param() { id }: IdParam) {
     return this.usuarios.resetarSenhaPeloAdmin(admin, id);
+  }
+
+  @Patch(':id')
+  @ApiOperation({ summary: 'Ativa, desativa ou muda o perfil de usuário não-admin, encerrando as sessões dele' })
+  atualizar(@CurrentUser() admin: UsuarioAutenticado, @Param() { id }: IdParam, @Body() dto: AtualizarUsuarioDto) {
+    return this.usuarios.atualizarPeloAdmin(admin, id, dto);
+  }
+
+  @HttpCode(200)
+  @Post(':id/reset-mfa')
+  @ApiOperation({ summary: 'Remove o segundo fator de usuário não-admin que perdeu o autenticador' })
+  resetarMfa(@CurrentUser() admin: UsuarioAutenticado, @Param() { id }: IdParam) {
+    return this.usuarios.resetarMfaPeloAdmin(admin, id);
   }
 }

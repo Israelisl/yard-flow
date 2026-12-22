@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { garantirRolesBanco, ROLE_RUNTIME, urlComoRole } from '../../db/roles';
-import { auditoria, empresas, usuarios } from '../../db/schema';
+import { auditoria, empresas, tentativasLogin, usuarios } from '../../db/schema';
 import { criarAppDeTeste } from '../../test-utils/app-teste';
 import { abrirBancoDeTeste } from '../../test-utils/banco-teste';
 import { MSG_LOGIN_INVALIDO } from './auth.service';
@@ -301,5 +301,159 @@ describe('Onboarding por senha temporária (72h), teto de usuários, MFA TOTP e 
     } finally {
       await app.close();
     }
+  });
+
+  describe('ataques com a senha vazada e ciclo de vida do usuário', () => {
+    const SENHA = 'SenhaAtaque12345!';
+    let app: Awaited<ReturnType<typeof criarAppDeTeste>>['app'];
+    let base: string;
+    let tenantId: string;
+
+    beforeEach(async () => {
+      ({ app, base } = await criarAppDeTeste(urlRuntime));
+      const [emp] = await banco.db
+        .insert(empresas)
+        .values({ codigo: 'atk', nome: 'Ataque', estado: 'ATIVA', limiteUsuarios: 3 })
+        .returning();
+      tenantId = emp.id;
+      await banco.db.insert(usuarios).values({
+        tenantId,
+        nome: 'Admin',
+        email: 'admin@atk.local',
+        senhaHash: await hashSenha(SENHA),
+        perfil: 'ADMIN',
+        mfaObrigatorio: true,
+      });
+    });
+    afterEach(() => app.close());
+
+    const chamar = async (metodo: string, rota: string, token?: string, corpo?: unknown) => {
+      const r = await fetch(`${base}/api${rota}`, {
+        method: metodo,
+        headers: {
+          ...(corpo ? { 'content-type': 'application/json' } : {}),
+          ...(token ? { authorization: `Bearer ${token}` } : {}),
+        },
+        body: corpo ? JSON.stringify(corpo) : undefined,
+      });
+      return { status: r.status, corpo: (await r.json()) as Record<string, never> };
+    };
+    const entrar = async (email = 'admin@atk.local', senha = SENHA) =>
+      (await chamar('POST', '/auth/login', undefined, { codigoEmpresa: 'atk', email, senha })).corpo
+        .accessToken as string;
+    const codigo = (segredo: string, delta = 0) =>
+      gerarCodigoTotpParaPasso(segredo, passoTotpParaTimestamp(Date.now()) + delta);
+    const ativarMfa = async (token: string) => {
+      const { segredo } = (await chamar('POST', '/auth/mfa/iniciar', token)).corpo as unknown as { segredo: string };
+      const r = await chamar('POST', '/auth/mfa/confirmar', token, { codigo: codigo(segredo, -1) });
+      expect(r.status).toBe(200);
+      return { segredo, codigos: r.corpo.codigosRecuperacao as string[] };
+    };
+    const admin = async () => (await banco.db.select().from(usuarios).where(eq(usuarios.email, 'admin@atk.local')))[0];
+
+    it('mfa/confirmar não substitui a verificação e trocar-senha exige o segundo fator', async () => {
+      const { segredo } = await ativarMfa(await entrar());
+      const atacante = await entrar();
+
+      expect((await chamar('POST', '/auth/mfa/confirmar', atacante, { codigo: codigo(segredo) })).status).toBe(400);
+      expect((await chamar('GET', '/usuarios', atacante)).status).toBe(403);
+
+      const troca = await chamar('POST', '/auth/trocar-senha', atacante, {
+        senhaAtual: SENHA,
+        novaSenha: 'OutraSenhaForte123!',
+      });
+      expect(troca.status).toBe(403);
+      expect(troca.corpo.codigo).toBe('MFA_OBRIGATORIO');
+    });
+
+    it('tentativas paralelas somam no bloqueio e código de recuperação vale uma única vez', async () => {
+      const { codigos } = await ativarMfa(await entrar());
+      const [s1, s2] = [await entrar(), await entrar()];
+
+      const usos = await Promise.all(
+        [s1, s2].map((s) => chamar('POST', '/auth/mfa/recuperar', s, { codigoRecuperacao: codigos[0] })),
+      );
+      expect(usos.map((u) => u.status).sort()).toEqual([200, 401]);
+
+      await banco.db.update(usuarios).set({ mfaFalhas: 0 });
+      const s3 = await entrar();
+      await Promise.all(
+        Array.from({ length: 5 }, () => chamar('POST', '/auth/mfa/verificar', s3, { codigo: '000000' })),
+      );
+      const linha = await admin();
+      expect(linha.mfaFalhas).toBe(5);
+      expect(linha.mfaBloqueadoAte).not.toBeNull();
+    });
+
+    it('reconfigurar mantém o autenticador atual até confirmar o novo', async () => {
+      const token = await entrar();
+      const { segredo } = await ativarMfa(token);
+      const outraSessao = await entrar();
+
+      const novo = (await chamar('POST', '/auth/mfa/reconfigurar', token)).corpo.segredo as string;
+      expect(await admin()).toMatchObject({ mfaAtivo: true, mfaSegredo: segredo });
+      expect((await chamar('POST', '/auth/mfa/verificar', outraSessao, { codigo: codigo(segredo) })).status).toBe(200);
+
+      expect((await chamar('POST', '/auth/mfa/confirmar', token, { codigo: codigo(novo) })).status).toBe(200);
+      expect(await admin()).toMatchObject({ mfaAtivo: true, mfaSegredo: novo, mfaSegredoPendente: null });
+      expect((await chamar('GET', '/usuarios', outraSessao)).status).toBe(401);
+      expect((await chamar('GET', '/usuarios', token)).status).toBe(200);
+    });
+
+    it('reautenticar bloqueia após 5 senhas erradas', async () => {
+      const token = await entrar();
+      await ativarMfa(token);
+      const status: number[] = [];
+      for (let i = 0; i < 6; i++) {
+        status.push((await chamar('POST', '/auth/reautenticar', token, { senha: 'senha-errada-123' })).status);
+      }
+      expect(status).toEqual([401, 401, 401, 401, 429, 429]);
+    });
+
+    it('falhas de login paralelas são todas contadas', async () => {
+      await Promise.all(Array.from({ length: 5 }, () => entrar('admin@atk.local', 'senha-errada-123')));
+      const [linha] = await banco.db.select().from(tentativasLogin);
+      expect(linha.falhas).toBe(5);
+      expect(linha.bloqueadoAte).not.toBeNull();
+    });
+
+    it('admin desativa, muda perfil e reseta MFA de não-admin; criação paralela respeita o limite', async () => {
+      const token = await entrar();
+      await ativarMfa(token); // confirma o MFA e já conta como reautenticação
+
+      const novo = (n: number) => ({ nome: `Operador ${n}`, email: `op${n}@atk.local`, perfil: 'LOGISTICA' });
+      const criacoes = await Promise.all([1, 2, 3, 4].map((n) => chamar('POST', '/usuarios', token, novo(n))));
+      expect(criacoes.map((r) => r.status).sort()).toEqual([201, 201, 422, 422]);
+
+      const criado = criacoes.find((r) => r.status === 201)!.corpo as unknown as {
+        usuario: { id: number; email: string };
+        senhaTemporaria: string;
+      };
+      const rota = `/usuarios/${criado.usuario.id}`;
+      const sessaoOperador = await entrar(criado.usuario.email, criado.senhaTemporaria);
+      expect(sessaoOperador).toBeTruthy();
+
+      await banco.db
+        .update(usuarios)
+        .set({ mfaAtivo: true, mfaSegredo: 'X' })
+        .where(eq(usuarios.id, criado.usuario.id));
+      expect((await chamar('POST', `${rota}/reset-mfa`, token)).status).toBe(200);
+      expect((await chamar('GET', '/auth/me', sessaoOperador)).status).toBe(401);
+
+      expect((await chamar('PATCH', rota, token, { ativo: false, perfil: 'AUDITOR' })).corpo).toMatchObject({
+        ativo: false,
+        perfil: 'AUDITOR',
+      });
+      expect(await entrar(criado.usuario.email, criado.senhaTemporaria)).toBeUndefined();
+
+      // a vaga liberada pode ser usada, e reativar volta a respeitar o limite
+      expect((await chamar('POST', '/usuarios', token, novo(5))).status).toBe(201);
+      expect((await chamar('PATCH', rota, token, { ativo: true })).status).toBe(422);
+
+      expect((await chamar('PATCH', rota, token, { perfil: 'ADMIN' })).status).toBe(400);
+      expect((await chamar('PATCH', rota, token, { ativo: null })).status).toBe(400);
+      expect((await chamar('PATCH', rota, token, {})).status).toBe(400);
+      expect((await chamar('PATCH', `/usuarios/${(await admin()).id}`, token, { ativo: false })).status).toBe(403);
+    });
   });
 });

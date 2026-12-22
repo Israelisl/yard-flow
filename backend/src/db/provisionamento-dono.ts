@@ -261,6 +261,7 @@ export async function redefinirAdminDono(
           ? {
               mfaAtivo: false,
               mfaSegredo: null,
+              mfaSegredoPendente: null,
               mfaUltimoPassoUsado: null,
               mfaFalhas: 0,
               mfaBloqueadoAte: null,

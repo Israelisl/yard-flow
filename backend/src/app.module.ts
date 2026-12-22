@@ -2,7 +2,7 @@ import { Module } from '@nestjs/common';
 import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
 import { ThrottlerModule } from '@nestjs/throttler';
-import { TenantThrottlerGuard } from './common/guards/tenant-throttler.guard';
+import { chaveThrottleEmpresa, TenantThrottlerGuard } from './common/guards/tenant-throttler.guard';
 import { TenantContextInterceptor } from './common/interceptors/tenant-context.interceptor';
 import { validateEnv } from './config/env.validation';
 import { DatabaseModule } from './db/db.module';
@@ -31,7 +31,10 @@ import { UsuariosModule } from './modules/usuarios/usuarios.module';
   imports: [
     ConfigModule.forRoot({ isGlobal: true, validate: validateEnv }),
     ThrottlerModule.forRoot({
-      throttlers: [{ name: 'default', ttl: 60_000, limit: 200 }],
+      throttlers: [
+        { name: 'default', ttl: 60_000, limit: 200 },
+        { name: 'empresa', ttl: 60_000, limit: 1_000, getTracker: chaveThrottleEmpresa },
+      ],
       errorMessage: 'Muitas tentativas. Aguarde um minuto e tente de novo.',
     }),
     DatabaseModule,
