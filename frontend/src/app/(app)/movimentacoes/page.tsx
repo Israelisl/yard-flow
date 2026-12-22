@@ -558,7 +558,7 @@ function MovimentacoesConteudo() {
                     usuario && podeExecutar(usuario.perfil, 'ESTORNO') && m.tipoOperacao !== 'ESTORNO';
 
                   return (
-                    <tr key={m.id}>
+                    <tr key={m.id} className={nfPendente ? 'linha-pendente' : undefined}>
                       <td className="mono">{formatarDataPtBr(m.dataHora)}</td>
                       <td>
                         <span className="badge">{rotuloTipoOperacao(m.tipoOperacao)}</span>

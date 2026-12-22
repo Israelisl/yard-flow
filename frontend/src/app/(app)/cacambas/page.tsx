@@ -333,7 +333,10 @@ function CacambasConteudo() {
               {lista.map((c) => {
                 const selo = ROTULO_STATUS[c.statusCarga];
                 return (
-                  <tr key={c.id}>
+                  <tr
+                    key={c.id}
+                    className={c.bloqueada ? 'linha-bloqueada' : c.nfPendente ? 'linha-pendente' : undefined}
+                  >
                     <td className="mono" style={{ fontWeight: 700 }}>
                       {c.numero}
                     </td>
