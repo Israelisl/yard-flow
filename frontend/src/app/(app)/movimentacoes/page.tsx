@@ -551,16 +551,14 @@ function MovimentacoesConteudo() {
               </thead>
               <tbody>
                 {historico.map((m) => {
+                  const nfPendente = m.tipoOperacao === 'VENDA_COLETA' && !m.numeroNf && !m.estornada;
                   const podePreencherNf =
-                    usuario &&
-                    podeExecutar(usuario.perfil, 'PREENCHER_NF_VENDA') &&
-                    m.tipoOperacao === 'VENDA_COLETA' &&
-                    !m.numeroNf;
+                    usuario && podeExecutar(usuario.perfil, 'PREENCHER_NF_VENDA') && nfPendente;
                   const podeEstornar =
                     usuario && podeExecutar(usuario.perfil, 'ESTORNO') && m.tipoOperacao !== 'ESTORNO';
 
                   return (
-                    <tr key={m.id}>
+                    <tr key={m.id} className={nfPendente ? 'linha-pendente' : undefined}>
                       <td className="mono">{formatarDataPtBr(m.dataHora)}</td>
                       <td>
                         <span className="badge">{rotuloTipoOperacao(m.tipoOperacao)}</span>
@@ -576,7 +574,7 @@ function MovimentacoesConteudo() {
                       <td className="mono">
                         <div>{formatarKgPtBr(m.pesoLiquidoKg)}</div>
                         <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
-                          {m.numeroNf ? `NF ${m.numeroNf}` : m.tipoOperacao === 'VENDA_COLETA' ? 'NF pendente' : '-'}
+                          {m.numeroNf ? `NF ${m.numeroNf}` : nfPendente ? 'NF pendente' : '-'}
                         </div>
                       </td>
                       <td>

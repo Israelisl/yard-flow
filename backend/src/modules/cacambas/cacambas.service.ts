@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { and, asc, eq, ilike, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, ne, notExists, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { CACAMBA } from '../../common/cadastro/entidades';
 import { erroNegocio } from '../../common/cadastro/erro-negocio';
@@ -9,7 +9,7 @@ import {
   registroEmUso,
   semAlteracaoCadastro,
 } from '../../common/cadastro/persistencia';
-import { cacambas, locais, materiais, subcontratadas, transportadoras } from '../../db/schema';
+import { cacambas, locais, materiais, movimentacoes, subcontratadas, transportadoras } from '../../db/schema';
 import { obterTenantAtual, TenantDbService, type Transacao } from '../../db/tenant-db.service';
 import { AuditoriaService } from '../auditoria/auditoria.service';
 import type { AtualizarCacambaDto, CriarCacambaDto } from './dto/cacamba-mutacao.dto';
@@ -18,6 +18,8 @@ import { ListarCacambasQuery } from './dto/listar-cacambas.query';
 // o mesmo material aparece duas vezes (atual e padrão), então cada junção precisa de um apelido
 const materialAtual = alias(materiais, 'material_atual');
 const materialPadrao = alias(materiais, 'material_padrao');
+const venda = alias(movimentacoes, 'venda');
+const estornoDaVenda = alias(movimentacoes, 'estorno_da_venda');
 
 // % e _ são curingas do ILIKE; o usuário digita como texto comum
 const escaparCuringas = (texto: string) => texto.replace(/[\\%_]/g, '\\$&');
@@ -35,6 +37,28 @@ export class CacambasService {
     private readonly auditoria: AuditoriaService,
   ) {}
 
+  // só a última venda válida conta: NF que faltou numa venda antiga não prende a caçamba já vendida de novo
+  private nfPendente(tx: Transacao) {
+    const ultimaVendaSemNf = tx
+      .select({ semNf: sql<boolean>`${venda.numeroNf} is null` })
+      .from(venda)
+      .where(
+        and(
+          eq(venda.cacambaId, cacambas.id),
+          eq(venda.tipoOperacao, 'VENDA_COLETA'),
+          notExists(
+            tx
+              .select({ id: estornoDaVenda.id })
+              .from(estornoDaVenda)
+              .where(eq(estornoDaVenda.estornaMovimentacaoId, venda.id)),
+          ),
+        ),
+      )
+      .orderBy(desc(venda.dataHora), desc(venda.criadoEm), desc(venda.id))
+      .limit(1);
+    return sql<boolean>`(${cacambas.statusCarga} = 'COLETADA' and coalesce(${ultimaVendaSemNf}, false))`;
+  }
+
   private consulta(tx: Transacao) {
     return tx
       .select({
@@ -45,6 +69,7 @@ export class CacambasService {
         taraPadraoKg: cacambas.taraPadraoKg,
         statusCarga: cacambas.statusCarga,
         bloqueada: cacambas.bloqueada,
+        nfPendente: this.nfPendente(tx),
         proprietario: { id: transportadoras.id, nome: transportadoras.nome },
         local: { id: locais.id, nome: locais.nome },
         subcontratada: { id: subcontratadas.id, nome: subcontratadas.nome },
@@ -111,6 +136,8 @@ export class CacambasService {
               : f.semMaterial
                 ? isNull(cacambas.materialAtualId)
                 : isNotNull(cacambas.materialAtualId),
+            f.bloqueada === undefined ? undefined : eq(cacambas.bloqueada, f.bloqueada),
+            f.nfPendente === undefined ? undefined : eq(this.nfPendente(tx), f.nfPendente),
             busca ? ilike(cacambas.numero, `%${escaparCuringas(busca)}%`) : undefined,
           ),
         )

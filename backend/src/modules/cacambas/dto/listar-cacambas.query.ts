@@ -48,6 +48,18 @@ export class ListarCacambasQuery {
   @IsBoolean({ message: 'semMaterial deve ser true ou false' })
   semMaterial?: boolean;
 
+  @ApiPropertyOptional({ description: 'true lista só as bloqueadas por divergência de NF; false só as liberadas' })
+  @IsOptional()
+  @Transform(paraBooleano)
+  @IsBoolean({ message: 'bloqueada deve ser true ou false' })
+  bloqueada?: boolean;
+
+  @ApiPropertyOptional({ description: 'true lista só as coletadas cuja venda está sem NF; false só as demais' })
+  @IsOptional()
+  @Transform(paraBooleano)
+  @IsBoolean({ message: 'nfPendente deve ser true ou false' })
+  nfPendente?: boolean;
+
   @ApiPropertyOptional({ description: 'Parte do número da caçamba (ex.: RE1)' })
   @IsOptional()
   @IsString()

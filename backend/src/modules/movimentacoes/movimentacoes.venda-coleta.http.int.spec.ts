@@ -213,6 +213,74 @@ describe('API de movimentações — venda/coleta (HTTP, banco de testes)', () =
     expect(r.corpo.cacamba).toMatchObject({ statusCarga: 'COLETADA', bloqueada: false });
   });
 
+  it('filtra as caçambas bloqueadas e recusa valor que não é booleano', async () => {
+    await bloquear();
+
+    const bloqueadas = await chamar('GET', '/api/cacambas?bloqueada=true');
+    expect(bloqueadas.corpo.map((x: { id: number }) => x.id)).toEqual([c.cacambas.naSub.id]);
+
+    const liberadas = await chamar('GET', '/api/cacambas?statusCarga=CHEIA_P_VENDA&bloqueada=false');
+    const idsLiberadas = liberadas.corpo.map((x: { id: number }) => x.id);
+    expect(idsLiberadas).toContain(c.cacambas.cheia.id);
+    expect(idsLiberadas).not.toContain(c.cacambas.naSub.id);
+
+    expect((await chamar('GET', '/api/cacambas?bloqueada=talvez')).status).toBe(400);
+  });
+
+  describe('NF da venda pendente', () => {
+    const idCheia = () => c.cacambas.cheia.id;
+    const vender = async (extra: Record<string, unknown> = {}) => {
+      const { numeroNf: _semNf, ...semNf } = venda();
+      const r = await chamar('POST', ROTA, { ...semNf, ...extra });
+      expect(r.status).toBe(201);
+      return r.corpo;
+    };
+    const pendentes = async () =>
+      (await chamar('GET', '/api/cacambas?nfPendente=true')).corpo.map((x: { id: number }) => x.id);
+
+    it('marca a coletada sem NF e desmarca quando a NF é preenchida', async () => {
+      const { movimentacao, cacamba } = await vender();
+      expect(cacamba.nfPendente).toBe(true);
+      expect(await pendentes()).toEqual([idCheia()]);
+
+      const demais = (await chamar('GET', '/api/cacambas?nfPendente=false')).corpo;
+      expect(demais.length).toBeGreaterThan(0);
+      expect(demais.map((x: { id: number }) => x.id)).not.toContain(idCheia());
+
+      await banco.db.update(movimentacoes).set({ numeroNf: 'NF-9001' }).where(eq(movimentacoes.id, movimentacao.id));
+      expect(await pendentes()).toEqual([]);
+    });
+
+    it('venda estornada deixa de contar e aparece como estornada no histórico', async () => {
+      const { movimentacao } = await vender();
+      const estorno = await chamar('POST', `/api/movimentacoes/${movimentacao.id}/estorno`, {
+        justificativa: 'Lançamento feito por engano',
+      });
+      expect(estorno.status).toBe(201);
+
+      expect(await pendentes()).toEqual([]);
+      const historico = (await chamar('GET', '/api/movimentacoes')).corpo as { id: string; estornada: boolean }[];
+      expect(historico).toHaveLength(2);
+      expect(historico.filter((m) => m.estornada).map((m) => m.id)).toEqual([movimentacao.id]);
+    });
+
+    it('NF que faltou numa venda antiga não marca a caçamba vendida de novo com NF', async () => {
+      await vender({ dataHora: '2026-01-15T08:30:00-03:00' });
+      await banco.db
+        .update(cacambas)
+        .set({ statusCarga: 'CHEIA_P_VENDA', localId: c.locais.cheias.id, materialAtualId: c.materiais.material1.id })
+        .where(eq(cacambas.id, idCheia()));
+      expect(await pendentes()).toEqual([]);
+
+      await vender({ numeroNf: 'NF-9002' });
+      expect(await pendentes()).toEqual([]);
+    });
+
+    it('recusa valor que não é booleano', async () => {
+      expect((await chamar('GET', '/api/cacambas?nfPendente=talvez')).status).toBe(400);
+    });
+  });
+
   it('o resto do sistema enxerga a caçamba coletada e a venda no histórico', async () => {
     await chamar('POST', ROTA, venda());
 

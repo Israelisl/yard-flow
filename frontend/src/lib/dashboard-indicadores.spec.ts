@@ -163,6 +163,7 @@ describe('montarCelulasSituacaoPainel', () => {
       '/cacambas?statusCarga=EM_ENCHIMENTO&onde=UNIDADE_EXTERNA',
     );
     expect(celulas.find((c) => c.chave === 'bloqueadas')?.destaquePerigo).toBe(true);
+    expect(celulas.find((c) => c.chave === 'bloqueadas')?.href).toBe('/cacambas?bloqueada=true');
   });
 
   it('inclui célula de pátio interno com onde=PATIO quando ativo ou maior que zero', () => {

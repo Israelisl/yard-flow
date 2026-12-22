@@ -102,7 +102,7 @@ export function montarCelulasSituacaoPainel(indicadores: IndicadoresPainel): Cel
       valor: indicadores.bloqueadas,
       subtitulo: 'Divergência de NF',
       cor: 'var(--danger)',
-      href: '/cacambas?statusCarga=CHEIA_P_VENDA',
+      href: '/cacambas?bloqueada=true',
       destaquePerigo: indicadores.bloqueadas > 0,
     },
   );

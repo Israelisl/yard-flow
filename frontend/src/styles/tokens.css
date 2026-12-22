@@ -808,6 +808,22 @@ h2 {
   border-bottom: 0;
 }
 
+.data-table .linha-bloqueada {
+  background: var(--danger-bg);
+}
+
+.data-table .linha-pendente {
+  background: var(--warn-bg);
+}
+
+.data-table .linha-bloqueada td:first-child {
+  box-shadow: inset 4px 0 0 var(--danger);
+}
+
+.data-table .linha-pendente td:first-child {
+  box-shadow: inset 4px 0 0 var(--warn);
+}
+
 .data-table th {
   background: var(--surface-subtle);
   font-size: 0.8125rem;
