@@ -292,13 +292,12 @@ export default function CadastrosPage() {
       {erro ? <EstadoErro mensagem={erro} aoTentarNovamente={recarregar} /> : null}
       {retorno ? <AlertaOperacao tipo={retorno.tipo} mensagem={retorno.mensagem} /> : null}
 
-      <div className="tabs" role="tablist" aria-label="Tipos de cadastro">
+      <div className="tabs" role="group" aria-label="Tipos de cadastro">
         {ABAS.map((item) => (
           <button
             key={item.id}
             type="button"
-            role="tab"
-            aria-selected={aba === item.id}
+            aria-pressed={aba === item.id}
             className={aba === item.id ? 'btn-primary' : 'btn-secondary'}
             onClick={() => {
               setAba(item.id);

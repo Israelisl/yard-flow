@@ -111,7 +111,6 @@ export function AppShell({ usuario, children }: { usuario: Usuario; children?: R
             type="button"
             className={rotaDoMenuAtiva || menuAberto ? 'btn-menu-conta btn-menu-conta-ativo' : 'btn-menu-conta'}
             aria-label="Menu da conta"
-            aria-haspopup="menu"
             aria-expanded={menuAberto}
             aria-controls="menu-conta-painel"
             onClick={() => setMenuAberto((atual) => !atual)}
@@ -123,7 +122,7 @@ export function AppShell({ usuario, children }: { usuario: Usuario; children?: R
             </svg>
           </button>
 
-          <div id="menu-conta-painel" className="conta-menu" role="menu" aria-label="Opções da conta" hidden={!menuAberto}>
+          <div id="menu-conta-painel" className="conta-menu" role="group" aria-label="Opções da conta" hidden={!menuAberto}>
             <div className="conta-menu-usuario">{usuario.nome}</div>
             {itensMenu.map((item) => {
               const ativo = pathname === item.href || pathname.startsWith(`${item.href}/`);
@@ -131,7 +130,6 @@ export function AppShell({ usuario, children }: { usuario: Usuario; children?: R
                 <Link
                   key={item.href}
                   href={item.href}
-                  role="menuitem"
                   aria-current={ativo ? 'page' : undefined}
                   className={ativo ? 'conta-menu-item conta-menu-item-ativo' : 'conta-menu-item'}
                   onClick={() => setMenuAberto(false)}
@@ -143,7 +141,6 @@ export function AppShell({ usuario, children }: { usuario: Usuario; children?: R
             <div className="conta-menu-sep" role="separator" />
             <button
               type="button"
-              role="menuitem"
               className="conta-menu-item conta-menu-sair"
               onClick={sair}
               disabled={saindo}

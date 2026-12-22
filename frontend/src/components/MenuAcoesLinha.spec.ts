@@ -47,7 +47,7 @@ describe('MenuAcoesLinha', () => {
     );
 
     expect(html).toContain('aria-label="Ações da unidade externa"');
-    expect(html).toContain('aria-haspopup="menu"');
+    expect(html).toContain('aria-expanded="false"');
     expect(html).toContain('Editar');
     expect(html).toContain('Histórico');
     expect(html).toContain('/movimentacoes?cacambaId=1');

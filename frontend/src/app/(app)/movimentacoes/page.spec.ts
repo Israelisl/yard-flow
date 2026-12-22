@@ -193,3 +193,10 @@ describe('histórico', () => {
     expect(tela.html()).toContain('Carregar mais');
   });
 });
+
+it('a operação escolhida é anunciada como botão pressionado', async () => {
+  const { tela } = await abrir();
+  await tela.clicar('Retorno cheia');
+  const pressionados = tela.elementos().filter((el) => el.props['aria-pressed'] === true);
+  expect(pressionados.map((el) => el.props.children)).toEqual(['Retorno cheia']);
+});
