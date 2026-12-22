@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { CanalSuporteFeedback } from '@/components/CanalSuporteFeedback';
 import { ThemeToggle } from '@/components/ThemeToggle';
@@ -30,7 +30,6 @@ const ITENS_MENU_ADMIN = [
 
 export function AppShell({ usuario, children }: { usuario: Usuario; children?: React.ReactNode }) {
   const pathname = usePathname();
-  const router = useRouter();
   const [saindo, setSaindo] = useState(false);
   const [menuAberto, setMenuAberto] = useState(false);
   const containerMenuRef = useRef<HTMLDivElement>(null);
@@ -62,8 +61,8 @@ export function AppShell({ usuario, children }: { usuario: Usuario; children?: R
     setMenuAberto(false);
     setSaindo(true);
     await fetch('/api/sessao/logout', { method: 'POST' }).catch(() => undefined);
-    router.replace('/login');
-    router.refresh();
+    // navegação completa: router.replace manteria na memória a conversa e os dados deste usuário
+    window.location.assign('/login');
   }
 
   // o menu da conta do AUDITOR só tem Meu perfil e Sair

@@ -83,8 +83,7 @@ export function PrimeiroAcessoFluxo({ usuarioInicial }: { usuarioInicial: Usuari
 
   async function sair() {
     await fetch('/api/sessao/logout', { method: 'POST' }).catch(() => undefined);
-    router.replace('/login');
-    router.refresh();
+    window.location.assign('/login');
   }
 
   return (

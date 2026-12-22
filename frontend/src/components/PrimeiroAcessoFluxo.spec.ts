@@ -1,13 +1,27 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { montar, simularApi } from '@/test-utils/montar';
 import { PrimeiroAcessoFluxo } from './PrimeiroAcessoFluxo';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }),
 }));
 
+afterEach(() => vi.unstubAllGlobals());
+
 describe('PrimeiroAcessoFluxo', () => {
+  it('sair recarrega a página inteira', async () => {
+    const assign = vi.fn();
+    vi.stubGlobal('window', { location: { assign } });
+    vi.stubGlobal('fetch', simularApi({ 'POST /api/sessao/logout': { ok: true, revogada: true } }).fetchFalso);
+    const tela = montar(PrimeiroAcessoFluxo, {
+      usuarioInicial: { id: 1, nome: 'Pessoa', email: 'p@demo.local', perfil: 'ADMIN', trocaSenhaObrigatoria: true },
+    });
+    await tela.clicar('Sair');
+    expect(assign).toHaveBeenCalledExactlyOnceWith('/login');
+  });
+
   it('exibe formulário de troca obrigatória de senha quando trocaSenhaObrigatoria=true', () => {
     const html = renderToStaticMarkup(
       createElement(PrimeiroAcessoFluxo, {
