@@ -18,6 +18,7 @@ const ITENS_NAV = [
 ];
 
 const ITENS_MENU_ADMIN = [
+  { href: '/cadastros', label: 'Cadastros' },
   { href: '/usuarios', label: 'Usuários' },
   { href: '/configuracoes', label: 'Configurações' },
 ];

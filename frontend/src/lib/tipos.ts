@@ -23,9 +23,52 @@ export interface Cacamba {
   taraPadraoKg: string;
   statusCarga: 'VAZIA' | 'EM_ENCHIMENTO' | 'CHEIA_P_VENDA' | 'COLETADA';
   bloqueada: boolean;
+  proprietario: ItemResumo;
   local: ItemResumo | null;
   subcontratada: ItemResumo | null;
   materialAtual: ItemResumo | null;
+  materialPadrao: ItemResumo | null;
+}
+
+export type TipoParceiro = 'UNIDADE_EXTERNA' | 'SUBCONTRATADA' | 'CLIENTE' | 'OPERACAO_EXTERNA';
+export type FuncaoLocal = 'VAZIAS_GIRO' | 'FIXAS' | 'CHEIAS_VENDA' | 'MISTO' | 'FORA_OPERACAO';
+
+export interface TransportadoraCadastro {
+  id: number;
+  nome: string;
+  ativo: boolean;
+}
+
+export interface CompradoraCadastro {
+  id: number;
+  nome: string;
+  ativo: boolean;
+  transportadora: ItemResumo;
+  materiais: Array<{ id: number; nome: string; ativo: boolean }>;
+}
+
+export interface MaterialCadastro {
+  id: number;
+  nome: string;
+  ativo: boolean;
+  compradoraId: number;
+  compradora: string;
+  permitePoli: boolean;
+  materialNaColetaId: number | null;
+}
+
+export interface LocalCadastro {
+  id: number;
+  nome: string;
+  funcao: FuncaoLocal;
+  ativo: boolean;
+}
+
+export interface UnidadeExternaCadastro {
+  id: number;
+  nome: string;
+  tipoParceiro: TipoParceiro;
+  ativo: boolean;
 }
 
 export interface Movimentacao {

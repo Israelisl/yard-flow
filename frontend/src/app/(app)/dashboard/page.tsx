@@ -2,10 +2,19 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
-import { EstadoErro, EstadoVazio, SkeletonCards, SkeletonTabela } from '@/components/Estados';
-import { chamarProxyCliente, formatarDataPtBr, rotuloStatusCarga } from '@/lib/erros-api';
-import type { EstoqueSubcontratadas, ResumoDashboard } from '@/lib/tipos';
+import { AlertaOperacao, EstadoErro, EstadoVazio, SkeletonCards, SkeletonTabela } from '@/components/Estados';
+import { MenuAcoesLinha } from '@/components/MenuAcoesLinha';
+import { chamarProxyCliente, formatarDataPtBr, rotuloStatusCarga, rotuloTipoParceiro } from '@/lib/erros-api';
+import type {
+  EstoqueSubcontratadas,
+  ResumoDashboard,
+  TipoParceiro,
+  UnidadeExternaCadastro,
+  Usuario,
+} from '@/lib/tipos';
 import { VOCABULARIO } from '@/lib/vocabulario';
+
+const TIPOS_PARCEIRO: TipoParceiro[] = ['UNIDADE_EXTERNA', 'SUBCONTRATADA', 'CLIENTE', 'OPERACAO_EXTERNA'];
 
 interface ParadasDashboard {
   dias: number;
@@ -27,13 +36,22 @@ interface PendenciasDashboard {
 }
 
 export default function DashboardPage() {
+  const [usuario, setUsuario] = useState<Usuario | null>(null);
   const [resumo, setResumo] = useState<ResumoDashboard | null>(null);
   const [estoque, setEstoque] = useState<EstoqueSubcontratadas | null>(null);
   const [paradas, setParadas] = useState<ParadasDashboard | null>(null);
   const [pendencias, setPendencias] = useState<PendenciasDashboard | null>(null);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
+  const [retorno, setRetorno] = useState<{ tipo: 'ok' | 'danger'; mensagem: string } | null>(null);
   const [versao, setVersao] = useState(0);
+
+  const [unidadeEditando, setUnidadeEditando] = useState<UnidadeExternaCadastro | null>(null);
+  const [uniNome, setUniNome] = useState('');
+  const [uniTipo, setUniTipo] = useState<TipoParceiro>('UNIDADE_EXTERNA');
+  const [uniAtivo, setUniAtivo] = useState(true);
+  const [salvandoUni, setSalvandoUni] = useState(false);
+  const [erroUni, setErroUni] = useState<string | null>(null);
 
   const recarregar = useCallback(() => {
     setCarregando(true);
@@ -44,12 +62,14 @@ export default function DashboardPage() {
   useEffect(() => {
     let ativo = true;
     void Promise.all([
+      fetch('/api/sessao/me', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)),
       chamarProxyCliente<ResumoDashboard>('/dashboard/resumo'),
       chamarProxyCliente<EstoqueSubcontratadas>('/dashboard/subcontratadas'),
       chamarProxyCliente<ParadasDashboard>('/dashboard/paradas'),
       chamarProxyCliente<PendenciasDashboard>('/dashboard/pendencias-operacionais'),
-    ]).then(([rResumo, rEstoque, rParadas, rPendencias]) => {
+    ]).then(([rMe, rResumo, rEstoque, rParadas, rPendencias]) => {
       if (!ativo) return;
+      if (rMe?.usuario) setUsuario(rMe.usuario as Usuario);
       if (!rResumo.ok) {
         setErro(rResumo.mensagem);
         setCarregando(false);
@@ -71,6 +91,50 @@ export default function DashboardPage() {
     };
   }, [versao]);
 
+  useEffect(() => {
+    if (!unidadeEditando) return;
+    function aoTeclar(e: KeyboardEvent) {
+      if (e.key === 'Escape') setUnidadeEditando(null);
+    }
+    document.addEventListener('keydown', aoTeclar);
+    return () => document.removeEventListener('keydown', aoTeclar);
+  }, [unidadeEditando]);
+
+  const ehAdmin = usuario?.perfil === 'ADMIN';
+
+  async function abrirEdicaoUnidade(id: number) {
+    setRetorno(null);
+    setErroUni(null);
+    const res = await chamarProxyCliente<UnidadeExternaCadastro>(`/subcontratadas/${id}`);
+    if (!res.ok) {
+      setRetorno({ tipo: 'danger', mensagem: res.mensagem });
+      return;
+    }
+    setUnidadeEditando(res.dados);
+    setUniNome(res.dados.nome);
+    setUniTipo(res.dados.tipoParceiro ?? 'UNIDADE_EXTERNA');
+    setUniAtivo(res.dados.ativo);
+  }
+
+  async function salvarUnidade(e: React.FormEvent) {
+    e.preventDefault();
+    if (!unidadeEditando) return;
+    setErroUni(null);
+    setSalvandoUni(true);
+    const res = await chamarProxyCliente<UnidadeExternaCadastro>(`/subcontratadas/${unidadeEditando.id}`, {
+      metodo: 'PATCH',
+      corpo: { nome: uniNome.trim(), tipoParceiro: uniTipo, ativo: uniAtivo },
+    });
+    setSalvandoUni(false);
+    if (!res.ok) {
+      setErroUni(res.mensagem);
+      return;
+    }
+    setUnidadeEditando(null);
+    setRetorno({ tipo: 'ok', mensagem: `${VOCABULARIO.unidadeExterna} atualizada com sucesso.` });
+    recarregar();
+  }
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
@@ -86,6 +150,7 @@ export default function DashboardPage() {
       </div>
 
       {erro ? <EstadoErro mensagem={erro} aoTentarNovamente={recarregar} /> : null}
+      {retorno ? <AlertaOperacao tipo={retorno.tipo} mensagem={retorno.mensagem} /> : null}
 
       {carregando ? (
         <>
@@ -187,6 +252,7 @@ export default function DashboardPage() {
                       <th>{VOCABULARIO.unidadeExterna}</th>
                       <th>Total</th>
                       <th>Materiais e caçambas</th>
+                      {ehAdmin ? <th>Ações</th> : null}
                     </tr>
                   </thead>
                   <tbody>
@@ -202,6 +268,17 @@ export default function DashboardPage() {
                             </div>
                           ))}
                         </td>
+                        {ehAdmin ? (
+                          <td>
+                            <MenuAcoesLinha
+                              ariaLabel={`Ações de ${sub.nome}`}
+                              itens={[
+                                { label: 'Editar unidade externa', onClick: () => void abrirEdicaoUnidade(sub.id) },
+                                { label: 'Ver caçambas', href: '/cacambas' },
+                              ]}
+                            />
+                          </td>
+                        ) : null}
                       </tr>
                     ))}
                   </tbody>
@@ -250,6 +327,71 @@ export default function DashboardPage() {
             </section>
           ) : null}
         </>
+      ) : null}
+
+      {unidadeEditando ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Editar ${VOCABULARIO.unidadeExternaMin}`}
+          className="modal-backdrop"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setUnidadeEditando(null);
+          }}
+        >
+          <div className="card modal-card" style={{ maxWidth: '460px' }}>
+            <div className="modal-header">
+              <h2 style={{ margin: 0, fontSize: '1.25rem' }}>Editar {VOCABULARIO.unidadeExternaMin}</h2>
+              <button type="button" className="btn-secondary" onClick={() => setUnidadeEditando(null)}>
+                Fechar
+              </button>
+            </div>
+            {erroUni ? (
+              <div className="alert alert-danger" role="alert" style={{ marginBottom: 0 }}>
+                {erroUni}
+              </div>
+            ) : null}
+            <form onSubmit={salvarUnidade} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              <div className="field">
+                <label htmlFor="dash-uni-nome">Nome</label>
+                <input
+                  id="dash-uni-nome"
+                  type="text"
+                  required
+                  maxLength={100}
+                  value={uniNome}
+                  onChange={(e) => setUniNome(e.target.value)}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="dash-uni-tipo">Classificação</label>
+                <select
+                  id="dash-uni-tipo"
+                  value={uniTipo}
+                  onChange={(e) => setUniTipo(e.target.value as TipoParceiro)}
+                >
+                  {TIPOS_PARCEIRO.map((tipo) => (
+                    <option key={tipo} value={tipo}>
+                      {rotuloTipoParceiro(tipo)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}>
+                <input type="checkbox" checked={uniAtivo} onChange={(e) => setUniAtivo(e.target.checked)} />
+                <span>Registro ativo</span>
+              </label>
+              <div className="modal-acoes">
+                <button type="button" className="btn-secondary" onClick={() => setUnidadeEditando(null)}>
+                  Cancelar
+                </button>
+                <button type="submit" className="btn-primary" disabled={salvandoUni}>
+                  {salvandoUni ? 'Salvando...' : 'Salvar'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       ) : null}
     </div>
   );

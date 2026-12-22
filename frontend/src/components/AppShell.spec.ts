@@ -34,6 +34,7 @@ describe('AppShell', () => {
     expect(navHtml).toContain('Movimentações');
     expect(navHtml).toContain('Programações');
     expect(navHtml).toContain('Consulta');
+    expect(navHtml).not.toContain('Cadastros');
     expect(navHtml).not.toContain('Usuários');
     expect(navHtml).not.toContain('Configurações');
 
@@ -44,12 +45,13 @@ describe('AppShell', () => {
     expect(menuMatch).not.toBeNull();
     const menuHtml = menuMatch?.[0] ?? '';
     expect(menuHtml).toContain('Admin Demo');
+    expect(menuHtml).toContain('Cadastros');
     expect(menuHtml).toContain('Usuários');
     expect(menuHtml).toContain('Configurações');
     expect(menuHtml).toContain('Sair');
   });
 
-  it('oculta Usuários e Configurações no menu da conta para perfis não ADMIN', () => {
+  it('oculta Cadastros, Usuários e Configurações no menu da conta para perfis não ADMIN', () => {
     const html = renderToStaticMarkup(
       createElement(
         AppShell,
@@ -70,6 +72,7 @@ describe('AppShell', () => {
     const menuHtml = menuMatch?.[0] ?? '';
     expect(menuHtml).toContain('Operador Logística');
     expect(menuHtml).toContain('Sair');
+    expect(menuHtml).not.toContain('Cadastros');
     expect(menuHtml).not.toContain('Usuários');
     expect(menuHtml).not.toContain('Configurações');
   });
