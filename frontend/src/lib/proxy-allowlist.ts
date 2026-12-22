@@ -34,10 +34,14 @@ export function validarCaminhoProxy(segmentos: string[]): string | null {
 }
 
 export function sanitizarRetornoLogin(retorno: string | null | undefined): string {
-  if (!retorno) return '/dashboard';
-  // Impede Open Redirect: só aceita caminho interno começando com "/" e sem "//" nem protocolo.
-  if (!retorno.startsWith('/') || retorno.startsWith('//') || retorno.includes('\\')) {
+  if (!retorno?.startsWith('/')) return '/dashboard';
+  // resolve como o navegador faria (ele ignora tabulação e quebra de linha) e só aceita destino interno
+  const base = 'http://interno.invalid';
+  try {
+    const url = new URL(retorno, base);
+    const caminho = url.pathname + url.search;
+    return url.origin === base && !caminho.startsWith('//') ? caminho : '/dashboard';
+  } catch {
     return '/dashboard';
   }
-  return retorno;
 }
