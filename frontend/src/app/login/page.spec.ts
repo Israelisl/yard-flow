@@ -16,6 +16,11 @@ describe('tela de login', () => {
     busca.valor = '';
   });
 
+  it('o cabeçalho quebra de linha em tela estreita', () => {
+    const html = renderToStaticMarkup(createElement(LoginPage));
+    expect(html).toMatch(/<section[^>]*><div style="[^"]*flex-wrap:wrap/);
+  });
+
   it('avisa saída não confirmada e sessão terminada, e ignora motivo desconhecido', () => {
     busca.valor = 'motivo=saida-incompleta';
     expect(renderToStaticMarkup(createElement(LoginPage))).toContain('não confirmou o encerramento da sessão');
