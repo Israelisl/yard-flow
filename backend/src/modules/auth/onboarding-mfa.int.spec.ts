@@ -256,7 +256,7 @@ describe('Onboarding por senha temporária (72h), teto de usuários, MFA TOTP e 
         headers: { 'content-type': 'application/json', authorization: `Bearer ${token2}` },
         body: JSON.stringify({ codigo: codigoInicial }),
       });
-      expect(resReplay.status).toBe(401);
+      expect(resReplay.status).toBe(400);
 
       // Código de recuperação funciona UMA única vez
       const codigoRec = codigosRecuperacao[0];
@@ -280,7 +280,7 @@ describe('Onboarding por senha temporária (72h), teto de usuários, MFA TOTP e 
         headers: { 'content-type': 'application/json', authorization: `Bearer ${token3}` },
         body: JSON.stringify({ codigoRecuperacao: codigoRec }),
       });
-      expect(resRec2.status).toBe(401);
+      expect(resRec2.status).toBe(400);
 
       let bloqueou429 = false;
       for (let i = 0; i < 5; i++) {
@@ -381,7 +381,7 @@ describe('Onboarding por senha temporária (72h), teto de usuários, MFA TOTP e 
       const usos = await Promise.all(
         [s1, s2].map((s) => chamar('POST', '/auth/mfa/recuperar', s, { codigoRecuperacao: codigos[0] })),
       );
-      expect(usos.map((u) => u.status).sort()).toEqual([200, 401]);
+      expect(usos.map((u) => u.status).sort()).toEqual([200, 400]);
 
       await banco.db.update(usuarios).set({ mfaFalhas: 0 });
       const s3 = await entrar();
@@ -433,7 +433,9 @@ describe('Onboarding por senha temporária (72h), teto de usuários, MFA TOTP e 
       for (let i = 0; i < 6; i++) {
         status.push((await chamar('POST', '/auth/reautenticar', token, { senha: 'senha-errada-123' })).status);
       }
-      expect(status).toEqual([401, 401, 401, 401, 429, 429]);
+      expect(status).toEqual([400, 400, 400, 400, 429, 429]);
+      // errar a senha não derruba a sessão
+      expect((await chamar('GET', '/auth/me', token)).status).toBe(200);
     });
 
     it('falhas de login paralelas são todas contadas', async () => {
