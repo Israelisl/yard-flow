@@ -15,7 +15,7 @@ export function PrimeiroAcessoFluxo({ usuarioInicial }: { usuarioInicial: Usuari
   const [novaSenha, setNovaSenha] = useState('');
   const [confirmacaoSenha, setConfirmacaoSenha] = useState('');
 
-  const [segredoMfa, setSegredoMfa] = useState<{ segredo: string; otpauthUrl: string } | null>(null);
+  const [segredoMfa, setSegredoMfa] = useState<{ segredo: string; otpauthUri: string } | null>(null);
   const [codigosRecuperacao, setCodigosRecuperacao] = useState<string[] | null>(null);
   const [codigoTotp, setCodigoTotp] = useState('');
   const [usarRecuperacao, setUsarRecuperacao] = useState(false);
@@ -79,7 +79,7 @@ export function PrimeiroAcessoFluxo({ usuarioInicial }: { usuarioInicial: Usuari
   async function iniciarCadastroMfa() {
     setErro(null);
     setEnviando(true);
-    const res = await chamarProxyCliente<{ segredo: string; otpauthUrl: string }>('/auth/mfa/iniciar', {
+    const res = await chamarProxyCliente<{ segredo: string; otpauthUri: string }>('/auth/mfa/iniciar', {
       metodo: 'POST',
     });
     setEnviando(false);

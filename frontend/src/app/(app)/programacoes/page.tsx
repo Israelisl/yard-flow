@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { AlertaOperacao, EstadoErro, EstadoVazio, SkeletonTabela } from '@/components/Estados';
-import { chamarProxyCliente, formatarDataSomentePtBr } from '@/lib/erros-api';
+import { chamarProxyCliente, formatarDataSomentePtBr, hojeEmSaoPaulo } from '@/lib/erros-api';
 import type { Cacamba, ItemResumo, Usuario } from '@/lib/tipos';
 
 interface ProgramacaoItem {
@@ -29,7 +29,7 @@ export default function ProgramacoesPage() {
 
   const [cacambaId, setCacambaId] = useState('');
   const [compradoraId, setCompradoraId] = useState('');
-  const [dataPrevista, setDataPrevista] = useState(() => new Date().toISOString().slice(0, 10));
+  const [dataPrevista, setDataPrevista] = useState(() => hojeEmSaoPaulo());
   const [observacao, setObservacao] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [confirmarCancelamentoId, setConfirmarCancelamentoId] = useState<number | null>(null);
