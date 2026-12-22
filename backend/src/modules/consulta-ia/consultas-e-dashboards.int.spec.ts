@@ -13,11 +13,14 @@ import {
   transportadoras,
   usuarios,
 } from '../../db/schema';
+import { executarComTenant } from '../../db/tenant-db.service';
 import { criarAppDeTeste } from '../../test-utils/app-teste';
 import { abrirBancoDeTeste } from '../../test-utils/banco-teste';
 import { criarCenario } from '../../test-utils/cenario';
 import { criarTenantDbDeTeste } from '../../test-utils/servicos';
+import { AuditoriaService } from '../auditoria/auditoria.service';
 import { hashSenha } from '../auth/senha';
+import { CacambasService } from '../cacambas/cacambas.service';
 import { MotoristaMascaraService } from '../configuracoes/motorista-mascara.service';
 import { DashboardService } from '../dashboard/dashboard.service';
 import { ConsultaIaService } from './consulta-ia.service';
@@ -330,6 +333,14 @@ describe('Consultas prontas (9) e dashboards (4): isolamento, autorização, tet
 
     const modelo = { ...r1, id: undefined, dataAtualizacao: diasAtras(30) };
     await banco.db.insert(cacambas).values(Array.from({ length: 120 }, (_, i) => ({ ...modelo, numero: `X${i + 1}` })));
+    const [semMovimento] = await banco.db.select().from(cacambas).where(eq(cacambas.numero, 'X1'));
+    await executarComTenant(c.empresa.id, () =>
+      new CacambasService(tenantDb, new AuditoriaService(tenantDb)).atualizar(
+        semMovimento.id,
+        { taraPadraoKg: 2100 },
+        c.usuario.id,
+      ),
+    );
     const muitas = await dashboard.cacambasParadas(15);
     expect(muitas).toMatchObject({ total: 122 });
     expect(muitas.itens).toHaveLength(100);

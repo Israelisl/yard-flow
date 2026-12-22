@@ -254,10 +254,8 @@ export const cacambas = pgTable(
     materialPadraoId: integer('material_padrao_id'),
     statusCarga: statusCargaEnum('status_carga').notNull(),
     bloqueada: boolean('bloqueada').default(false).notNull(),
-    dataAtualizacao: timestamp('data_atualizacao', { withTimezone: true })
-      .defaultNow()
-      .notNull()
-      .$onUpdate(() => new Date()),
+    // conta os dias parada de quem ainda não tem movimentação: editar o cadastro não pode mexer nela
+    dataAtualizacao: timestamp('data_atualizacao', { withTimezone: true }).defaultNow().notNull(),
     versaoBackend: integer('versao_backend').default(1).notNull(),
   },
   (t) => [
