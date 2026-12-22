@@ -4,7 +4,7 @@ Esta pasta guarda os arquivos usados para carregar o banco: os **cadastros** (JS
 
 | Arquivo | No Git? | Conteúdo |
 |---|---|---|
-| `exemplo.json` | Sim | Cadastros fictícios para demonstração e testes |
+| `exemplo.json` | Sim | Empresa demo fictícia: cadastros, 67 caçambas, histórico, coletas e vendas |
 | `real.json` | **Não** (ignorado) | Cadastros reais |
 | `*.csv` | **Não** (ignorados) | Caçambas reais a importar |
 
@@ -26,10 +26,22 @@ Estrutura do arquivo (veja `exemplo.json`):
 | `subcontratadas` | Lista de nomes |
 | `regrasColeta` | Opcional. Lista de `{ de, para }`: o material `de` é vendido como `para` (ex.: um material que sai como sua versão contaminada). Os dois devem ser da mesma compradora |
 | `materiaisSomenteRollOn` | Opcional. Lista de materiais que caçambas poli não podem receber |
+| `cacambas` | Opcional. Caçambas com a situação final de cada uma e, só na empresa demo, o `historico` que leva até ela |
 
 Funções de local (`funcao`): `VAZIAS_GIRO`, `FIXAS`, `CHEIAS_VENDA`, `MISTO` e `FORA_OPERACAO`. Significado de cada uma em [../../docs/regras-de-negocio.md](../../docs/regras-de-negocio.md).
 
 O seed é **aditivo e pode ser repetido**: cria o que não existe, nunca apaga nada e não altera o nome nem a compradora do que já existe. Apenas `regrasColeta` e `materiaisSomenteRollOn` são reaplicadas a cada execução. Para incluir uma nova compradora, material, subcontratada ou local, acrescente ao JSON e rode o seed de novo.
+
+O seed roda em uma única transação: se algo falhar, nada é gravado.
+
+### Histórico de demonstração
+
+Cada passo de `historico` tem `op` e `dias` (há quantos dias aconteceu, contados de quando o seed roda). Os passos são executados pelos mesmos serviços da API, em ordem de data, então valem as mesmas regras de negócio. No fim, a situação de cada caçamba precisa bater com a do arquivo.
+
+- Só a empresa `demo` aceita arquivo com histórico; com outra em `--empresa`, o seed recusa antes de gravar.
+- Só caçamba criada naquela execução recebe histórico e coletas. As que já existiam ficam como estão, e rodar de novo não duplica nada.
+- Os lançamentos são assinados pelo "Operador Demo", usuário inativo que não consegue entrar no sistema.
+- As divergências do exemplo supõem a comparação de peso ativa e a tolerância padrão (4%).
 
 Cuidados:
 
