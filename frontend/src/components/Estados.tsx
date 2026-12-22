@@ -1,5 +1,37 @@
 import type { AvisoApi } from '@/lib/tipos';
 
+export function SkeletonPainelQuadro() {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }} aria-busy="true" aria-label="Carregando painel">
+      <div className="painel-quadro">
+        <div className="painel-total-col">
+          <div className="skeleton" style={{ width: '50%', height: '14px', marginBottom: '12px' }} />
+          <div className="skeleton" style={{ width: '40%', height: '42px', marginBottom: '10px' }} />
+          <div className="skeleton" style={{ width: '75%', height: '14px', marginBottom: '18px' }} />
+          <div className="skeleton" style={{ width: '100%', height: '6px' }} />
+        </div>
+        <div className="painel-situacoes-grid">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="painel-celula">
+              <div className="skeleton" style={{ width: '55%', height: '12px', marginBottom: '12px' }} />
+              <div className="skeleton" style={{ width: '35%', height: '28px', marginBottom: '8px' }} />
+              <div className="skeleton" style={{ width: '70%', height: '12px' }} />
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="painel-pendencias-faixa">
+        {Array.from({ length: 2 }).map((_, i) => (
+          <div key={i} className="painel-pendencia-item">
+            <div className="skeleton" style={{ width: '55%', height: '14px' }} />
+            <div className="skeleton" style={{ width: '32px', height: '24px' }} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function SkeletonCards({ quantidade = 4 }: { quantidade?: number }) {
   return (
     <div className="grid-status" aria-busy="true" aria-label="Carregando indicadores">

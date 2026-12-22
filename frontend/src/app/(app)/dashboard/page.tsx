@@ -2,8 +2,9 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
-import { AlertaOperacao, EstadoErro, EstadoVazio, SkeletonCards, SkeletonTabela } from '@/components/Estados';
+import { AlertaOperacao, EstadoErro, EstadoVazio, SkeletonPainelQuadro, SkeletonTabela } from '@/components/Estados';
 import { MenuAcoesLinha } from '@/components/MenuAcoesLinha';
+import { QuadroSituacaoPainel } from '@/components/QuadroSituacaoPainel';
 import { calcularIndicadoresPainel } from '@/lib/dashboard-indicadores';
 import { chamarProxyCliente, formatarDataPtBr, rotuloStatusCarga, rotuloTipoParceiro } from '@/lib/erros-api';
 import type {
@@ -156,82 +157,22 @@ export default function DashboardPage() {
 
       {carregando ? (
         <>
-          <SkeletonCards quantidade={5} />
+          <SkeletonPainelQuadro />
           <SkeletonTabela linhas={4} />
         </>
       ) : resumo && indicadores ? (
         <>
-          <section aria-label="Resumo por situação" className="grid-status-5">
-            <article className="card">
-              <span className="badge badge-info">Total</span>
-              <p className="mono" style={{ fontSize: '1.75rem', fontWeight: 700, margin: '10px 0 2px' }}>
-                {indicadores.total}
-              </p>
-              <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--text-muted)' }}>
-                {indicadores.coletadas > 0
-                  ? `Caçambas cadastradas (${indicadores.coletadas} ${indicadores.coletadas === 1 ? 'coletada' : 'coletadas'})`
-                  : 'Caçambas cadastradas'}
-              </p>
-            </article>
-
-            <article className="card">
-              <span className="badge badge-ok">Vazias</span>
-              <p className="mono" style={{ fontSize: '1.75rem', fontWeight: 700, margin: '10px 0 2px' }}>
-                {indicadores.vazias}
-              </p>
-              <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--text-muted)' }}>Disponíveis no pátio</p>
-            </article>
-
-            <article className="card">
-              <span className="badge badge-info">Em unidades externas</span>
-              <p className="mono" style={{ fontSize: '1.75rem', fontWeight: 700, margin: '10px 0 2px' }}>
-                {indicadores.emUnidadesExternas}
-              </p>
-              <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--text-muted)' }}>Em giro / enchimento</p>
-            </article>
-
-            <article className="card">
-              <span className="badge badge-warn">Cheias p/ venda</span>
-              <p className="mono" style={{ fontSize: '1.75rem', fontWeight: 700, margin: '10px 0 2px' }}>
-                {indicadores.cheiasLiberadas}
-              </p>
-              <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--text-muted)' }}>Liberadas p/ coleta</p>
-            </article>
-
-            <article className="card">
-              <span className="badge badge-danger">Bloqueadas</span>
-              <p className="mono" style={{ fontSize: '1.75rem', fontWeight: 700, margin: '10px 0 2px' }}>
-                {indicadores.bloqueadas}
-              </p>
-              <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--text-muted)' }}>Divergência de NF</p>
-            </article>
-          </section>
-
-          {pendencias ? (
-            <section aria-labelledby="titulo-pendencias">
-              <h2 id="titulo-pendencias" style={{ fontSize: '1.25rem', marginBottom: '12px' }}>
-                Pendências operacionais
-              </h2>
-              <div className="grid-status-2">
-                <article className="card">
-                  <span className="badge badge-info">Programações</span>
-                  <p className="mono" style={{ fontSize: '1.5rem', fontWeight: 700, margin: '8px 0 2px' }}>
-                    {pendencias.coletasProgramadas?.total ?? 0}
-                  </p>
-                  <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--text-muted)' }}>Coletas agendadas</p>
-                </article>
-                <article className="card">
-                  <span className="badge badge-warn">NF de venda</span>
-                  <p className="mono" style={{ fontSize: '1.5rem', fontWeight: 700, margin: '8px 0 2px' }}>
-                    {pendencias.coletadasSemNfVenda?.total ?? 0}
-                  </p>
-                  <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--text-muted)' }}>
-                    Coletadas aguardando número de NF
-                  </p>
-                </article>
-              </div>
-            </section>
-          ) : null}
+          <QuadroSituacaoPainel
+            indicadores={indicadores}
+            pendencias={
+              pendencias
+                ? {
+                    coletasProgramadas: pendencias.coletasProgramadas?.total ?? 0,
+                    coletadasSemNfVenda: pendencias.coletadasSemNfVenda?.total ?? 0,
+                  }
+                : null
+            }
+          />
 
           <section aria-labelledby="titulo-unidades-externas">
             <h2 id="titulo-unidades-externas" style={{ fontSize: '1.25rem', marginBottom: '12px' }}>

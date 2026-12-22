@@ -6,6 +6,9 @@ describe('calcularIndicadoresPainel', () => {
     const indicadores = calcularIndicadoresPainel({
       total: 10,
       bloqueadas: 1,
+      emUnidadesExternas: 4,
+      emPatioInternoFixas: 0,
+      painelPatioInternoAtivo: false,
       porStatus: {
         VAZIA: 3,
         EM_ENCHIMENTO: 4,
@@ -18,22 +21,75 @@ describe('calcularIndicadoresPainel', () => {
       total: 10,
       vazias: 3,
       emUnidadesExternas: 4,
+      emPatioInternoFixas: 0,
+      exibirPatioInternoFixas: false,
       cheiasLiberadas: 2,
       bloqueadas: 1,
       coletadas: 0,
     });
     expect(
-      indicadores.vazias + indicadores.emUnidadesExternas + indicadores.cheiasLiberadas + indicadores.bloqueadas,
+      indicadores.vazias +
+        indicadores.emUnidadesExternas +
+        indicadores.emPatioInternoFixas +
+        indicadores.cheiasLiberadas +
+        indicadores.bloqueadas,
     ).toBe(indicadores.total);
+  });
+
+  it('exibe pátio interno / fixas quando a opção do admin está ativa mesmo com zero', () => {
+    const indicadores = calcularIndicadoresPainel({
+      total: 10,
+      bloqueadas: 1,
+      emUnidadesExternas: 4,
+      emPatioInternoFixas: 0,
+      painelPatioInternoAtivo: true,
+      porStatus: { VAZIA: 3, EM_ENCHIMENTO: 4, CHEIA_P_VENDA: 3, COLETADA: 0 },
+    });
+
+    expect(indicadores.exibirPatioInternoFixas).toBe(true);
+    expect(indicadores.emPatioInternoFixas).toBe(0);
+  });
+
+  it('separa fixas no pátio de unidades externas e exibe automaticamente quando houver fixas', () => {
+    const indicadores = calcularIndicadoresPainel({
+      total: 12,
+      bloqueadas: 1,
+      emUnidadesExternas: 4,
+      emPatioInternoFixas: 2,
+      painelPatioInternoAtivo: false,
+      porStatus: { VAZIA: 3, EM_ENCHIMENTO: 6, CHEIA_P_VENDA: 3, COLETADA: 0 },
+    });
+
+    expect(indicadores.exibirPatioInternoFixas).toBe(true);
+    expect(indicadores.emUnidadesExternas).toBe(4);
+    expect(indicadores.emPatioInternoFixas).toBe(2);
+    expect(
+      indicadores.vazias +
+        indicadores.emUnidadesExternas +
+        indicadores.emPatioInternoFixas +
+        indicadores.cheiasLiberadas +
+        indicadores.bloqueadas,
+    ).toBe(indicadores.total);
+  });
+
+  it('deriva fixas internas a partir de EM_ENCHIMENTO menos subcontratadas quando campos novos não vierem', () => {
+    const indicadores = calcularIndicadoresPainel({
+      total: 6,
+      bloqueadas: 0,
+      subcontratadas: { total: 4, itens: [] },
+      porStatus: { EM_ENCHIMENTO: 6 },
+    });
+
+    expect(indicadores.emUnidadesExternas).toBe(4);
+    expect(indicadores.emPatioInternoFixas).toBe(2);
+    expect(indicadores.exibirPatioInternoFixas).toBe(true);
   });
 
   it('mantém todas as cheias como liberadas quando não há bloqueios', () => {
     const indicadores = calcularIndicadoresPainel({
       total: 3,
       bloqueadas: 0,
-      porStatus: {
-        CHEIA_P_VENDA: 3,
-      },
+      porStatus: { CHEIA_P_VENDA: 3 },
     });
 
     expect(indicadores.cheiasLiberadas).toBe(3);
@@ -44,9 +100,7 @@ describe('calcularIndicadoresPainel', () => {
     const indicadores = calcularIndicadoresPainel({
       total: 1,
       bloqueadas: 2,
-      porStatus: {
-        CHEIA_P_VENDA: 1,
-      },
+      porStatus: { CHEIA_P_VENDA: 1 },
     });
 
     expect(indicadores.cheiasLiberadas).toBe(0);
@@ -57,18 +111,14 @@ describe('calcularIndicadoresPainel', () => {
     const indicadores = calcularIndicadoresPainel({
       total: 12,
       bloqueadas: 1,
-      porStatus: {
-        VAZIA: 3,
-        EM_ENCHIMENTO: 4,
-        CHEIA_P_VENDA: 3,
-        COLETADA: 2,
-      },
+      porStatus: { VAZIA: 3, EM_ENCHIMENTO: 4, CHEIA_P_VENDA: 3, COLETADA: 2 },
     });
 
     expect(indicadores.coletadas).toBe(2);
     expect(
       indicadores.vazias +
         indicadores.emUnidadesExternas +
+        indicadores.emPatioInternoFixas +
         indicadores.cheiasLiberadas +
         indicadores.bloqueadas +
         indicadores.coletadas,
@@ -86,6 +136,8 @@ describe('calcularIndicadoresPainel', () => {
       total: 0,
       vazias: 0,
       emUnidadesExternas: 0,
+      emPatioInternoFixas: 0,
+      exibirPatioInternoFixas: false,
       cheiasLiberadas: 0,
       bloqueadas: 0,
       coletadas: 0,

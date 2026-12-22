@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import { AlertaOperacao, EstadoErro, EstadoVazio, SkeletonTabela } from '@/components/Estados';
 import { MenuAcoesLinha } from '@/components/MenuAcoesLinha';
 import { chamarProxyCliente, formatarKgPtBr, rotuloPerfilUso, rotuloTipoRecipiente } from '@/lib/erros-api';
@@ -15,17 +16,20 @@ const ROTULO_STATUS: Record<Cacamba['statusCarga'], { texto: string; classe: str
   COLETADA: { texto: 'Coletada', classe: 'badge' },
 };
 
+const STATUS_VALIDOS = new Set<string>(['VAZIA', 'EM_ENCHIMENTO', 'CHEIA_P_VENDA', 'COLETADA']);
 const TIPOS_RECIPIENTE = ['ROLL_ON_RETA', 'ROLL_ON_ECOLOGICA', 'POLI_CONVENCIONAL', 'POLI_ECOLOGICA'] as const;
 const PERFIS_USO = ['GIRO_SUBCONTRATADA', 'SOMENTE_FIXA'] as const;
 
-export default function CacambasPage() {
+function CacambasConteudo() {
+  const searchParams = useSearchParams();
+  const statusInicial = searchParams.get('statusCarga') ?? '';
   const [usuario, setUsuario] = useState<Usuario | null>(null);
   const [lista, setLista] = useState<Cacamba[]>([]);
   const [transportadoras, setTransportadoras] = useState<ItemResumo[]>([]);
   const [locais, setLocais] = useState<ItemResumo[]>([]);
   const [unidades, setUnidades] = useState<ItemResumo[]>([]);
   const [materiais, setMateriais] = useState<ItemResumo[]>([]);
-  const [statusCarga, setStatusCarga] = useState('');
+  const [statusCarga, setStatusCarga] = useState(STATUS_VALIDOS.has(statusInicial) ? statusInicial : '');
   const [busca, setBusca] = useState('');
   const [buscaAplicada, setBuscaAplicada] = useState('');
   const [carregando, setCarregando] = useState(true);
@@ -551,5 +555,13 @@ export default function CacambasPage() {
         </div>
       ) : null}
     </div>
+  );
+}
+
+export default function CacambasPage() {
+  return (
+    <Suspense fallback={<SkeletonTabela linhas={6} />}>
+      <CacambasConteudo />
+    </Suspense>
   );
 }
