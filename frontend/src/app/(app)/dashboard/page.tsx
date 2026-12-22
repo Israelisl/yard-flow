@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { AlertaOperacao, EstadoErro, EstadoVazio, SkeletonCards, SkeletonTabela } from '@/components/Estados';
 import { MenuAcoesLinha } from '@/components/MenuAcoesLinha';
+import { calcularIndicadoresPainel } from '@/lib/dashboard-indicadores';
 import { chamarProxyCliente, formatarDataPtBr, rotuloStatusCarga, rotuloTipoParceiro } from '@/lib/erros-api';
 import type {
   EstoqueSubcontratadas,
@@ -101,6 +102,7 @@ export default function DashboardPage() {
   }, [unidadeEditando]);
 
   const ehAdmin = usuario?.perfil === 'ADMIN';
+  const indicadores = resumo ? calcularIndicadoresPainel(resumo) : null;
 
   async function abrirEdicaoUnidade(id: number) {
     setRetorno(null);
@@ -157,21 +159,25 @@ export default function DashboardPage() {
           <SkeletonCards quantidade={5} />
           <SkeletonTabela linhas={4} />
         </>
-      ) : resumo ? (
+      ) : resumo && indicadores ? (
         <>
           <section aria-label="Resumo por situação" className="grid-status-5">
             <article className="card">
               <span className="badge badge-info">Total</span>
               <p className="mono" style={{ fontSize: '1.75rem', fontWeight: 700, margin: '10px 0 2px' }}>
-                {resumo.total}
+                {indicadores.total}
               </p>
-              <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--text-muted)' }}>Caçambas cadastradas</p>
+              <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--text-muted)' }}>
+                {indicadores.coletadas > 0
+                  ? `Caçambas cadastradas (${indicadores.coletadas} ${indicadores.coletadas === 1 ? 'coletada' : 'coletadas'})`
+                  : 'Caçambas cadastradas'}
+              </p>
             </article>
 
             <article className="card">
               <span className="badge badge-ok">Vazias</span>
               <p className="mono" style={{ fontSize: '1.75rem', fontWeight: 700, margin: '10px 0 2px' }}>
-                {resumo.porStatus.VAZIA ?? 0}
+                {indicadores.vazias}
               </p>
               <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--text-muted)' }}>Disponíveis no pátio</p>
             </article>
@@ -179,7 +185,7 @@ export default function DashboardPage() {
             <article className="card">
               <span className="badge badge-info">Em unidades externas</span>
               <p className="mono" style={{ fontSize: '1.75rem', fontWeight: 700, margin: '10px 0 2px' }}>
-                {resumo.porStatus.EM_ENCHIMENTO ?? 0}
+                {indicadores.emUnidadesExternas}
               </p>
               <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--text-muted)' }}>Em giro / enchimento</p>
             </article>
@@ -187,19 +193,17 @@ export default function DashboardPage() {
             <article className="card">
               <span className="badge badge-warn">Cheias p/ venda</span>
               <p className="mono" style={{ fontSize: '1.75rem', fontWeight: 700, margin: '10px 0 2px' }}>
-                {resumo.porStatus.CHEIA_P_VENDA ?? 0}
+                {indicadores.cheiasLiberadas}
               </p>
-              <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--text-muted)' }}>Aguardando coleta</p>
+              <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--text-muted)' }}>Liberadas p/ coleta</p>
             </article>
 
             <article className="card">
               <span className="badge badge-danger">Bloqueadas</span>
               <p className="mono" style={{ fontSize: '1.75rem', fontWeight: 700, margin: '10px 0 2px' }}>
-                {resumo.bloqueadas ?? 0}
+                {indicadores.bloqueadas}
               </p>
-              <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--text-muted)' }}>
-                Divergência de NF (entre as cheias)
-              </p>
+              <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--text-muted)' }}>Divergência de NF</p>
             </article>
           </section>
 

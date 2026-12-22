@@ -11,6 +11,7 @@ import { SecaoRastreabilidade } from '@/components/SecaoRastreabilidade';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { YardFlowLogoHorizontal, YardFlowSimbolo } from '@/components/YardFlowMarca';
 import { chamarApiServidor, nomeCookieSessao } from '@/lib/api-client';
+import { calcularIndicadoresPainel } from '@/lib/dashboard-indicadores';
 import type { ResumoDashboard } from '@/lib/tipos';
 import { VOCABULARIO } from '@/lib/vocabulario';
 
@@ -89,11 +90,12 @@ export default async function HomePage() {
   }
 
   const autenticado = resumoReal !== null;
+  const indicadoresReais = resumoReal ? calcularIndicadoresPainel(resumoReal) : null;
   const indicadores = {
-    total: resumoReal ? resumoReal.total : 107,
-    vazias: resumoReal ? (resumoReal.porStatus.VAZIA ?? 0) : 14,
-    cheias: resumoReal ? (resumoReal.porStatus.CHEIA_P_VENDA ?? 0) : 6,
-    bloqueadas: resumoReal ? (resumoReal.bloqueadas ?? 0) : 2,
+    total: indicadoresReais ? indicadoresReais.total : 107,
+    vazias: indicadoresReais ? indicadoresReais.vazias : 14,
+    cheias: indicadoresReais ? indicadoresReais.cheiasLiberadas : 6,
+    bloqueadas: indicadoresReais ? indicadoresReais.bloqueadas : 2,
   };
 
   return (
