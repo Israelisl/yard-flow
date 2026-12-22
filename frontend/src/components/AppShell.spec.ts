@@ -21,6 +21,14 @@ describe('AppShell', () => {
     expect(html).toMatch(/<main id="conteudo" tabindex="-1"/i);
   });
 
+  it('mostra o rótulo de perfil escolhido pela empresa', () => {
+    const usuario = { id: 1, nome: 'Pessoa', email: 'p@demo.local', perfil: 'CONTROLE' as const };
+    expect(renderToStaticMarkup(createElement(AppShell, { usuario, rotuloPerfil: 'Balança' }))).toMatch(
+      /class="badge[^>]*>Balança</,
+    );
+    expect(renderToStaticMarkup(createElement(AppShell, { usuario }))).toMatch(/class="badge[^>]*>CONTROLE</);
+  });
+
   it('sair recarrega a página inteira, para nada do usuário anterior ficar na memória', async () => {
     const assign = vi.fn();
     vi.stubGlobal('window', { location: { assign } });

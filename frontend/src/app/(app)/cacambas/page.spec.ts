@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { conteudoDe, montar, simularApi } from '@/test-utils/montar';
 import CacambasPage from './page';
 
-vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams() }));
+const busca = vi.hoisted(() => ({ valor: '' }));
+vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams(busca.valor) }));
 
 async function abrirNovaCacamba() {
   const api = simularApi({
@@ -18,7 +19,10 @@ async function abrirNovaCacamba() {
   return { tela, envios: api.envios };
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  busca.valor = '';
+  vi.unstubAllGlobals();
+});
 
 describe('tara da caçamba', () => {
   async function salvarComTara(tara: string) {
@@ -49,4 +53,14 @@ it('caçamba nova começa sem local, unidade nem proprietário escolhidos', asyn
   await tela.digitar('cac-onde', 'unidade');
   expect(tela.porId('cac-unidade').props).toMatchObject({ value: '', required: true });
   expect(envios).toEqual([]);
+});
+
+it('vinda de uma unidade externa, a lista mostra só as caçambas dela e diz isso', async () => {
+  busca.valor = 'subcontratadaId=3';
+  const r020 = { id: 1, numero: 'R020', statusCarga: 'EM_ENCHIMENTO', subcontratada: { id: 3, nome: 'Unidade A' } };
+  vi.stubGlobal('fetch', simularApi({ 'GET /cacambas?subcontratadaId=3': [r020] }).fetchFalso);
+  const tela = montar(conteudoDe(CacambasPage));
+  await tela.assentar();
+  expect(tela.html()).toContain('R020');
+  expect(tela.html()).toMatch(/Mostrando só.*Unidade A.*href="\/cacambas"[^>]*>Ver todas/);
 });

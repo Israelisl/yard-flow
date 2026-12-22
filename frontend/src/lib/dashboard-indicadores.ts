@@ -94,7 +94,7 @@ export function montarCelulasSituacaoPainel(indicadores: IndicadoresPainel): Cel
       valor: indicadores.cheiasLiberadas,
       subtitulo: 'Liberadas p/ coleta',
       cor: 'var(--warn)',
-      href: '/cacambas?statusCarga=CHEIA_P_VENDA',
+      href: '/cacambas?statusCarga=CHEIA_P_VENDA&bloqueada=false',
     },
     {
       chave: 'bloqueadas',

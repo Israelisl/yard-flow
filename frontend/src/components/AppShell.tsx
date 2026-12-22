@@ -29,7 +29,15 @@ const ITENS_MENU_ADMIN = [
   { href: '/configuracoes', label: 'Configurações' },
 ];
 
-export function AppShell({ usuario, children }: { usuario: Usuario; children?: React.ReactNode }) {
+export function AppShell({
+  usuario,
+  rotuloPerfil,
+  children,
+}: {
+  usuario: Usuario;
+  rotuloPerfil?: string;
+  children?: React.ReactNode;
+}) {
   const pathname = usePathname();
   const [saindo, setSaindo] = useState(false);
   const [menuAberto, setMenuAberto] = useState(false);
@@ -83,7 +91,7 @@ export function AppShell({ usuario, children }: { usuario: Usuario; children?: R
           >
             <YardFlowLogoHorizontal height={28} style={{ width: 'auto', display: 'block' }} />
           </Link>
-          <span className="badge badge-info mono">{usuario.perfil}</span>
+          <span className="badge badge-info mono">{rotuloPerfil ?? usuario.perfil}</span>
         </div>
 
         <nav className="nav-links" aria-label="Navegação principal">

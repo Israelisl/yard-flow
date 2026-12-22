@@ -11,6 +11,8 @@ export interface Usuario {
   mfaPendente?: boolean;
 }
 
+export type RotulosPerfis = Partial<Record<PerfilUsuario, string>>;
+
 export interface ItemResumo {
   id: number;
   nome: string;

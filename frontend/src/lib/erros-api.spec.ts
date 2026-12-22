@@ -120,3 +120,7 @@ it('sessão expirada no meio do uso leva ao login com o motivo e o retorno', asy
   vi.unstubAllGlobals();
   expect(replace).toHaveBeenCalledExactlyOnceWith('/login?retorno=%2Fcacambas%3Fonde%3DPATIO&motivo=expirada');
 });
+
+it('troca de fixa tem rótulo, em vez do código', () => {
+  expect(rotuloTipoOperacao('TROCA_FIXA')).toBe('Troca de fixa');
+});

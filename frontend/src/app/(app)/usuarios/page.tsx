@@ -8,7 +8,7 @@ import { BotaoCopiar } from '@/components/BotaoCopiar';
 import { Janela } from '@/components/Janela';
 import { MenuAcoesLinha } from '@/components/MenuAcoesLinha';
 import { chamarProxyCliente, formatarDataPtBr } from '@/lib/erros-api';
-import type { PerfilUsuario, Usuario } from '@/lib/tipos';
+import type { PerfilUsuario, RotulosPerfis, Usuario } from '@/lib/tipos';
 
 interface UsuarioLista {
   id: number;
@@ -85,6 +85,7 @@ export default function UsuariosPage() {
   const [enviando, setEnviando] = useState(false);
   const [senhaEmitida, setSenhaEmitida] = useState<SenhaTemporariaEmitida | null>(null);
 
+  const [rotulos, setRotulos] = useState<RotulosPerfis>({});
   const [meuId, setMeuId] = useState<number | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
 
@@ -94,6 +95,12 @@ export default function UsuariosPage() {
   const [pedirSenha, setPedirSenha] = useState(false);
   const [senhaAdmin, setSenhaAdmin] = useState('');
   const [codigoTotp, setCodigoTotp] = useState('');
+
+  // o código continua à vista: rótulo é livre e pode até repetir o nome de outro perfil
+  const nomePerfil = (codigo: string) => {
+    const rotulo = rotulos[codigo as PerfilUsuario];
+    return rotulo ? `${rotulo} (${codigo})` : codigo;
+  };
 
   function fecharAcao() {
     setAcao(null);
@@ -109,6 +116,9 @@ export default function UsuariosPage() {
       .then((r) => (r.ok ? (r.json() as Promise<{ usuario: Usuario }>) : null))
       .then((d) => setMeuId(d?.usuario.id ?? null))
       .catch(() => undefined);
+    void chamarProxyCliente<{ rotulosPerfis?: RotulosPerfis }>('/configuracoes').then((res) => {
+      if (res.ok) setRotulos(res.dados.rotulosPerfis ?? {});
+    });
   }, []);
 
   function abrirAcao(tipo: Exclude<Acao['tipo'], 'criar'>, usuario: UsuarioLista) {
@@ -304,9 +314,9 @@ export default function UsuariosPage() {
               value={perfil}
               onChange={(e) => setPerfil(e.target.value as PerfilEditavel)}
             >
-              <option value="LOGISTICA">LOGISTICA</option>
-              <option value="CONTROLE">CONTROLE</option>
-              <option value="AUDITOR">AUDITOR</option>
+              <option value="LOGISTICA">{nomePerfil('LOGISTICA')}</option>
+              <option value="CONTROLE">{nomePerfil('CONTROLE')}</option>
+              <option value="AUDITOR">{nomePerfil('AUDITOR')}</option>
             </select>
           </div>
           <button type="submit" className="btn-primary" disabled={enviando}>
@@ -344,7 +354,7 @@ export default function UsuariosPage() {
                     <td style={{ fontWeight: 600 }}>{u.nome}</td>
                     <td className="mono">{u.email}</td>
                     <td>
-                      <span className="badge badge-info mono">{u.perfil}</span>
+                      <span className="badge badge-info mono">{nomePerfil(u.perfil)}</span>
                     </td>
                     <td>
                       <span className={u.ativo ? 'badge badge-ok' : 'badge badge-warn'}>
@@ -462,9 +472,9 @@ export default function UsuariosPage() {
                         value={edicao.perfil}
                         onChange={(e) => setEdicao({ ...edicao, perfil: e.target.value as PerfilEditavel })}
                       >
-                        <option value="LOGISTICA">LOGISTICA</option>
-                        <option value="CONTROLE">CONTROLE</option>
-                        <option value="AUDITOR">AUDITOR</option>
+                        <option value="LOGISTICA">{nomePerfil('LOGISTICA')}</option>
+                        <option value="CONTROLE">{nomePerfil('CONTROLE')}</option>
+                        <option value="AUDITOR">{nomePerfil('AUDITOR')}</option>
                       </select>
                     </div>
                   </>
