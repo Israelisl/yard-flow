@@ -1,3 +1,6 @@
+'use client';
+
+import { useEffect, useRef } from 'react';
 import type { AvisoApi } from '@/lib/tipos';
 
 export function SkeletonPainelQuadro() {
@@ -112,8 +115,12 @@ export function AlertaOperacao({
   mensagem: string;
   avisos?: AvisoApi[];
 }) {
+  const ref = useRef<HTMLDivElement>(null);
+  // a ação pode ter partido de uma linha lá embaixo, com o aviso fora da tela
+  useEffect(() => ref.current?.scrollIntoView({ block: 'nearest' }), [mensagem]);
+
   return (
-    <div className={tipo === 'ok' ? 'alert alert-ok' : 'alert alert-danger'} role={tipo === 'ok' ? 'status' : 'alert'}>
+    <div ref={ref} className={tipo === 'ok' ? 'alert alert-ok' : 'alert alert-danger'} role={tipo === 'ok' ? 'status' : 'alert'}>
       <p style={{ margin: 0, fontWeight: 600 }}>{mensagem}</p>
       {avisos && avisos.length > 0 ? (
         <ul style={{ margin: '8px 0 0', paddingLeft: '20px' }}>

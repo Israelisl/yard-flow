@@ -5,6 +5,7 @@ describe('proxy-allowlist e proteção anti Open Redirect', () => {
   it('permite rotas da yard-flow-api na allowlist', () => {
     expect(validarCaminhoProxy(['dashboard', 'resumo'])).toBe('/dashboard/resumo');
     expect(validarCaminhoProxy(['cacambas'])).toBe('/cacambas');
+    expect(validarCaminhoProxy(['auditoria'])).toBe('/auditoria');
     expect(validarCaminhoProxy(['consulta-ia'])).toBe('/consulta-ia');
     expect(validarCaminhoProxy(['movimentacoes', 'interna'])).toBe('/movimentacoes/interna');
     expect(validarCaminhoProxy(['movimentacoes', '0b8f2c1e-6f0b-4c53-9c3e-2f8d9b7a1e55', 'nf-venda'])).toBe(

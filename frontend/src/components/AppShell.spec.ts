@@ -1,6 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
+import type { PerfilUsuario } from '@/lib/tipos';
 import { AppShell } from './AppShell';
 
 vi.mock('next/navigation', () => ({
@@ -86,5 +87,19 @@ describe('AppShell', () => {
     expect(menuHtml).not.toContain('Usuários');
     expect(menuHtml).not.toContain('Configurações');
     expect(html).toContain('Enviar feedback');
+  });
+
+  it('mostra Auditoria no menu do ADMIN e na barra do AUDITOR, e a esconde dos demais', () => {
+    const partes = (perfil: PerfilUsuario) => {
+      const html = renderToStaticMarkup(
+        createElement(AppShell, { usuario: { id: 3, nome: 'Pessoa', email: 'pessoa@demo.local', perfil } }),
+      );
+      const [barra, menu] = html.split('id="menu-conta-painel"');
+      return [barra, menu].map((h) => h.includes('href="/auditoria"'));
+    };
+    expect(partes('ADMIN')).toEqual([false, true]);
+    expect(partes('AUDITOR')).toEqual([true, false]);
+    expect(partes('CONTROLE')).toEqual([false, false]);
+    expect(partes('LOGISTICA')).toEqual([false, false]);
   });
 });

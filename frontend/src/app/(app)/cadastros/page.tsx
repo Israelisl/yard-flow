@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { AlertaOperacao, EstadoErro, EstadoVazio, SkeletonTabela } from '@/components/Estados';
+import { Janela } from '@/components/Janela';
 import { MenuAcoesLinha } from '@/components/MenuAcoesLinha';
 import { chamarProxyCliente, rotuloFuncaoLocal, rotuloTipoParceiro } from '@/lib/erros-api';
 import type {
@@ -100,18 +101,6 @@ export default function CadastrosPage() {
       ativoReq = false;
     };
   }, [versao]);
-
-  useEffect(() => {
-    if (!modalAberto && !alvoExclusao) return;
-    function aoTeclar(e: KeyboardEvent) {
-      if (e.key === 'Escape') {
-        setModalAberto(false);
-        setAlvoExclusao(null);
-      }
-    }
-    document.addEventListener('keydown', aoTeclar);
-    return () => document.removeEventListener('keydown', aoTeclar);
-  }, [modalAberto, alvoExclusao]);
 
   const abaAtual = ABAS.find((item) => item.id === aba) ?? ABAS[0];
   const ehAdmin = usuario?.perfil === 'ADMIN';
@@ -323,7 +312,7 @@ export default function CadastrosPage() {
 
       {carregando ? (
         <SkeletonTabela linhas={5} />
-      ) : aba === 'unidades' ? (
+      ) : erro ? null : aba === 'unidades' ? (
         unidades.length === 0 ? (
           <EstadoVazio
             titulo="Nenhuma unidade externa cadastrada"
@@ -601,191 +590,171 @@ export default function CadastrosPage() {
       )}
 
       {modalAberto ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={editandoId === null ? `Novo cadastro: ${abaAtual.label}` : `Editar: ${abaAtual.label}`}
-          className="modal-backdrop"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setModalAberto(false);
-          }}
-        >
-          <div className="card modal-card">
-            <div className="modal-header">
-              <h2 style={{ margin: 0, fontSize: '1.25rem' }}>
-                {editandoId === null ? `Novo registro (${abaAtual.label})` : `Editar (${abaAtual.label})`}
-              </h2>
-              <button type="button" className="btn-secondary" onClick={() => setModalAberto(false)}>
-                Fechar
-              </button>
+        <Janela rotulo={editandoId === null ? `Novo cadastro: ${abaAtual.label}` : `Editar: ${abaAtual.label}`} aoFechar={() => setModalAberto(false)}>
+          <div className="modal-header">
+            <h2 style={{ margin: 0, fontSize: '1.25rem' }}>
+              {editandoId === null ? `Novo registro (${abaAtual.label})` : `Editar (${abaAtual.label})`}
+            </h2>
+            <button type="button" className="btn-secondary" onClick={() => setModalAberto(false)}>
+              Fechar
+            </button>
+          </div>
+
+          {erroModal ? (
+            <div className="alert alert-danger" role="alert" style={{ marginBottom: 0 }}>
+              {erroModal}
+            </div>
+          ) : null}
+
+          <form onSubmit={salvar} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            <div className="field">
+              <label htmlFor="cad-nome">Nome</label>
+              <input
+                id="cad-nome"
+                type="text"
+                required
+                maxLength={100}
+                value={nome}
+                onChange={(e) => setNome(e.target.value)}
+              />
             </div>
 
-            {erroModal ? (
-              <div className="alert alert-danger" role="alert" style={{ marginBottom: 0 }}>
-                {erroModal}
+            {aba === 'unidades' ? (
+              <div className="field">
+                <label htmlFor="cad-tipo-parceiro">Classificação</label>
+                <select
+                  id="cad-tipo-parceiro"
+                  value={tipoParceiro}
+                  onChange={(e) => setTipoParceiro(e.target.value as TipoParceiro)}
+                >
+                  {TIPOS_PARCEIRO.map((tipo) => (
+                    <option key={tipo} value={tipo}>
+                      {rotuloTipoParceiro(tipo)}
+                    </option>
+                  ))}
+                </select>
               </div>
             ) : null}
 
-            <form onSubmit={salvar} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            {aba === 'locais' ? (
               <div className="field">
-                <label htmlFor="cad-nome">Nome</label>
-                <input
-                  id="cad-nome"
-                  type="text"
-                  required
-                  maxLength={100}
-                  value={nome}
-                  onChange={(e) => setNome(e.target.value)}
-                />
+                <label htmlFor="cad-funcao-local">Função do local</label>
+                <select
+                  id="cad-funcao-local"
+                  value={funcaoLocal}
+                  onChange={(e) => setFuncaoLocal(e.target.value as FuncaoLocal)}
+                >
+                  {FUNCOES_LOCAL.map((funcao) => (
+                    <option key={funcao} value={funcao}>
+                      {rotuloFuncaoLocal(funcao)}
+                    </option>
+                  ))}
+                </select>
               </div>
+            ) : null}
 
-              {aba === 'unidades' ? (
-                <div className="field">
-                  <label htmlFor="cad-tipo-parceiro">Classificação</label>
-                  <select
-                    id="cad-tipo-parceiro"
-                    value={tipoParceiro}
-                    onChange={(e) => setTipoParceiro(e.target.value as TipoParceiro)}
-                  >
-                    {TIPOS_PARCEIRO.map((tipo) => (
-                      <option key={tipo} value={tipo}>
-                        {rotuloTipoParceiro(tipo)}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              ) : null}
+            {aba === 'compradoras' ? (
+              <div className="field">
+                <label htmlFor="cad-transportadora">Transportadora</label>
+                <select
+                  id="cad-transportadora"
+                  required
+                  value={transportadoraId}
+                  onChange={(e) => setTransportadoraId(e.target.value)}
+                >
+                  <option value="">Selecione...</option>
+                  {transportadoras.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.nome}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : null}
 
-              {aba === 'locais' ? (
+            {aba === 'materiais' ? (
+              <>
                 <div className="field">
-                  <label htmlFor="cad-funcao-local">Função do local</label>
+                  <label htmlFor="cad-compradora">Compradora</label>
                   <select
-                    id="cad-funcao-local"
-                    value={funcaoLocal}
-                    onChange={(e) => setFuncaoLocal(e.target.value as FuncaoLocal)}
-                  >
-                    {FUNCOES_LOCAL.map((funcao) => (
-                      <option key={funcao} value={funcao}>
-                        {rotuloFuncaoLocal(funcao)}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              ) : null}
-
-              {aba === 'compradoras' ? (
-                <div className="field">
-                  <label htmlFor="cad-transportadora">Transportadora</label>
-                  <select
-                    id="cad-transportadora"
+                    id="cad-compradora"
                     required
-                    value={transportadoraId}
-                    onChange={(e) => setTransportadoraId(e.target.value)}
+                    value={compradoraId}
+                    onChange={(e) => setCompradoraId(e.target.value)}
                   >
                     <option value="">Selecione...</option>
-                    {transportadoras.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.nome}
+                    {compradoras.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.nome}
                       </option>
                     ))}
                   </select>
                 </div>
-              ) : null}
 
-              {aba === 'materiais' ? (
-                <>
-                  <div className="field">
-                    <label htmlFor="cad-compradora">Compradora</label>
-                    <select
-                      id="cad-compradora"
-                      required
-                      value={compradoraId}
-                      onChange={(e) => setCompradoraId(e.target.value)}
-                    >
-                      <option value="">Selecione...</option>
-                      {compradoras.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.nome}
+                <div className="field">
+                  <label htmlFor="cad-mat-coleta">Material na coleta (opcional)</label>
+                  <select
+                    id="cad-mat-coleta"
+                    value={materialNaColetaId}
+                    onChange={(e) => setMaterialNaColetaId(e.target.value)}
+                  >
+                    <option value="">Mesmo material</option>
+                    {materiais
+                      .filter((m) => m.id !== editandoId)
+                      .map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.nome}
                         </option>
                       ))}
-                    </select>
-                  </div>
+                  </select>
+                </div>
 
-                  <div className="field">
-                    <label htmlFor="cad-mat-coleta">Material na coleta (opcional)</label>
-                    <select
-                      id="cad-mat-coleta"
-                      value={materialNaColetaId}
-                      onChange={(e) => setMaterialNaColetaId(e.target.value)}
-                    >
-                      <option value="">Mesmo material</option>
-                      {materiais
-                        .filter((m) => m.id !== editandoId)
-                        .map((m) => (
-                          <option key={m.id} value={m.id}>
-                            {m.nome}
-                          </option>
-                        ))}
-                    </select>
-                  </div>
-
-                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}>
-                    <input
-                      type="checkbox"
-                      checked={permitePoli}
-                      onChange={(e) => setPermitePoli(e.target.checked)}
-                    />
-                    <span>Permitir em caçambas poliguindaste</span>
-                  </label>
-                </>
-              ) : null}
-
-              {editandoId !== null ? (
                 <label style={{ display: 'inline-flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}>
-                  <input type="checkbox" checked={ativo} onChange={(e) => setAtivo(e.target.checked)} />
-                  <span>Registro ativo</span>
+                  <input
+                    type="checkbox"
+                    checked={permitePoli}
+                    onChange={(e) => setPermitePoli(e.target.checked)}
+                  />
+                  <span>Permitir em caçambas poliguindaste</span>
                 </label>
-              ) : null}
+              </>
+            ) : null}
 
-              <div className="modal-acoes">
-                <button type="button" className="btn-secondary" onClick={() => setModalAberto(false)}>
-                  Cancelar
-                </button>
-                <button type="submit" className="btn-primary" disabled={salvando}>
-                  {salvando ? 'Salvando...' : 'Salvar'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+            {editandoId !== null ? (
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}>
+                <input type="checkbox" checked={ativo} onChange={(e) => setAtivo(e.target.checked)} />
+                <span>Registro ativo</span>
+              </label>
+            ) : null}
+
+            <div className="modal-acoes">
+              <button type="button" className="btn-secondary" onClick={() => setModalAberto(false)}>
+                Cancelar
+              </button>
+              <button type="submit" className="btn-primary" disabled={salvando}>
+                {salvando ? 'Salvando...' : 'Salvar'}
+              </button>
+            </div>
+          </form>
+        </Janela>
       ) : null}
 
       {alvoExclusao ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Confirmar exclusão"
-          className="modal-backdrop"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setAlvoExclusao(null);
-          }}
-        >
-          <div className="card modal-card" style={{ maxWidth: '440px' }}>
-            <h2 style={{ margin: 0, fontSize: '1.2rem' }}>Confirmar exclusão</h2>
-            <p style={{ margin: 0, color: 'var(--text-muted)' }}>
-              Deseja excluir <strong>{alvoExclusao.nome}</strong>? Se houver caçambas ou movimentações vinculadas, o
-              sistema bloqueará a exclusão para preservar o histórico.
-            </p>
-            <div className="modal-acoes">
-              <button type="button" className="btn-secondary" onClick={() => setAlvoExclusao(null)} disabled={excluindo}>
-                Cancelar
-              </button>
-              <button type="button" className="btn-danger" onClick={() => void confirmarExclusao()} disabled={excluindo}>
-                {excluindo ? 'Excluindo...' : 'Excluir'}
-              </button>
-            </div>
+        <Janela rotulo="Confirmar exclusão" larguraMaxima="440px" aoFechar={() => setAlvoExclusao(null)}>
+          <h2 style={{ margin: 0, fontSize: '1.2rem' }}>Confirmar exclusão</h2>
+          <p style={{ margin: 0, color: 'var(--text-muted)' }}>
+            Deseja excluir <strong>{alvoExclusao.nome}</strong>? Se houver caçambas ou movimentações vinculadas, o
+            sistema bloqueará a exclusão para preservar o histórico.
+          </p>
+          <div className="modal-acoes">
+            <button type="button" className="btn-secondary" onClick={() => setAlvoExclusao(null)} disabled={excluindo}>
+              Cancelar
+            </button>
+            <button type="button" className="btn-danger" onClick={() => void confirmarExclusao()} disabled={excluindo}>
+              {excluindo ? 'Excluindo...' : 'Excluir'}
+            </button>
           </div>
-        </div>
+        </Janela>
       ) : null}
     </div>
   );

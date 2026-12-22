@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { CampoSenha } from '@/components/CampoSenha';
 import { EstadoErro, SkeletonCards } from '@/components/Estados';
 import { chamarProxyCliente } from '@/lib/erros-api';
 
@@ -117,16 +118,16 @@ export default function ConfiguracoesPage() {
         </p>
       </div>
 
-      {erro ? <EstadoErro mensagem={erro} aoTentarNovamente={() => void carregar()} /> : null}
+      {erro ? <EstadoErro mensagem={erro} aoTentarNovamente={cfg ? undefined : () => void carregar()} /> : null}
       {sucesso ? (
         <div className="alert alert-ok" role="status">
           {sucesso}
         </div>
       ) : null}
 
-      {carregando || !cfg ? (
+      {carregando ? (
         <SkeletonCards quantidade={2} />
-      ) : (
+      ) : !cfg ? null : (
         <>
           <form onSubmit={salvarGerais} className="card" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
             <h2 style={{ margin: 0, fontSize: '1.2rem' }}>Parâmetros e rótulos</h2>
@@ -214,21 +215,20 @@ export default function ConfiguracoesPage() {
               Ação sensível: exige reautenticação e motivo auditado. Desativar não desbloqueia caçambas já bloqueadas.
             </p>
             <div className="form-grid">
+              <CampoSenha
+                id="senhaReauth"
+                rotulo="Sua senha"
+                autoComplete="current-password"
+                maxLength={72}
+                value={senhaReauth}
+                onChange={(e) => setSenhaReauth(e.target.value)}
+              />
               <div className="field">
-                <label htmlFor="senhaReauth">Sua senha atual</label>
-                <input
-                  id="senhaReauth"
-                  type="password"
-                  required
-                  value={senhaReauth}
-                  onChange={(e) => setSenhaReauth(e.target.value)}
-                />
-              </div>
-              <div className="field">
-                <label htmlFor="totpReauth">Código TOTP (se MFA ativo)</label>
+                <label htmlFor="totpReauth">Código de 6 dígitos do autenticador</label>
                 <input
                   id="totpReauth"
                   inputMode="numeric"
+                  autoComplete="one-time-code"
                   value={totpReauth}
                   onChange={(e) => setTotpReauth(e.target.value)}
                 />

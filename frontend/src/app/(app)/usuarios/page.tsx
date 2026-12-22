@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { CampoSenha } from '@/components/CampoSenha';
 import { EstadoErro, EstadoVazio, SkeletonTabela } from '@/components/Estados';
+import { Janela } from '@/components/Janela';
 import { MenuAcoesLinha } from '@/components/MenuAcoesLinha';
 import { chamarProxyCliente, formatarDataPtBr } from '@/lib/erros-api';
 import type { PerfilUsuario, Usuario } from '@/lib/tipos';
@@ -93,22 +94,13 @@ export default function UsuariosPage() {
   const [senhaAdmin, setSenhaAdmin] = useState('');
   const [codigoTotp, setCodigoTotp] = useState('');
 
-  const fecharAcao = useCallback(() => {
+  function fecharAcao() {
     setAcao(null);
     setErroAcao(null);
     setPedirSenha(false);
     setSenhaAdmin('');
     setCodigoTotp('');
-  }, []);
-
-  useEffect(() => {
-    if (!acao) return;
-    function aoTeclar(e: KeyboardEvent) {
-      if (e.key === 'Escape') fecharAcao();
-    }
-    document.addEventListener('keydown', aoTeclar);
-    return () => document.removeEventListener('keydown', aoTeclar);
-  }, [acao, fecharAcao]);
+  }
 
   useEffect(() => {
     // sem o id, a própria linha só fica sem o atalho para Meu perfil
@@ -244,7 +236,7 @@ export default function UsuariosPage() {
         </p>
       </div>
 
-      {erro ? <EstadoErro mensagem={erro} aoTentarNovamente={() => void carregar()} /> : null}
+      {erro ? <EstadoErro mensagem={erro} aoTentarNovamente={lista.length === 0 ? () => void carregar() : undefined} /> : null}
 
       {aviso ? (
         <div className="alert alert-ok" role="status">
@@ -330,7 +322,7 @@ export default function UsuariosPage() {
         </h2>
         {carregando ? (
           <SkeletonTabela linhas={4} />
-        ) : lista.length === 0 ? (
+        ) : lista.length === 0 && erro ? null : lista.length === 0 ? (
           <EstadoVazio
             titulo="Nenhum usuário cadastrado"
             descricao="Use o formulário acima para criar a primeira conta operacional da empresa."
@@ -401,17 +393,15 @@ export default function UsuariosPage() {
       </section>
 
       {acao ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="titulo-acao"
-          className="modal-backdrop"
-          onClick={(e) => {
-            if (e.target === e.currentTarget && !enviando) fecharAcao();
+        <Janela
+          rotulo={TEXTOS[acao.tipo].titulo}
+          larguraMaxima="440px"
+          aoFechar={() => {
+            if (!enviando) fecharAcao();
           }}
         >
-          <form className="card modal-card" style={{ maxWidth: '440px' }} onSubmit={confirmarAcao}>
-            <h2 id="titulo-acao" style={{ margin: 0, fontSize: '1.2rem' }}>
+          <form onSubmit={confirmarAcao} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <h2 style={{ margin: 0, fontSize: '1.2rem' }}>
               {TEXTOS[acao.tipo].titulo}
               {acao.tipo === 'criar' ? null : `: ${acao.usuario.nome}`}
             </h2>
@@ -447,7 +437,6 @@ export default function UsuariosPage() {
                       <label htmlFor="eNome">Nome</label>
                       <input
                         id="eNome"
-                        autoFocus
                         required
                         minLength={2}
                         maxLength={100}
@@ -491,7 +480,6 @@ export default function UsuariosPage() {
               <button
                 type="button"
                 className="btn-secondary"
-                autoFocus={acao.tipo !== 'editar' && !pedirSenha}
                 disabled={enviando}
                 onClick={fecharAcao}
               >
@@ -506,7 +494,7 @@ export default function UsuariosPage() {
               </button>
             </div>
           </form>
-        </div>
+        </Janela>
       ) : null}
     </div>
   );

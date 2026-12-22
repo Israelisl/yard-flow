@@ -4,7 +4,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { AlertaOperacao } from '@/components/Estados';
-import { podeExecutar } from './tipos';
+import { podeExecutar, podeExportar } from './tipos';
 
 function listarArquivos(dir: string): string[] {
   const saida: string[] = [];
@@ -56,5 +56,11 @@ describe('proteção contra XSS e controle de permissões na UI', () => {
     expect(podeExecutar('CONTROLE', 'ESTORNO')).toBe(true);
 
     expect(podeExecutar('ADMIN', 'ESTORNO')).toBe(true);
+
+    expect((['ADMIN', 'CONTROLE', 'LOGISTICA', 'AUDITOR'] as const).filter(podeExportar)).toEqual([
+      'ADMIN',
+      'CONTROLE',
+      'AUDITOR',
+    ]);
   });
 });

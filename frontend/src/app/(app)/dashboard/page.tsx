@@ -3,15 +3,17 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { AlertaOperacao, EstadoErro, EstadoVazio, SkeletonPainelQuadro, SkeletonTabela } from '@/components/Estados';
+import { Janela } from '@/components/Janela';
 import { MenuAcoesLinha } from '@/components/MenuAcoesLinha';
 import { calcularIndicadoresPainel, montarCelulasSituacaoPainel } from '@/lib/dashboard-indicadores';
 import { chamarProxyCliente, formatarDataPtBr, rotuloStatusCarga, rotuloTipoParceiro } from '@/lib/erros-api';
-import type {
-  EstoqueSubcontratadas,
-  ResumoDashboard,
-  TipoParceiro,
-  UnidadeExternaCadastro,
-  Usuario,
+import {
+  podeExecutar,
+  type EstoqueSubcontratadas,
+  type ResumoDashboard,
+  type TipoParceiro,
+  type UnidadeExternaCadastro,
+  type Usuario,
 } from '@/lib/tipos';
 import { VOCABULARIO } from '@/lib/vocabulario';
 
@@ -85,6 +87,9 @@ export default function DashboardPage() {
       setEstoque(rEstoque.dados);
       if (rParadas.ok) setParadas(rParadas.dados);
       if (rPendencias.ok) setPendencias(rPendencias.dados);
+      // o resto do painel continua útil, mas a parte que faltou não pode sumir calada
+      const falhaParcial = [rParadas, rPendencias].find((r) => !r.ok);
+      if (falhaParcial && !falhaParcial.ok) setErro(`Parte do painel não carregou. ${falhaParcial.mensagem}`);
       setCarregando(false);
     });
     return () => {
@@ -92,16 +97,8 @@ export default function DashboardPage() {
     };
   }, [versao]);
 
-  useEffect(() => {
-    if (!unidadeEditando) return;
-    function aoTeclar(e: KeyboardEvent) {
-      if (e.key === 'Escape') setUnidadeEditando(null);
-    }
-    document.addEventListener('keydown', aoTeclar);
-    return () => document.removeEventListener('keydown', aoTeclar);
-  }, [unidadeEditando]);
-
   const ehAdmin = usuario?.perfil === 'ADMIN';
+  const podeLancar = usuario ? podeExecutar(usuario.perfil, 'SAIDA_VAZIA') : false;
   const indicadores = resumo ? calcularIndicadoresPainel(resumo) : null;
   const celulasSituacao = indicadores ? montarCelulasSituacaoPainel(indicadores) : [];
   const segmentosBarra = celulasSituacao.filter((c) => c.valor > 0);
@@ -154,9 +151,11 @@ export default function DashboardPage() {
             Situação atual das caçambas no pátio e em {VOCABULARIO.unidadesExternasMin}.
           </p>
         </div>
-        <Link href="/movimentacoes" className="btn-primary">
-          Nova movimentação
-        </Link>
+        {podeLancar ? (
+          <Link href="/movimentacoes" className="btn-primary">
+            Nova movimentação
+          </Link>
+        ) : null}
       </div>
 
       {erro ? <EstadoErro mensagem={erro} aoTentarNovamente={recarregar} /> : null}
@@ -254,9 +253,11 @@ export default function DashboardPage() {
                 titulo={`Nenhuma caçamba em ${VOCABULARIO.unidadeExternaMin}`}
                 descricao="Todas as caçambas estão no pátio ou fora de operação no momento."
                 acao={
-                  <Link href="/movimentacoes" className="btn-secondary">
-                    Registrar saída vazia
-                  </Link>
+                  podeLancar ? (
+                    <Link href="/movimentacoes" className="btn-secondary">
+                      Registrar saída vazia
+                    </Link>
+                  ) : undefined
                 }
               />
             ) : (
@@ -345,68 +346,58 @@ export default function DashboardPage() {
       ) : null}
 
       {unidadeEditando ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={`Editar ${VOCABULARIO.unidadeExternaMin}`}
-          className="modal-backdrop"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setUnidadeEditando(null);
-          }}
-        >
-          <div className="card modal-card" style={{ maxWidth: '460px' }}>
-            <div className="modal-header">
-              <h2 style={{ margin: 0, fontSize: '1.25rem' }}>Editar {VOCABULARIO.unidadeExternaMin}</h2>
+        <Janela rotulo={`Editar ${VOCABULARIO.unidadeExternaMin}`} larguraMaxima="460px" aoFechar={() => setUnidadeEditando(null)}>
+          <div className="modal-header">
+            <h2 style={{ margin: 0, fontSize: '1.25rem' }}>Editar {VOCABULARIO.unidadeExternaMin}</h2>
+            <button type="button" className="btn-secondary" onClick={() => setUnidadeEditando(null)}>
+              Fechar
+            </button>
+          </div>
+          {erroUni ? (
+            <div className="alert alert-danger" role="alert" style={{ marginBottom: 0 }}>
+              {erroUni}
+            </div>
+          ) : null}
+          <form onSubmit={salvarUnidade} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            <div className="field">
+              <label htmlFor="dash-uni-nome">Nome</label>
+              <input
+                id="dash-uni-nome"
+                type="text"
+                required
+                maxLength={100}
+                value={uniNome}
+                onChange={(e) => setUniNome(e.target.value)}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="dash-uni-tipo">Classificação</label>
+              <select
+                id="dash-uni-tipo"
+                value={uniTipo}
+                onChange={(e) => setUniTipo(e.target.value as TipoParceiro)}
+              >
+                {TIPOS_PARCEIRO.map((tipo) => (
+                  <option key={tipo} value={tipo}>
+                    {rotuloTipoParceiro(tipo)}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}>
+              <input type="checkbox" checked={uniAtivo} onChange={(e) => setUniAtivo(e.target.checked)} />
+              <span>Registro ativo</span>
+            </label>
+            <div className="modal-acoes">
               <button type="button" className="btn-secondary" onClick={() => setUnidadeEditando(null)}>
-                Fechar
+                Cancelar
+              </button>
+              <button type="submit" className="btn-primary" disabled={salvandoUni}>
+                {salvandoUni ? 'Salvando...' : 'Salvar'}
               </button>
             </div>
-            {erroUni ? (
-              <div className="alert alert-danger" role="alert" style={{ marginBottom: 0 }}>
-                {erroUni}
-              </div>
-            ) : null}
-            <form onSubmit={salvarUnidade} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-              <div className="field">
-                <label htmlFor="dash-uni-nome">Nome</label>
-                <input
-                  id="dash-uni-nome"
-                  type="text"
-                  required
-                  maxLength={100}
-                  value={uniNome}
-                  onChange={(e) => setUniNome(e.target.value)}
-                />
-              </div>
-              <div className="field">
-                <label htmlFor="dash-uni-tipo">Classificação</label>
-                <select
-                  id="dash-uni-tipo"
-                  value={uniTipo}
-                  onChange={(e) => setUniTipo(e.target.value as TipoParceiro)}
-                >
-                  {TIPOS_PARCEIRO.map((tipo) => (
-                    <option key={tipo} value={tipo}>
-                      {rotuloTipoParceiro(tipo)}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}>
-                <input type="checkbox" checked={uniAtivo} onChange={(e) => setUniAtivo(e.target.checked)} />
-                <span>Registro ativo</span>
-              </label>
-              <div className="modal-acoes">
-                <button type="button" className="btn-secondary" onClick={() => setUnidadeEditando(null)}>
-                  Cancelar
-                </button>
-                <button type="submit" className="btn-primary" disabled={salvandoUni}>
-                  {salvandoUni ? 'Salvando...' : 'Salvar'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+          </form>
+        </Janela>
       ) : null}
     </div>
   );
