@@ -28,3 +28,7 @@ it.each([
   };
   expect(contraste(cor(regra[1]), cor(regra[2]))).toBeGreaterThanOrEqual(4.5);
 });
+
+it('botões e campos usam a fonte da página, não a do navegador', () => {
+  expect(css).toMatch(/^button,\s*input,\s*select,\s*textarea \{\s*font: inherit;/m);
+});
