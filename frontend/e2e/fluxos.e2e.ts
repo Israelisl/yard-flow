@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import type { PerfilUsuario } from '../src/lib/tipos';
 
-const BACKEND = resolve(import.meta.dirname, '../../backend');
+const BACKEND = resolve(__dirname, '../../backend');
 const SENHA = 'senha-definitiva-e2e';
 
 function criarUsuario(perfil: PerfilUsuario) {

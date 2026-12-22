@@ -5,7 +5,7 @@ import { defineConfig, devices } from '@playwright/test';
 const PORTA_API = 3100;
 const PORTA_WEB = 3101;
 const ORIGEM_WEB = `http://localhost:${PORTA_WEB}`;
-const BACKEND = resolve(import.meta.dirname, '../backend');
+const BACKEND = resolve(__dirname, '../backend');
 
 /** Mesmo servidor do DATABASE_URL_TEST, em banco próprio: os testes de integração apagam o deles. */
 function urlDoBancoE2e(): string {
