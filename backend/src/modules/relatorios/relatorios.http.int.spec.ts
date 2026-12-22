@@ -1,5 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { auditoria } from '../../db/schema';
 import { criarAppDeTeste } from '../../test-utils/app-teste';
 import { abrirBancoDeTeste } from '../../test-utils/banco-teste';
 import { criarCenario, EMAIL_DE_TESTE, EMPRESA_DE_TESTE, SENHA_DE_TESTE } from '../../test-utils/cenario';
@@ -78,6 +80,13 @@ describe('API de relatórios Excel (HTTP, banco de testes)', () => {
         .subarray(0, 4)
         .toString('hex'),
     ).toBe('504b0304');
+
+    const trilha = await banco.db.select().from(auditoria).where(eq(auditoria.acao, 'RELATORIO_EXPORTADO'));
+    expect(trilha.map((t) => t.alvoId).sort()).toEqual(['cacambas', 'movimentacoes']);
+    expect(trilha.find((t) => t.alvoId === 'movimentacoes')).toMatchObject({
+      autorUsuarioId: c.usuario.id,
+      estadoNovo: { linhas: 2, filtros: { de: '2026-01-01', ate: '2099-12-31' } },
+    });
 
     // dispara mais requisições até atingir o limite de 10/min -> 429
     let atingiu429 = false;

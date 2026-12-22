@@ -2,6 +2,7 @@ import { Injectable, UnprocessableEntityException } from '@nestjs/common';
 import { erroNegocio } from '../../common/cadastro/erro-negocio';
 import { configuracoesEmpresa } from '../../db/schema';
 import { TenantDbService } from '../../db/tenant-db.service';
+import { AuditoriaService } from '../auditoria/auditoria.service';
 import type { UsuarioAutenticado } from '../auth/auth.types';
 import { CacambasService } from '../cacambas/cacambas.service';
 import { ListarCacambasQuery } from '../cacambas/dto/listar-cacambas.query';
@@ -19,7 +20,21 @@ export class RelatoriosService {
     private readonly dashboardService: DashboardService,
     private readonly movimentacoesService: MovimentacoesService,
     private readonly motoristaMascara: MotoristaMascaraService,
+    private readonly auditoria: AuditoriaService,
   ) {}
+
+  /** Saída de dados em massa deixa rastro: sem o registro, a planilha não é entregue. */
+  private async auditarExportacao(usuario: UsuarioAutenticado, relatorio: string, filtros: object, linhas: number) {
+    await this.auditoria.registrar({
+      tenantId: usuario.tenantId,
+      autorUsuarioId: usuario.id,
+      autorTipo: 'USUARIO',
+      acao: 'RELATORIO_EXPORTADO',
+      alvoTipo: 'relatorios',
+      alvoId: relatorio,
+      estadoNovo: { linhas, filtros },
+    });
+  }
 
   private async obterLimiteLinhas(tenantId: string): Promise<number> {
     const [cfg] = await this.db.emTransacao(
@@ -55,6 +70,7 @@ export class RelatoriosService {
       c.materialAtual?.nome ?? '',
       Number(c.taraPadraoKg),
     ]);
+    await this.auditarExportacao(usuario, 'cacambas', filtro, linhas.length);
     return gerarXlsxEmMemoria(
       'Cacambas',
       ['Número', 'Tipo', 'Perfil', 'Situação', 'Bloqueada', 'Local', 'Subcontratada', 'Material', 'Tara (kg)'],
@@ -76,6 +92,7 @@ export class RelatoriosService {
     }
     this.verificarTetoLinhas(linhas.length, limite);
 
+    await this.auditarExportacao(usuario, 'estoque-subcontratadas', { proprietarioId }, linhas.length);
     return gerarXlsxEmMemoria(
       'Estoque Subcontratadas',
       ['Subcontratada', 'Material', 'Quantidade', 'Caçambas'],
@@ -110,6 +127,7 @@ export class RelatoriosService {
       m.justificativa ?? '',
       m.observacao ?? '',
     ]);
+    await this.auditarExportacao(usuario, 'movimentacoes', filtro, linhas.length);
     return gerarXlsxEmMemoria(
       'Movimentacoes',
       [
