@@ -27,11 +27,27 @@ function escaparRegex(texto: string): string {
   return texto.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+const PRIMEIRA_PALAVRA_SEM_NOME = new Set(['motorista', 'sem', 'nao', 'dona']);
+
+/** Nomes completos mais o primeiro nome de cada um, que é como a observação costuma citar a pessoa. */
+function comPrimeirosNomes(pseudonimos: ReadonlyMap<string, string>): Map<string, string> {
+  const mapa = new Map(pseudonimos);
+  for (const [chave, pseudonimo] of pseudonimos) {
+    const [primeiro, ...resto] = chave.split(' ');
+    if (resto.length === 0 || primeiro.length < 3 || PRIMEIRA_PALAVRA_SEM_NOME.has(primeiro)) continue;
+    if (pseudonimos.has(primeiro)) continue;
+    // dois motoristas com o mesmo primeiro nome: não dá para saber qual é
+    mapa.set(primeiro, mapa.has(primeiro) ? 'Motorista' : pseudonimo);
+  }
+  return mapa;
+}
+
 /**
  * Mascara, em textos livres (justificativa e observacao), os nomes reais do mapa chave normalizada → pseudônimo,
- * ignorando acentos e maiúsculas/minúsculas.
+ * inclusive quando só o primeiro nome aparece, ignorando acentos e maiúsculas/minúsculas.
  */
-export function criarMascaradorDeNomes(pseudonimos: ReadonlyMap<string, string>) {
+export function criarMascaradorDeNomes(pseudonimosCompletos: ReadonlyMap<string, string>) {
+  const pseudonimos = comPrimeirosNomes(pseudonimosCompletos);
   // nome mais longo primeiro: "Joao Silva" não pode virar "Motorista 001 Silva"
   const nomes = [...pseudonimos.keys()].filter(Boolean).sort((a, b) => b.length - a.length);
   const regex = new RegExp(

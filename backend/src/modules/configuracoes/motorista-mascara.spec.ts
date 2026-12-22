@@ -23,4 +23,17 @@ describe('motorista-mascara helpers', () => {
     expect(mascarar(null)).toBeNull();
     expect(criarMascaradorDeNomes(new Map())('Texto livre')).toBe('Texto livre');
   });
+
+  it('mascara também o primeiro nome sozinho, sem apontar a pessoa quando há dois iguais', () => {
+    const mascarar = criarMascaradorDeNomes(
+      new Map([
+        ['carlos ferro', 'Motorista 001'],
+        ['pedro alves', 'Motorista 002'],
+        ['pedro souza', 'Motorista 003'],
+        ['motorista reserva', 'Motorista 004'],
+      ]),
+    );
+    expect(mascarar('Carlos atrasou, Pedro cobriu')).toBe('Motorista 001 atrasou, Motorista cobriu');
+    expect(mascarar('Carga de ferro; o motorista esperou')).toBe('Carga de ferro; o motorista esperou');
+  });
 });
