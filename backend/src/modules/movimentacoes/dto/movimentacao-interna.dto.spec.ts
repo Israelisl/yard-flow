@@ -69,6 +69,21 @@ describe('MovimentacaoInternaDto', () => {
       const { erros } = await validar({ ...minimo, localDestinoId: valor });
       expect(erros.join(' ')).toContain('localDestinoId');
     });
+
+    it('aceita materialId inteiro válido ou omitido/nulo', async () => {
+      expect((await validar({ ...minimo, materialId: 3 })).erros).toEqual([]);
+      expect((await validar({ ...minimo, materialId: null })).erros).toEqual([]);
+    });
+
+    it.each([
+      ['texto', '1'],
+      ['zero', 0],
+      ['negativo', -1],
+      ['decimal', 1.5],
+    ])('recusa materialId %s', async (_nome, valor) => {
+      const { erros } = await validar({ ...minimo, materialId: valor });
+      expect(erros.join(' ')).toContain('materialId');
+    });
   });
 
   describe('campos que o cliente não pode mandar (anti mass-assignment)', () => {
@@ -78,7 +93,6 @@ describe('MovimentacaoInternaDto', () => {
       ['bloqueada', false],
       ['pesoBrutoKg', 5000],
       ['taraKg', 2400],
-      ['materialId', 1],
       ['localOrigemId', 1],
       ['tipoOperacao', 'MOVIMENTACAO_INTERNA'],
     ])('recusa %s', async (campo, valor) => {

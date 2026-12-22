@@ -5,9 +5,21 @@ import type { FuncaoLocal, StatusCarga } from './tipos';
 
 const agora = new Date('2026-11-02T12:00:00Z');
 
+const materialValido = (
+  mudancas: Partial<NonNullable<EntradaMovimentacaoInterna['material']>> = {},
+): NonNullable<EntradaMovimentacaoInterna['material']> => ({
+  nome: 'Material 1',
+  ativo: true,
+  permitePoli: true,
+  compradora: { nome: 'Compradora A', ativo: true, transportadoraId: 1 },
+  ...mudancas,
+});
+
 const entrada = (mudancas: Partial<EntradaMovimentacaoInterna> = {}): EntradaMovimentacaoInterna => ({
   cacamba: {
     numero: 'R001',
+    tipoRecipiente: 'ROLL_ON_RETA',
+    proprietarioId: 1,
     statusCarga: 'VAZIA',
     localAtualId: 1,
     subcontratadaAtual: null,
@@ -18,6 +30,7 @@ const entrada = (mudancas: Partial<EntradaMovimentacaoInterna> = {}): EntradaMov
     funcao: 'MISTO',
     ativo: true,
   },
+  material: null,
   agora,
   dataHora: agora,
   dataUltimaMovimentacao: null,
@@ -36,11 +49,132 @@ describe('validarMovimentacaoInterna', () => {
     ])('aceita %s indo para %s', (statusCarga, funcao) => {
       const violacao = validarMovimentacaoInterna(
         entrada({
-          cacamba: { numero: 'R001', statusCarga, localAtualId: 1, subcontratadaAtual: null },
+          cacamba: {
+            numero: 'R001',
+            tipoRecipiente: 'ROLL_ON_RETA',
+            proprietarioId: 1,
+            statusCarga,
+            localAtualId: 1,
+            subcontratadaAtual: null,
+          },
           localDestino: { id: 2, nome: 'Destino', funcao, ativo: true },
         }),
       );
       expect(violacao).toBeNull();
+    });
+  });
+
+  describe('vazia para baia de fixas (material obrigatório)', () => {
+    it('aceita vazia roll-on indo para fixas com material válido', () => {
+      const violacao = validarMovimentacaoInterna(
+        entrada({
+          localDestino: { id: 3, nome: 'Baia Fixas', funcao: 'FIXAS', ativo: true },
+          material: materialValido({ permitePoli: false }),
+        }),
+      );
+      expect(violacao).toBeNull();
+    });
+
+    it('aceita vazia poli indo para fixas quando material permite poli', () => {
+      const violacao = validarMovimentacaoInterna(
+        entrada({
+          cacamba: {
+            numero: 'P001',
+            tipoRecipiente: 'POLI_CONVENCIONAL',
+            proprietarioId: 1,
+            statusCarga: 'VAZIA',
+            localAtualId: 1,
+            subcontratadaAtual: null,
+          },
+          localDestino: { id: 3, nome: 'Baia Fixas', funcao: 'FIXAS', ativo: true },
+          material: materialValido({ permitePoli: true }),
+        }),
+      );
+      expect(violacao).toBeNull();
+    });
+
+    it('recusa vazia indo para fixas sem material', () => {
+      const violacao = validarMovimentacaoInterna(
+        entrada({
+          localDestino: { id: 3, nome: 'Baia Fixas', funcao: 'FIXAS', ativo: true },
+          material: null,
+        }),
+      );
+      expect(violacao).toMatchObject({ tipo: 'REGRA', codigo: 'MATERIAL_OBRIGATORIO' });
+    });
+
+    it('recusa material inativo, compradora inativa, outro proprietário ou só roll-on em poli', () => {
+      expect(
+        validarMovimentacaoInterna(
+          entrada({
+            localDestino: { id: 3, nome: 'Baia Fixas', funcao: 'FIXAS', ativo: true },
+            material: materialValido({ ativo: false }),
+          }),
+        ),
+      ).toMatchObject({ tipo: 'REGRA', codigo: 'MATERIAL_INATIVO' });
+
+      expect(
+        validarMovimentacaoInterna(
+          entrada({
+            localDestino: { id: 3, nome: 'Baia Fixas', funcao: 'FIXAS', ativo: true },
+            material: materialValido({ compradora: { nome: 'Compradora A', ativo: false, transportadoraId: 1 } }),
+          }),
+        ),
+      ).toMatchObject({ tipo: 'REGRA', codigo: 'COMPRADORA_INATIVA' });
+
+      expect(
+        validarMovimentacaoInterna(
+          entrada({
+            localDestino: { id: 3, nome: 'Baia Fixas', funcao: 'FIXAS', ativo: true },
+            material: materialValido({ compradora: { nome: 'Compradora B', ativo: true, transportadoraId: 2 } }),
+          }),
+        ),
+      ).toMatchObject({ tipo: 'REGRA', codigo: 'MATERIAL_DE_OUTRO_PROPRIETARIO' });
+
+      expect(
+        validarMovimentacaoInterna(
+          entrada({
+            cacamba: {
+              numero: 'P001',
+              tipoRecipiente: 'POLI_CONVENCIONAL',
+              proprietarioId: 1,
+              statusCarga: 'VAZIA',
+              localAtualId: 1,
+              subcontratadaAtual: null,
+            },
+            localDestino: { id: 3, nome: 'Baia Fixas', funcao: 'FIXAS', ativo: true },
+            material: materialValido({ permitePoli: false }),
+          }),
+        ),
+      ).toMatchObject({ tipo: 'REGRA', codigo: 'MATERIAL_SO_ROLL_ON' });
+    });
+
+    it('recusa informar material quando não é vazia indo para fixas', () => {
+      expect(
+        validarMovimentacaoInterna(
+          entrada({
+            localDestino: { id: 2, nome: 'Pátio Misto', funcao: 'MISTO', ativo: true },
+            material: materialValido(),
+          }),
+        ),
+      ).toMatchObject({ tipo: 'REGRA', codigo: 'MATERIAL_NAO_PERMITIDO' });
+
+      expect(
+        validarMovimentacaoInterna(
+          entrada({
+            cacamba: {
+              numero: 'R001',
+              tipoRecipiente: 'ROLL_ON_RETA',
+              proprietarioId: 1,
+              statusCarga: 'EM_ENCHIMENTO',
+              localAtualId: 1,
+              subcontratadaAtual: null,
+            },
+            localDestino: { id: 3, nome: 'Baia Fixas', funcao: 'FIXAS', ativo: true },
+            material: materialValido(),
+          }),
+        ),
+      ).toMatchObject({ tipo: 'REGRA', codigo: 'MATERIAL_NAO_PERMITIDO' });
     });
   });
 
@@ -50,6 +184,8 @@ describe('validarMovimentacaoInterna', () => {
         entrada({
           cacamba: {
             numero: 'R010',
+            tipoRecipiente: 'ROLL_ON_RETA',
+            proprietarioId: 1,
             statusCarga: 'EM_ENCHIMENTO',
             localAtualId: null,
             subcontratadaAtual: { nome: 'Subcontratada 1' },
@@ -62,7 +198,14 @@ describe('validarMovimentacaoInterna', () => {
     it('recusa caçamba coletada', () => {
       const violacao = validarMovimentacaoInterna(
         entrada({
-          cacamba: { numero: 'R030', statusCarga: 'COLETADA', localAtualId: 5, subcontratadaAtual: null },
+          cacamba: {
+            numero: 'R030',
+            tipoRecipiente: 'ROLL_ON_RETA',
+            proprietarioId: 1,
+            statusCarga: 'COLETADA',
+            localAtualId: 5,
+            subcontratadaAtual: null,
+          },
         }),
       );
       expect(violacao).toMatchObject({ tipo: 'ESTADO', codigo: 'CACAMBA_COLETADA' });
@@ -71,7 +214,14 @@ describe('validarMovimentacaoInterna', () => {
     it('recusa caçamba sem local no pátio', () => {
       const violacao = validarMovimentacaoInterna(
         entrada({
-          cacamba: { numero: 'R001', statusCarga: 'VAZIA', localAtualId: null, subcontratadaAtual: null },
+          cacamba: {
+            numero: 'R001',
+            tipoRecipiente: 'ROLL_ON_RETA',
+            proprietarioId: 1,
+            statusCarga: 'VAZIA',
+            localAtualId: null,
+            subcontratadaAtual: null,
+          },
         }),
       );
       expect(violacao).toMatchObject({ tipo: 'ESTADO', codigo: 'CACAMBA_SEM_LOCAL' });
@@ -95,7 +245,6 @@ describe('validarMovimentacaoInterna', () => {
 
     it.each<[StatusCarga, FuncaoLocal]>([
       ['VAZIA', 'CHEIAS_VENDA'],
-      ['VAZIA', 'FIXAS'],
       ['VAZIA', 'FORA_OPERACAO'],
       ['CHEIA_P_VENDA', 'VAZIAS_GIRO'],
       ['CHEIA_P_VENDA', 'FIXAS'],
@@ -106,7 +255,14 @@ describe('validarMovimentacaoInterna', () => {
     ])('recusa %s indo para %s', (statusCarga, funcao) => {
       const violacao = validarMovimentacaoInterna(
         entrada({
-          cacamba: { numero: 'R001', statusCarga, localAtualId: 1, subcontratadaAtual: null },
+          cacamba: {
+            numero: 'R001',
+            tipoRecipiente: 'ROLL_ON_RETA',
+            proprietarioId: 1,
+            statusCarga,
+            localAtualId: 1,
+            subcontratadaAtual: null,
+          },
           localDestino: { id: 2, nome: 'Destino', funcao, ativo: true },
         }),
       );

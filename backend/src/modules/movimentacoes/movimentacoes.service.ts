@@ -565,11 +565,17 @@ export class MovimentacoesService {
       const cacamba = await this.buscarCacambaComTrava(tx, dto.cacambaId);
       const localDestino = (await this.buscarLocalInformado(tx, dto.localDestinoId))!;
       const subcontratadaAtual = await this.buscarSubcontratadaAtual(tx, cacamba.subcontratadaId);
+      const material = dto.materialId !== undefined ? await this.buscarMaterial(tx, dto.materialId) : null;
+      if (dto.materialId !== undefined && !material) {
+        throw referenciaInvalida('MATERIAL_NAO_ENCONTRADO', `Material ${dto.materialId} não encontrado.`);
+      }
       const ultima = await this.buscarUltimaMovimentacao(tx, cacamba.id);
 
       const violacao = validarMovimentacaoInterna({
         cacamba: {
           numero: cacamba.numero,
+          tipoRecipiente: cacamba.tipoRecipiente,
+          proprietarioId: cacamba.proprietarioId,
           statusCarga: cacamba.statusCarga,
           localAtualId: cacamba.localId,
           subcontratadaAtual,
@@ -580,11 +586,14 @@ export class MovimentacoesService {
           funcao: localDestino.funcao,
           ativo: localDestino.ativo,
         },
+        material,
         agora,
         dataHora,
         dataUltimaMovimentacao: ultima,
       });
       if (violacao) throw excecaoDaViolacao(violacao);
+
+      const iniciandoEnchimentoInterno = cacamba.statusCarga === 'VAZIA' && localDestino.funcao === 'FIXAS';
 
       const [criada] = await tx
         .insert(movimentacoes)
@@ -595,7 +604,7 @@ export class MovimentacoesService {
           cacambaId: cacamba.id,
           localOrigemId: cacamba.localId,
           localDestinoId: localDestino.id,
-          materialId: cacamba.materialAtualId,
+          materialId: iniciandoEnchimentoInterno ? material!.id : cacamba.materialAtualId,
           usuarioId,
           motorista: dto.motorista ?? null,
           taraKg: cacamba.taraPadraoKg,
@@ -604,7 +613,10 @@ export class MovimentacoesService {
         })
         .returning({ id: movimentacoes.id });
 
-      await this.atualizarCacamba(tx, cacamba.id, dataHora, { localId: localDestino.id });
+      await this.atualizarCacamba(tx, cacamba.id, dataHora, {
+        localId: localDestino.id,
+        ...(iniciandoEnchimentoInterno ? { statusCarga: 'EM_ENCHIMENTO', materialAtualId: material!.id } : {}),
+      });
 
       return criada.id;
     });

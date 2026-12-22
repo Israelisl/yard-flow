@@ -2,6 +2,7 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { IsISO8601, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
 import { IdObrigatorio } from '../../../common/decorators/id-obrigatorio.decorator';
+import { IdOpcionalNoCorpo } from '../../../common/decorators/id-opcional-no-corpo.decorator';
 import { aparar, TEM_FUSO } from '../../../common/dto/entrada';
 
 export class MovimentacaoInternaDto {
@@ -10,6 +11,9 @@ export class MovimentacaoInternaDto {
 
   @IdObrigatorio('Id do local de destino no pátio')
   localDestinoId: number;
+
+  @IdOpcionalNoCorpo('Id do material (obrigatório quando caçamba vazia vai para baia de fixas no pátio)')
+  materialId?: number;
 
   @ApiPropertyOptional({ example: 'José da Silva', maxLength: 100 })
   @IsOptional()
