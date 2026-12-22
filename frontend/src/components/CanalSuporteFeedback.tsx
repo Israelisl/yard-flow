@@ -63,14 +63,14 @@ export function CanalSuporteFeedback({ perfil }: { perfil: PerfilUsuario }) {
           setAberto(true);
         }}
       >
-        {ehAdmin ? 'Falar com suporte' : 'Enviar feedback'}
+        {ehAdmin ? 'Relatar um problema' : 'Enviar feedback'}
       </button>
 
       {aberto && (
         <div
           role="dialog"
           aria-modal="true"
-          aria-label={ehAdmin ? 'Falar com suporte' : 'Enviar feedback'}
+          aria-label={ehAdmin ? 'Relatar um problema' : 'Enviar feedback'}
           onClick={(e) => {
             if (e.target === e.currentTarget) setAberto(false);
           }}
@@ -87,7 +87,7 @@ export function CanalSuporteFeedback({ perfil }: { perfil: PerfilUsuario }) {
         >
           <div className="card" style={{ width: '100%', maxWidth: '480px', padding: '24px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-              <h2 style={{ margin: 0, fontSize: '1.25rem' }}>{ehAdmin ? 'Falar com suporte' : 'Enviar feedback'}</h2>
+              <h2 style={{ margin: 0, fontSize: '1.25rem' }}>{ehAdmin ? 'Relatar um problema' : 'Enviar feedback'}</h2>
               <button type="button" className="btn-secondary" onClick={() => setAberto(false)}>
                 Fechar
               </button>

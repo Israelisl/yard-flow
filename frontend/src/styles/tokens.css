@@ -15,6 +15,9 @@
   --accent: #b83b0a;
   --accent-hover: #962f07;
   --accent-contrast: #ffffff;
+  --btn-primary-bg: #16181a;
+  --btn-primary-hover: #2c3035;
+  --btn-primary-text: #ffffff;
 
   --ok: #156e34;
   --ok-bg: #eaf6ee;
@@ -54,6 +57,9 @@
     --accent: #f97316;
     --accent-hover: #fb923c;
     --accent-contrast: #0f1114;
+    --btn-primary-bg: #edece8;
+    --btn-primary-hover: #ffffff;
+    --btn-primary-text: #0f1114;
 
     --ok: #4ade80;
     --ok-bg: #12281a;
@@ -82,6 +88,9 @@
   --accent: #f97316;
   --accent-hover: #fb923c;
   --accent-contrast: #0f1114;
+  --btn-primary-bg: #edece8;
+  --btn-primary-hover: #ffffff;
+  --btn-primary-text: #0f1114;
 
   --ok: #4ade80;
   --ok-bg: #12281a;
@@ -258,14 +267,14 @@ h2 {
 }
 
 .btn-primary {
-  background: var(--accent);
-  color: var(--accent-contrast);
-  border: 1px solid var(--accent);
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
+  border: 1px solid var(--btn-primary-bg);
 }
 
 .btn-primary:hover {
-  background: var(--accent-hover);
-  border-color: var(--accent-hover);
+  background: var(--btn-primary-hover);
+  border-color: var(--btn-primary-hover);
 }
 
 .btn-secondary {
@@ -351,13 +360,13 @@ h2 {
 }
 
 .theme-btn-ativo {
-  background: var(--accent);
-  color: var(--accent-contrast);
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
 }
 
 .theme-btn-ativo:hover {
-  background: var(--accent-hover);
-  color: var(--accent-contrast);
+  background: var(--btn-primary-hover);
+  color: var(--btn-primary-text);
 }
 
 .theme-toggle-compacto {
@@ -580,6 +589,17 @@ h2 {
 
 .hero-btn-ghost:hover {
   background: rgba(15, 17, 20, 0.72);
+  border-color: #ffffff;
+}
+
+.hero-full .btn-primary {
+  background: #f4f2ec;
+  color: #16181a;
+  border-color: #f4f2ec;
+}
+
+.hero-full .btn-primary:hover {
+  background: #ffffff;
   border-color: #ffffff;
 }
 

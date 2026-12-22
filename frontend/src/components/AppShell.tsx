@@ -164,9 +164,14 @@ export function AppShell({ usuario, children }: { usuario: Usuario; children?: R
         }}
       >
         <span className="mono" style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-          YARD FLOW · Canal de suporte e feedback
+          YARD FLOW
         </span>
-        <CanalSuporteFeedback perfil={usuario.perfil} />
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+          <span className="mono" style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+            Canal de suporte e feedback
+          </span>
+          <CanalSuporteFeedback perfil={usuario.perfil} />
+        </div>
       </footer>
     </div>
   );
