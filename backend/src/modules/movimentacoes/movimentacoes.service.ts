@@ -16,6 +16,7 @@ import {
   type EstadoAnteriorCacamba,
 } from '../../db/schema';
 import { TenantDbService, type Transacao } from '../../db/tenant-db.service';
+import { AuditoriaService } from '../auditoria/auditoria.service';
 import { CacambasService } from '../cacambas/cacambas.service';
 import { SheetsMirrorService } from '../integracoes/sheets/sheets-mirror.service';
 import { CorrecaoNfDto } from './dto/correcao-nf.dto';
@@ -58,6 +59,7 @@ export class MovimentacoesService {
     private readonly tenantDb: TenantDbService,
     private readonly cacambasService: CacambasService,
     private readonly config: ConfigService,
+    private readonly auditoria: AuditoriaService,
     @Optional() private readonly sheetsMirror?: SheetsMirrorService,
   ) {}
 
@@ -660,6 +662,20 @@ export class MovimentacoesService {
           nfPreenchidaEm: agora,
         })
         .where(eq(movimentacoes.id, mov.id));
+
+      await this.auditoria.registrar(
+        {
+          tenantId: mov.tenantId,
+          autorUsuarioId: usuarioId,
+          autorTipo: 'USUARIO',
+          acao: 'NF_VENDA_PREENCHIDA',
+          alvoTipo: 'movimentacoes',
+          alvoId: mov.id,
+          estadoAnterior: { numeroNf: null },
+          estadoNovo: { numeroNf: dto.numeroNf },
+        },
+        tx,
+      );
     });
 
     const movimentacao = await this.buscarPorId(movimentacaoId);

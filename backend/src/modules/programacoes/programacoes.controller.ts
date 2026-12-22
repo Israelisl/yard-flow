@@ -61,7 +61,7 @@ export class ProgramacoesController {
   @ApiOkResponse({ type: ProgramacaoResponseDto })
   @ApiNotFoundResponse({ description: 'Programação não encontrada (PROGRAMACAO_NAO_ENCONTRADA)' })
   @ApiConflictResponse({ description: 'Programação já concluída ou cancelada (PROGRAMACAO_NAO_ESTA_AGENDADA)' })
-  cancelar(@Param() { id }: IdParam) {
-    return this.service.cancelar(id);
+  cancelar(@Param() { id }: IdParam, @CurrentUser() usuario: UsuarioAutenticado) {
+    return this.service.cancelar(id, usuario.id);
   }
 }

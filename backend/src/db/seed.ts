@@ -131,12 +131,14 @@ async function aplicarHistorico(
 
   // os serviços abrem savepoints dentro da transação do seed
   const tenantDb = new TenantDbService(tx);
+  const auditoria = new AuditoriaService(tenantDb);
   const movs = new MovimentacoesService(
     tenantDb,
-    new CacambasService(tenantDb, new AuditoriaService(tenantDb)),
+    new CacambasService(tenantDb, auditoria),
     new ConfigService({ TOLERANCIA_PESO_PERCENT: 4 }),
+    auditoria,
   );
-  const programacoes = new ProgramacoesService(tenantDb);
+  const programacoes = new ProgramacoesService(tenantDb, auditoria);
   const ultimaMov = new Map<number, string>();
   const ultimaProgramacao = new Map<number, number>();
   const instante = (dias: number) => new Date(agora.getTime() - dias * 24 * 60 * 60 * 1000);
@@ -234,7 +236,7 @@ async function aplicarHistorico(
       }
       case 'CANCELAR_COLETA': {
         const id = ultimaProgramacao.get(cacambaId)!;
-        await programacoes.cancelar(id);
+        await programacoes.cancelar(id, usuarioId);
         await tx.update(programacoesColeta).set({ atualizadoEm: quando }).where(eq(programacoesColeta.id, id));
         return null;
       }

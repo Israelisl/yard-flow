@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { cacambas } from '../../db/schema';
 import { abrirBancoDeTeste } from '../../test-utils/banco-teste';
 import { Cenario, criarCenario } from '../../test-utils/cenario';
+import { AuditoriaService } from '../auditoria/auditoria.service';
 import { criarMovimentacoesService, criarTenantDbDeTeste } from '../../test-utils/servicos';
 import { MovimentacoesService } from '../movimentacoes/movimentacoes.service';
 import { ProgramacoesService } from './programacoes.service';
@@ -31,7 +32,8 @@ describe('ProgramacoesService — programação diária de coletas (banco de tes
 
   beforeAll(async () => {
     banco = await abrirBancoDeTeste();
-    service = new ProgramacoesService(criarTenantDbDeTeste(banco.db));
+    const tenantDb = criarTenantDbDeTeste(banco.db);
+    service = new ProgramacoesService(tenantDb, new AuditoriaService(tenantDb));
     movimentacoesService = criarMovimentacoesService(banco.db);
   });
   beforeEach(async () => {
@@ -118,7 +120,7 @@ describe('ProgramacoesService — programação diária de coletas (banco de tes
       { cacambaId: c.cacambas.cheia.id, compradoraId: c.compradoras.A.id, dataPrevista: '2026-12-20' },
       c.usuario.id,
     );
-    const cancelada = await service.cancelar(primeira.id);
+    const cancelada = await service.cancelar(primeira.id, c.usuario.id);
     expect(cancelada.status).toBe('CANCELADA');
 
     const segunda = await service.criar(
