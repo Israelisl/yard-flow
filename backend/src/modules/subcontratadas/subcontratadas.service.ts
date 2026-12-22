@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { and, asc, eq } from 'drizzle-orm';
 import { UNIDADE_EXTERNA } from '../../common/cadastro/entidades';
+import { erroNegocio } from '../../common/cadastro/erro-negocio';
 import {
   ehNomeDuplicadoNoBanco,
   ehViolacaoFkNoBanco,
@@ -9,7 +10,7 @@ import {
   registroEmUso,
   semAlteracaoCadastro,
 } from '../../common/cadastro/persistencia';
-import { subcontratadas } from '../../db/schema';
+import { cacambas, subcontratadas } from '../../db/schema';
 import { obterTenantAtual, TenantDbService } from '../../db/tenant-db.service';
 import { AuditoriaService } from '../auditoria/auditoria.service';
 import type { AtualizarSubcontratadaDto, CriarSubcontratadaDto } from './dto/subcontratada-mutacao.dto';
@@ -99,6 +100,21 @@ export class SubcontratadasService {
             id,
           );
           if (existente) throw nomeDuplicado(UNIDADE_EXTERNA, existente.nome);
+        }
+
+        if (dto.ativo === false && atual.ativo) {
+          const [ocupante] = await tx
+            .select({ numero: cacambas.numero })
+            .from(cacambas)
+            .where(eq(cacambas.subcontratadaId, id))
+            .limit(1);
+          if (ocupante) {
+            throw erroNegocio(
+              409,
+              'UNIDADE_EXTERNA_EM_USO',
+              `A unidade externa ${atual.nome} tem caçamba (${ocupante.numero}) e não pode ser desativada: registre o retorno antes.`,
+            );
+          }
         }
 
         const [atualizada] = await tx

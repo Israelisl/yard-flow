@@ -137,7 +137,11 @@ export class MovimentacoesService {
     const movimentacaoId = await this.tenantDb.emTransacao(async (tx) => {
       const cacamba = await this.buscarCacambaComTrava(tx, dto.cacambaId);
 
-      const [subcontratada] = await tx.select().from(subcontratadas).where(eq(subcontratadas.id, dto.subcontratadaId));
+      const [subcontratada] = await tx
+        .select()
+        .from(subcontratadas)
+        .where(eq(subcontratadas.id, dto.subcontratadaId))
+        .for('share');
       if (!subcontratada) {
         throw referenciaInvalida(
           'SUBCONTRATADA_NAO_ENCONTRADA',
@@ -890,7 +894,8 @@ export class MovimentacoesService {
 
   private async buscarLocalInformado(tx: Transacao, localDestinoId: number | null | undefined) {
     if (localDestinoId == null) return null;
-    const [local] = await tx.select().from(locais).where(eq(locais.id, localDestinoId));
+    // a trava faz a desativação do local esperar o lançamento, e o lançamento enxergar a desativação
+    const [local] = await tx.select().from(locais).where(eq(locais.id, localDestinoId)).for('share');
     if (!local) {
       throw referenciaInvalida('LOCAL_NAO_ENCONTRADO', `Local ${localDestinoId} não encontrado.`);
     }
@@ -901,7 +906,8 @@ export class MovimentacoesService {
     return tx
       .select()
       .from(locais)
-      .where(and(eq(locais.funcao, funcao), eq(locais.ativo, true)));
+      .where(and(eq(locais.funcao, funcao), eq(locais.ativo, true)))
+      .for('share');
   }
 
   private async atualizarCacamba(

@@ -9,9 +9,19 @@ import {
   registroEmUso,
   semAlteracaoCadastro,
 } from '../../common/cadastro/persistencia';
-import { cacambas, locais, materiais, movimentacoes, subcontratadas, transportadoras } from '../../db/schema';
+import {
+  cacambas,
+  compradoras,
+  locais,
+  materiais,
+  movimentacoes,
+  subcontratadas,
+  transportadoras,
+} from '../../db/schema';
 import { obterTenantAtual, TenantDbService, type Transacao } from '../../db/tenant-db.service';
 import { AuditoriaService } from '../auditoria/auditoria.service';
+import { excecaoDaViolacao } from '../movimentacoes/erros';
+import { validarMovimentacaoInterna } from '../movimentacoes/regras/movimentacao-interna.regras';
 import type { AtualizarCacambaDto, CriarCacambaDto } from './dto/cacamba-mutacao.dto';
 import { ListarCacambasQuery } from './dto/listar-cacambas.query';
 
@@ -96,10 +106,24 @@ export class CacambasService {
   }
 
   private async validarMaterialPadrao(tx: Transacao, materialPadraoId: number) {
-    const [mat] = await tx.select({ id: materiais.id }).from(materiais).where(eq(materiais.id, materialPadraoId));
+    const [mat] = await tx
+      .select({
+        nome: materiais.nome,
+        ativo: materiais.ativo,
+        permitePoli: materiais.permitePoli,
+        compradora: {
+          nome: compradoras.nome,
+          ativo: compradoras.ativo,
+          transportadoraId: compradoras.transportadoraId,
+        },
+      })
+      .from(materiais)
+      .innerJoin(compradoras, eq(materiais.compradoraId, compradoras.id))
+      .where(eq(materiais.id, materialPadraoId));
     if (!mat) {
       throw erroNegocio(422, 'MATERIAL_INEXISTENTE', 'Material padrão informado não encontrado.');
     }
+    return mat;
   }
 
   private async validarNumeroUnico(tx: Transacao, numero: string, ignorarId?: number) {
@@ -179,9 +203,8 @@ export class CacambasService {
         const tenantId = obterTenantAtual()!;
         await this.validarNumeroUnico(tx, dto.numero);
         await this.validarProprietario(tx, dto.proprietarioId);
-        if (dto.materialPadraoId !== undefined) {
-          await this.validarMaterialPadrao(tx, dto.materialPadraoId);
-        }
+        const material =
+          dto.materialPadraoId === undefined ? null : await this.validarMaterialPadrao(tx, dto.materialPadraoId);
 
         let localId: number | null = null;
         let subcontratadaId: number | null = null;
@@ -190,22 +213,41 @@ export class CacambasService {
 
         if (dto.subcontratadaId !== undefined) {
           const [sub] = await tx
-            .select({ id: subcontratadas.id })
+            .select({ id: subcontratadas.id, nome: subcontratadas.nome, ativo: subcontratadas.ativo })
             .from(subcontratadas)
-            .where(eq(subcontratadas.id, dto.subcontratadaId));
+            .where(eq(subcontratadas.id, dto.subcontratadaId))
+            .for('share');
           if (!sub) {
             throw erroNegocio(422, 'UNIDADE_EXTERNA_INEXISTENTE', 'Unidade externa informada não encontrada.');
+          }
+          if (!sub.ativo) {
+            throw erroNegocio(422, 'SUBCONTRATADA_INATIVA', `A unidade externa ${sub.nome} está inativa.`);
+          }
+          if (dto.perfilUso === 'SOMENTE_FIXA') {
+            throw erroNegocio(422, 'CACAMBA_SOMENTE_FIXA', 'Caçamba somente-fixa não pode ficar em unidade externa.');
           }
           subcontratadaId = sub.id;
           statusCarga = 'EM_ENCHIMENTO';
         } else if (dto.localId !== undefined) {
           const [loc] = await tx
-            .select({ id: locais.id, funcao: locais.funcao })
+            .select({ id: locais.id, nome: locais.nome, funcao: locais.funcao, ativo: locais.ativo })
             .from(locais)
-            .where(eq(locais.id, dto.localId));
+            .where(eq(locais.id, dto.localId))
+            .for('share');
           if (!loc) {
             throw erroNegocio(422, 'LOCAL_INEXISTENTE', 'Local informado não encontrado.');
           }
+          // a caçamba nova segue a mesma regra de uma vazia que chega ao local pela movimentação interna
+          const agora = new Date();
+          const violacao = validarMovimentacaoInterna({
+            cacamba: { ...dto, statusCarga: 'VAZIA', localAtualId: 0, subcontratadaAtual: null },
+            localDestino: loc,
+            material: loc.funcao === 'FIXAS' ? material : null,
+            agora,
+            dataHora: agora,
+            dataUltimaMovimentacao: null,
+          });
+          if (violacao) throw excecaoDaViolacao(violacao);
           localId = loc.id;
           if (loc.funcao === 'FIXAS') {
             statusCarga = 'EM_ENCHIMENTO';
@@ -215,7 +257,8 @@ export class CacambasService {
           const vaziosAtivos = await tx
             .select({ id: locais.id })
             .from(locais)
-            .where(and(eq(locais.funcao, 'VAZIAS_GIRO'), eq(locais.ativo, true)));
+            .where(and(eq(locais.funcao, 'VAZIAS_GIRO'), eq(locais.ativo, true)))
+            .for('share');
           if (vaziosAtivos.length !== 1) {
             throw erroNegocio(422, 'LOCAL_OBRIGATORIO', 'Informe o local inicial da caçamba.');
           }
@@ -289,6 +332,18 @@ export class CacambasService {
         const tenantId = obterTenantAtual()!;
         const [atual] = await tx.select().from(cacambas).where(eq(cacambas.id, id)).for('update');
         if (!atual) throw new NotFoundException(`Caçamba ${id} não encontrada`);
+
+        // com carga, em unidade externa ou coletada, tipo, perfil e proprietário já decidiram material e destino
+        const mudaIdentidade = (['tipoRecipiente', 'perfilUso', 'proprietarioId'] as const).some(
+          (campo) => dto[campo] !== undefined && dto[campo] !== atual[campo],
+        );
+        if (mudaIdentidade && atual.statusCarga !== 'VAZIA') {
+          throw erroNegocio(
+            409,
+            'CACAMBA_EM_USO',
+            `A caçamba ${atual.numero} está em uso: tipo, perfil e proprietário só mudam com ela vazia no pátio.`,
+          );
+        }
 
         if (dto.numero !== undefined) {
           await this.validarNumeroUnico(tx, dto.numero, id);

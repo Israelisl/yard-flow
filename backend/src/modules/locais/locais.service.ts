@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { asc, eq } from 'drizzle-orm';
+import { and, asc, eq, notInArray } from 'drizzle-orm';
 import { LOCAL } from '../../common/cadastro/entidades';
+import { erroNegocio } from '../../common/cadastro/erro-negocio';
 import {
   ehNomeDuplicadoNoBanco,
   ehViolacaoFkNoBanco,
@@ -9,10 +10,19 @@ import {
   registroEmUso,
   semAlteracaoCadastro,
 } from '../../common/cadastro/persistencia';
-import { locais } from '../../db/schema';
+import { cacambas, locais } from '../../db/schema';
 import { obterTenantAtual, TenantDbService } from '../../db/tenant-db.service';
 import { AuditoriaService } from '../auditoria/auditoria.service';
 import type { AtualizarLocalDto, CriarLocalDto } from './dto/local-mutacao.dto';
+
+/** Que caçamba pode estar em cada local: vale ao trocar a função de um local ocupado. */
+const STATUS_POR_FUNCAO: Record<typeof locais.$inferSelect.funcao, Array<typeof cacambas.$inferSelect.statusCarga>> = {
+  VAZIAS_GIRO: ['VAZIA'],
+  FIXAS: ['EM_ENCHIMENTO'],
+  CHEIAS_VENDA: ['CHEIA_P_VENDA'],
+  MISTO: ['VAZIA', 'EM_ENCHIMENTO', 'CHEIA_P_VENDA'],
+  FORA_OPERACAO: ['COLETADA'],
+};
 
 @Injectable()
 export class LocaisService {
@@ -79,6 +89,28 @@ export class LocaisService {
         if (dto.nome !== undefined) {
           const existente = await nomeJaUsado(tx, locais, { id: locais.id, nome: locais.nome }, dto.nome, id);
           if (existente) throw nomeDuplicado(LOCAL, existente.nome);
+        }
+
+        const desativa = dto.ativo === false && atual.ativo;
+        const mudaFuncao = dto.funcao !== undefined && dto.funcao !== atual.funcao;
+        if (desativa || mudaFuncao) {
+          const [ocupante] = await tx
+            .select({ numero: cacambas.numero })
+            .from(cacambas)
+            .where(
+              and(
+                eq(cacambas.localId, id),
+                desativa ? undefined : notInArray(cacambas.statusCarga, STATUS_POR_FUNCAO[dto.funcao!]),
+              ),
+            )
+            .limit(1);
+          if (ocupante) {
+            throw erroNegocio(
+              409,
+              'LOCAL_EM_USO',
+              `O local ${atual.nome} tem caçamba (${ocupante.numero}) e não pode ser ${desativa ? 'desativado' : 'mudado para essa função'}: movimente as caçambas antes.`,
+            );
+          }
         }
 
         const [atualizado] = await tx
