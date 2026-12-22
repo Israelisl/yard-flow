@@ -788,6 +788,39 @@ h2 {
   min-width: 150px;
 }
 
+.campo-senha {
+  position: relative;
+  display: flex;
+}
+
+.campo-senha input {
+  flex: 1;
+  min-width: 0;
+  padding-right: calc(var(--touch-min) + var(--space-1));
+}
+
+/* o Edge desenha um olho próprio, que ficaria duplicado */
+.campo-senha input::-ms-reveal {
+  display: none;
+}
+
+.campo-senha button {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: var(--touch-min);
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-input);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.campo-senha button:hover {
+  color: var(--text);
+}
+
 .table-wrap {
   width: 100%;
   overflow-x: auto;

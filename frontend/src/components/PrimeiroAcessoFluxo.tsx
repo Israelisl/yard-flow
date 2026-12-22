@@ -8,6 +8,41 @@ import { YardFlowLogoHorizontal } from '@/components/YardFlowMarca';
 import { chamarProxyCliente } from '@/lib/erros-api';
 import type { Usuario } from '@/lib/tipos';
 
+function CampoSenha({ rotulo, ...campo }: { rotulo: string; id: string } & React.InputHTMLAttributes<HTMLInputElement>) {
+  const [visivel, setVisivel] = useState(false);
+  return (
+    <div className="field">
+      <label htmlFor={campo.id}>{rotulo}</label>
+      <div className="campo-senha">
+        <input {...campo} type={visivel ? 'text' : 'password'} required />
+        <button
+          type="button"
+          aria-label={`Mostrar ${rotulo.toLowerCase()}`}
+          aria-pressed={visivel}
+          aria-controls={campo.id}
+          onClick={() => setVisivel((v) => !v)}
+        >
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+            <circle cx="12" cy="12" r="3" />
+            {visivel ? <path d="M3 3l18 18" /> : null}
+          </svg>
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function PrimeiroAcessoFluxo({ usuarioInicial }: { usuarioInicial: Usuario }) {
   const router = useRouter();
   const [usuario, setUsuario] = useState<Usuario>(usuarioInicial);
@@ -135,6 +170,12 @@ export function PrimeiroAcessoFluxo({ usuarioInicial }: { usuarioInicial: Usuari
     router.refresh();
   }
 
+  const avisoErro = erro ? (
+    <div className="alert alert-danger" role="alert" style={{ marginBottom: 0 }}>
+      {erro}
+    </div>
+  ) : null;
+
   return (
     <main className="shell" style={{ maxWidth: '520px', paddingTop: '48px' }}>
       <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
@@ -158,11 +199,7 @@ export function PrimeiroAcessoFluxo({ usuarioInicial }: { usuarioInicial: Usuari
           {usuario.nome} · {usuario.perfil}
         </p>
 
-        {erro ? (
-          <div className="alert alert-danger" role="alert">
-            {erro}
-          </div>
-        ) : null}
+        {usuario.trocaSenhaObrigatoria ? null : avisoErro}
 
         {aviso ? (
           <div className="alert alert-ok" role="status">
@@ -177,41 +214,30 @@ export function PrimeiroAcessoFluxo({ usuarioInicial }: { usuarioInicial: Usuari
               Sua conta está com senha temporária. Cadastre uma senha definitiva de pelo menos 12 caracteres para
               continuar.
             </p>
-            <div className="field">
-              <label htmlFor="senhaAtual">Senha temporária atual</label>
-              <input
-                id="senhaAtual"
-                type="password"
-                autoComplete="current-password"
-                required
-                value={senhaAtual}
-                onChange={(e) => setSenhaAtual(e.target.value)}
-              />
-            </div>
-            <div className="field">
-              <label htmlFor="novaSenha">Nova senha (mínimo 12 caracteres)</label>
-              <input
-                id="novaSenha"
-                type="password"
-                autoComplete="new-password"
-                required
-                minLength={12}
-                value={novaSenha}
-                onChange={(e) => setNovaSenha(e.target.value)}
-              />
-            </div>
-            <div className="field">
-              <label htmlFor="confirmacaoSenha">Confirmar nova senha</label>
-              <input
-                id="confirmacaoSenha"
-                type="password"
-                autoComplete="new-password"
-                required
-                minLength={12}
-                value={confirmacaoSenha}
-                onChange={(e) => setConfirmacaoSenha(e.target.value)}
-              />
-            </div>
+            <CampoSenha
+              id="senhaAtual"
+              rotulo="Senha temporária atual"
+              autoComplete="current-password"
+              value={senhaAtual}
+              onChange={(e) => setSenhaAtual(e.target.value)}
+            />
+            <CampoSenha
+              id="novaSenha"
+              rotulo="Nova senha (mínimo 12 caracteres)"
+              autoComplete="new-password"
+              minLength={12}
+              value={novaSenha}
+              onChange={(e) => setNovaSenha(e.target.value)}
+            />
+            <CampoSenha
+              id="confirmacaoSenha"
+              rotulo="Confirmar nova senha"
+              autoComplete="new-password"
+              minLength={12}
+              value={confirmacaoSenha}
+              onChange={(e) => setConfirmacaoSenha(e.target.value)}
+            />
+            {avisoErro}
             <button type="submit" className="btn-primary" disabled={enviando}>
               {enviando ? 'Salvando...' : 'Atualizar senha'}
             </button>

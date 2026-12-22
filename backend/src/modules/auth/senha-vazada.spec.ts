@@ -55,7 +55,7 @@ describe('verificarSenhaVazada (k-anonymity SHA-1)', () => {
       aoIndisponivel: auditar,
       fetchFn: vi.fn(() => Promise.resolve(new Response(`${sufixo}:3`, { status: 200 }))),
     });
-    expect(erroVazada).toContain('vazamentos');
+    expect(erroVazada).toBe('Use uma senha mais forte.');
     expect(auditar).not.toHaveBeenCalled();
 
     const okLimpa = await validarSenhaContraVazamentos(senha, {
