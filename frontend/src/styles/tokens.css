@@ -313,10 +313,11 @@ h2 {
   background: var(--surface-subtle);
 }
 
+/* cor fixa: o --danger do tema escuro é claro demais para texto branco */
 .btn-danger {
-  background: var(--danger);
+  background: #b41e1e;
   color: #ffffff;
-  border: 1px solid var(--danger);
+  border: 1px solid #b41e1e;
 }
 
 .btn-primary:disabled,
