@@ -15,4 +15,10 @@ export class MaterialResponseDto {
 
   @ApiProperty({ example: 'Compradora 1' })
   compradora: string;
+
+  @ApiProperty({ example: true })
+  permitePoli: boolean;
+
+  @ApiProperty({ example: null, nullable: true })
+  materialNaColetaId: number | null;
 }

@@ -2,6 +2,7 @@ import { ConfigService } from '@nestjs/config';
 import type { Database } from '../db/db.types';
 import { EMPRESA_DEMO_ID } from '../db/schema';
 import { obterTenantAtual, TenantDbService } from '../db/tenant-db.service';
+import { AuditoriaService } from '../modules/auditoria/auditoria.service';
 import { CacambasService } from '../modules/cacambas/cacambas.service';
 import { MovimentacoesService } from '../modules/movimentacoes/movimentacoes.service';
 
@@ -26,7 +27,7 @@ export function criarMovimentacoesService(
 
   return new MovimentacoesService(
     tenantDb,
-    new CacambasService(tenantDb),
+    new CacambasService(tenantDb, new AuditoriaService(tenantDb)),
     new ConfigService({ TOLERANCIA_PESO_PERCENT: toleranciaPercent }),
   );
 }

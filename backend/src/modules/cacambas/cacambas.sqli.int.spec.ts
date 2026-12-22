@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { abrirBancoDeTeste } from '../../test-utils/banco-teste';
 import { criarCenario } from '../../test-utils/cenario';
 import { criarTenantDbDeTeste } from '../../test-utils/servicos';
+import { AuditoriaService } from '../auditoria/auditoria.service';
 import { CacambasService } from './cacambas.service';
 
 describe('CacambasService — proteção contra SQL injection (banco de testes)', () => {
@@ -10,7 +11,8 @@ describe('CacambasService — proteção contra SQL injection (banco de testes)'
 
   beforeAll(async () => {
     banco = await abrirBancoDeTeste();
-    service = new CacambasService(criarTenantDbDeTeste(banco.db));
+    const tenantDb = criarTenantDbDeTeste(banco.db);
+    service = new CacambasService(tenantDb, new AuditoriaService(tenantDb));
   });
 
   beforeEach(async () => {
