@@ -1,8 +1,9 @@
 'use client';
 
 import { useSearchParams } from 'next/navigation';
-import { Suspense, useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { AlertaOperacao, EstadoErro, EstadoVazio, SkeletonTabela } from '@/components/Estados';
+import { MenuAcoesLinha, type ItemMenuAcao } from '@/components/MenuAcoesLinha';
 import {
   chamarProxyCliente,
   formatarDataPtBr,
@@ -10,6 +11,7 @@ import {
   rotuloStatusCarga,
   rotuloTipoOperacao,
 } from '@/lib/erros-api';
+import { prepararFormularioParaCorrecao, type AbaMovimentacao } from '@/lib/movimentacoes-correcao';
 import { VOCABULARIO } from '@/lib/vocabulario';
 import {
   podeExecutar,
@@ -21,13 +23,7 @@ import {
   type Usuario,
 } from '@/lib/tipos';
 
-type AbaOperacao =
-  | 'SAIDA_VAZIA'
-  | 'RETORNO_CHEIA'
-  | 'CORRECAO_NF'
-  | 'VENDA_COLETA'
-  | 'RETORNO_COMPRADORA'
-  | 'MOVIMENTACAO_INTERNA';
+type AbaOperacao = AbaMovimentacao;
 
 const ABAS: Array<{ id: AbaOperacao; label: string; acao: AcaoOperacional }> = [
   { id: 'SAIDA_VAZIA', label: 'Saída vazia', acao: 'SAIDA_VAZIA' },
@@ -70,10 +66,12 @@ function MovimentacoesConteudo() {
     null,
   );
 
-  // Ações inline no histórico (preencher NF pendente / desfazer lançamento)
+  // Ações inline no histórico (preencher NF pendente / corrigir ou desfazer lançamento)
+  const formRef = useRef<HTMLElement>(null);
   const [nfAlvoId, setNfAlvoId] = useState<string | null>(null);
   const [nfValor, setNfValor] = useState('');
   const [estornoAlvoId, setEstornoAlvoId] = useState<string | null>(null);
+  const [estornoModo, setEstornoModo] = useState<'desfazer' | 'corrigir'>('desfazer');
   const [estornoJustificativa, setEstornoJustificativa] = useState('');
   const [versao, setVersao] = useState(0);
 
@@ -260,13 +258,13 @@ function MovimentacoesConteudo() {
     recarregarDados();
   }
 
-  async function confirmarEstorno(id: string) {
+  async function confirmarEstorno(m: Movimentacao, modo: 'desfazer' | 'corrigir') {
     if (estornoJustificativa.trim().length < 5) {
       setRetornoOp({ tipo: 'danger', mensagem: 'Informe uma justificativa com pelo menos 5 caracteres.' });
       return;
     }
     setEnviando(true);
-    const res = await chamarProxyCliente<{ movimentacao: Movimentacao }>(`/movimentacoes/${id}/estorno`, {
+    const res = await chamarProxyCliente<{ movimentacao: Movimentacao }>(`/movimentacoes/${m.id}/estorno`, {
       metodo: 'POST',
       corpo: { justificativa: estornoJustificativa.trim() },
     });
@@ -277,6 +275,31 @@ function MovimentacoesConteudo() {
     }
     setEstornoAlvoId(null);
     setEstornoJustificativa('');
+
+    if (modo === 'corrigir') {
+      const dados = prepararFormularioParaCorrecao(m);
+      if (dados) {
+        setAba(dados.aba);
+        setCacambaId(dados.cacambaId);
+        setSubcontratadaId(dados.subcontratadaId);
+        setMaterialId(dados.materialId);
+        setLocalDestinoId(dados.localDestinoId);
+        setPesoBrutoKg(dados.pesoBrutoKg);
+        setNumeroNf(dados.numeroNf);
+        setPesoNfKg('');
+        setJustificativa(dados.justificativa);
+        setMotorista(dados.motorista);
+        setObservacao(dados.observacao);
+        setRetornoOp({
+          tipo: 'ok',
+          mensagem: `Lançamento estornado para manter o histórico íntegro. Os dados da caçamba ${m.cacamba.numero} foram carregados acima: ajuste o que precisar e registre novamente.`,
+        });
+        formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        recarregarDados();
+        return;
+      }
+    }
+
     setRetornoOp({
       tipo: 'ok',
       mensagem: `Lançamento desfeito para a caçamba ${res.dados.movimentacao.cacamba.numero}.`,
@@ -298,7 +321,7 @@ function MovimentacoesConteudo() {
         <AlertaOperacao tipo={retornoOp.tipo} mensagem={retornoOp.mensagem} avisos={retornoOp.avisos} />
       ) : null}
 
-      <section className="card" aria-label="Novo lançamento">
+      <section ref={formRef} className="card" aria-label="Novo lançamento">
         <div className="tabs" role="tablist" aria-label="Tipo de operação">
           {abasVisiveis.map((item) => (
             <button
@@ -543,9 +566,9 @@ function MovimentacoesConteudo() {
                         </div>
                       </td>
                       <td>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                          {podePreencherNf ? (
-                            nfAlvoId === m.id ? (
+                        {(() => {
+                          if (nfAlvoId === m.id) {
+                            return (
                               <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                                 <input
                                   aria-label="Número da NF da venda"
@@ -567,39 +590,32 @@ function MovimentacoesConteudo() {
                                   Cancelar
                                 </button>
                               </div>
-                            ) : (
-                              <button
-                                type="button"
-                                className="btn-secondary"
-                                onClick={() => {
-                                  setNfAlvoId(m.id);
-                                  setNfValor('');
-                                }}
-                              >
-                                Preencher NF
-                              </button>
-                            )
-                          ) : null}
+                            );
+                          }
 
-                          {podeEstornar ? (
-                            estornoAlvoId === m.id ? (
+                          if (estornoAlvoId === m.id) {
+                            return (
                               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                                 <input
-                                  aria-label="Justificativa para desfazer lançamento"
+                                  aria-label={
+                                    estornoModo === 'corrigir'
+                                      ? 'Justificativa para corrigir lançamento'
+                                      : 'Justificativa para desfazer lançamento'
+                                  }
                                   className="input-inline"
                                   type="text"
-                                  placeholder="Justificativa obrigatória"
+                                  placeholder="Justificativa obrigatória (mín. 5 caracteres)"
                                   value={estornoJustificativa}
                                   onChange={(e) => setEstornoJustificativa(e.target.value)}
                                 />
-                                <div style={{ display: 'flex', gap: '6px' }}>
+                                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                                   <button
                                     type="button"
-                                    className="btn-danger"
+                                    className={estornoModo === 'corrigir' ? 'btn-primary' : 'btn-danger'}
                                     disabled={enviando}
-                                    onClick={() => void confirmarEstorno(m.id)}
+                                    onClick={() => void confirmarEstorno(m, estornoModo)}
                                   >
-                                    Confirmar desfazer
+                                    {estornoModo === 'corrigir' ? 'Estornar e editar' : 'Confirmar desfazer'}
                                   </button>
                                   <button
                                     type="button"
@@ -610,20 +626,53 @@ function MovimentacoesConteudo() {
                                   </button>
                                 </div>
                               </div>
-                            ) : (
-                              <button
-                                type="button"
-                                className="btn-secondary"
-                                onClick={() => {
-                                  setEstornoAlvoId(m.id);
-                                  setEstornoJustificativa('');
-                                }}
-                              >
-                                Desfazer lançamento
-                              </button>
-                            )
-                          ) : null}
-                        </div>
+                            );
+                          }
+
+                          const acoesLinha: ItemMenuAcao[] = [];
+                          if (podePreencherNf) {
+                            acoesLinha.push({
+                              label: 'Preencher NF',
+                              onClick: () => {
+                                setEstornoAlvoId(null);
+                                setNfAlvoId(m.id);
+                                setNfValor('');
+                              },
+                            });
+                          }
+                          if (podeEstornar && prepararFormularioParaCorrecao(m) !== null) {
+                            acoesLinha.push({
+                              label: 'Corrigir lançamento',
+                              onClick: () => {
+                                setNfAlvoId(null);
+                                setEstornoAlvoId(m.id);
+                                setEstornoModo('corrigir');
+                                setEstornoJustificativa('');
+                              },
+                            });
+                          }
+                          if (podeEstornar) {
+                            acoesLinha.push({
+                              label: 'Desfazer lançamento',
+                              perigo: true,
+                              onClick: () => {
+                                setNfAlvoId(null);
+                                setEstornoAlvoId(m.id);
+                                setEstornoModo('desfazer');
+                                setEstornoJustificativa('');
+                              },
+                            });
+                          }
+
+                          return acoesLinha.length > 0 ? (
+                            <MenuAcoesLinha
+                              ariaLabel={`Ações da movimentação ${m.cacamba.numero}`}
+                              itens={acoesLinha}
+                            />
+                          ) : (
+                            '-'
+                          );
+                        })()}
                       </td>
                     </tr>
                   );
