@@ -10,7 +10,7 @@ function entrada(
     origem?: Partial<NonNullable<EntradaCorrecaoNf['origem']>> | null;
     correcao?: Partial<EntradaCorrecaoNf['correcao']>;
     justificativa?: string | null;
-    toleranciaPercent?: number;
+    toleranciaPercent?: number | null;
     dataHora?: Date;
     dataUltimaMovimentacao?: Date | null;
   } = {},
@@ -23,7 +23,7 @@ function entrada(
         : { pesoBrutoKg: 13430, taraKg: 2430, numeroNf: 'NF-1001', pesoNfKg: 10000, ...mudancas.origem },
     correcao: { numeroNf: null, pesoNfKg: 10800, ...mudancas.correcao },
     justificativa: mudancas.justificativa ?? null,
-    toleranciaPercent: mudancas.toleranciaPercent ?? 4,
+    toleranciaPercent: mudancas.toleranciaPercent === undefined ? 4 : mudancas.toleranciaPercent,
     agora: AGORA,
     dataHora: mudancas.dataHora ?? AGORA,
     dataUltimaMovimentacao: mudancas.dataUltimaMovimentacao ?? null,
@@ -335,6 +335,14 @@ describe('avaliarCorrecaoNf', () => {
     it('por último, a justificativa', () => {
       expect(violacao(entrada({ correcao: { pesoNfKg: 10500 } }))?.codigo).toBe('JUSTIFICATIVA_OBRIGATORIA');
     });
+  });
+
+  it('com a comparação de peso desligada, a correção libera sem exigir justificativa', () => {
+    const r = resultado(entrada({ correcao: { pesoNfKg: 10500 }, toleranciaPercent: null }));
+    expect(r.bloqueada).toBe(false);
+    expect(r.avisos).toEqual([
+      { codigo: 'CACAMBA_LIBERADA', mensagem: expect.stringContaining('comparação de peso está desligada') },
+    ]);
   });
 
   it('é uma função pura: não altera a entrada', () => {

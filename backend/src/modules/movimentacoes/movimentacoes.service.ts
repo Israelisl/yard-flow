@@ -193,20 +193,11 @@ export class MovimentacoesService {
 
   async registrarRetornoCheia(dto: RetornoCheiaDto, usuarioId: number, agora = new Date()) {
     const dataHora = this.resolverDataHora(dto.dataHora, agora);
-    const toleranciaPadrao = Number(this.config.getOrThrow('TOLERANCIA_PESO_PERCENT'));
 
     const { movimentacaoId, avisos } = await this.tenantDb.emTransacao(async (tx) => {
       // Mesma trava da saída: lançamentos simultâneos para a mesma caçamba esperam um ao outro.
       const cacamba = await this.buscarCacambaComTrava(tx, dto.cacambaId);
-      const [cfg] = await tx
-        .select({
-          toleranciaPesoPercent: configuracoesEmpresa.toleranciaPesoPercent,
-          comparacaoPesoAtiva: configuracoesEmpresa.comparacaoPesoAtiva,
-        })
-        .from(configuracoesEmpresa)
-        .limit(1);
-      const comparacaoAtiva = cfg?.comparacaoPesoAtiva ?? true;
-      const toleranciaPercent = comparacaoAtiva ? Number(cfg?.toleranciaPesoPercent ?? toleranciaPadrao) : 100_000;
+      const toleranciaPercent = await this.lerTolerancia(tx);
 
       // o material do retorno é o informado ou, sem ele, o da saída (`??` cobre undefined e null)
       const materialId = dto.materialId ?? cacamba.materialAtualId;
@@ -287,15 +278,10 @@ export class MovimentacoesService {
 
   async registrarCorrecaoNf(dto: CorrecaoNfDto, usuarioId: number, agora = new Date()) {
     const dataHora = this.resolverDataHora(dto.dataHora, agora);
-    const toleranciaPadrao = Number(this.config.getOrThrow('TOLERANCIA_PESO_PERCENT'));
 
     const { movimentacaoId, avisos } = await this.tenantDb.emTransacao(async (tx) => {
       const cacamba = await this.buscarCacambaComTrava(tx, dto.cacambaId);
-      const [cfg] = await tx
-        .select({ toleranciaPesoPercent: configuracoesEmpresa.toleranciaPesoPercent })
-        .from(configuracoesEmpresa)
-        .limit(1);
-      const toleranciaPercent = Number(cfg?.toleranciaPesoPercent ?? toleranciaPadrao);
+      const toleranciaPercent = await this.lerTolerancia(tx);
       const origem = cacamba.bloqueada ? await this.buscarOrigemDaNf(tx, cacamba.id) : null;
       const ultima = await this.buscarUltimaMovimentacao(tx, cacamba.id);
 
@@ -805,6 +791,19 @@ export class MovimentacoesService {
         .map((fixa) => fixa.id);
     });
     return this.cacambasService.listarPorIds(ids);
+  }
+
+  /** Nula quando a empresa desligou a comparação de peso. */
+  private async lerTolerancia(tx: Transacao) {
+    const [cfg] = await tx
+      .select({
+        toleranciaPesoPercent: configuracoesEmpresa.toleranciaPesoPercent,
+        comparacaoPesoAtiva: configuracoesEmpresa.comparacaoPesoAtiva,
+      })
+      .from(configuracoesEmpresa)
+      .limit(1);
+    if (cfg && !cfg.comparacaoPesoAtiva) return null;
+    return Number(cfg?.toleranciaPesoPercent ?? this.config.getOrThrow('TOLERANCIA_PESO_PERCENT'));
   }
 
   private resolverDataHora(dataHora: string | undefined, agora: Date) {

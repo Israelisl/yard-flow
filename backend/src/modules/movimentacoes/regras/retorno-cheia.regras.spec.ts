@@ -24,7 +24,7 @@ function entrada(
     pesagem?: Partial<EntradaRetornoCheia['pesagem']>;
     justificativa?: string | null;
     local?: Partial<EntradaRetornoCheia['local']>;
-    toleranciaPercent?: number;
+    toleranciaPercent?: number | null;
     dataHora?: Date;
     dataUltimaMovimentacao?: Date | null;
   } = {},
@@ -53,7 +53,7 @@ function entrada(
     pesagem: { pesoBrutoKg: 12430, taraKg: 2430, pesoNfKg: 10000, ...mudancas.pesagem },
     justificativa: mudancas.justificativa ?? null,
     local: { informado: PATIO_CHEIAS, mistosAtivos: [PATIO_MISTO], ...mudancas.local },
-    toleranciaPercent: mudancas.toleranciaPercent ?? 4,
+    toleranciaPercent: mudancas.toleranciaPercent === undefined ? 4 : mudancas.toleranciaPercent,
     agora: AGORA,
     dataHora: mudancas.dataHora ?? AGORA,
     dataUltimaMovimentacao: mudancas.dataUltimaMovimentacao ?? null,
@@ -400,6 +400,7 @@ describe('avaliarRetornoCheia', () => {
 
     it('usa a tolerância recebida', () => {
       expect(resultado(entrada({ ...acima, toleranciaPercent: 6 })).bloqueada).toBe(false);
+      expect(resultado(entrada({ ...acima, justificativa: null, toleranciaPercent: null })).bloqueada).toBe(false);
     });
 
     it('material diferente e divergência juntos geram os dois avisos', () => {
