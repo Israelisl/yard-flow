@@ -19,9 +19,12 @@ const ITENS_NAV = [
 
 const ITEM_PERFIL = { href: '/perfil', label: 'Meu perfil' };
 
+const ITEM_AUDITORIA = { href: '/auditoria', label: 'Auditoria' };
+
 const ITENS_MENU_ADMIN = [
   { href: '/cadastros', label: 'Cadastros' },
   { href: '/usuarios', label: 'Usuários' },
+  ITEM_AUDITORIA,
   { href: '/configuracoes', label: 'Configurações' },
 ];
 
@@ -63,6 +66,8 @@ export function AppShell({ usuario, children }: { usuario: Usuario; children?: R
     router.refresh();
   }
 
+  // o menu da conta do AUDITOR só tem Meu perfil e Sair
+  const itensNav = usuario.perfil === 'AUDITOR' ? [...ITENS_NAV, ITEM_AUDITORIA] : ITENS_NAV;
   const itensMenu = usuario.perfil === 'ADMIN' ? [ITEM_PERFIL, ...ITENS_MENU_ADMIN] : [ITEM_PERFIL];
   const rotaDoMenuAtiva = itensMenu.some((item) => pathname === item.href || pathname.startsWith(`${item.href}/`));
 
@@ -81,7 +86,7 @@ export function AppShell({ usuario, children }: { usuario: Usuario; children?: R
         </div>
 
         <nav className="nav-links" aria-label="Navegação principal">
-          {ITENS_NAV.map((item) => {
+          {itensNav.map((item) => {
             const ativo =
               item.href === '/'
                 ? pathname === '/'
