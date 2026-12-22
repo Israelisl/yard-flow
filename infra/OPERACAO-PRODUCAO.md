@@ -67,4 +67,6 @@ FROM pg_stat_archiver;
 
 - **Rollback:** manter imagem anterior pronta e reverter a tag; se houver migração incompatível, restaurar via PITR.
 - **Banco limpo / PITR:** executar `BACKUP_AGE_IDENTITY_FILE=... infra/scripts/restaurar-banco.sh <arquivo.tar.gz.age> <pgdata_limpo>` (informando `WAL_ARCHIVE_DIR` e `RECOVERY_TARGET_TIME` para PITR), subir PostgreSQL isolado e conferir contagem por tabela (`empresas`, `usuarios`, `cacambas`, `movimentacoes`, `programacoes`, `auditoria`).
+- **Dono dos arquivos:** antes de subir o PostgreSQL, rodar `chown -R 70:70 <pgdata_limpo> <pgdata_limpo>_wal` (usuário `postgres` da imagem `postgres:16-alpine`) e montar as duas pastas no container com o mesmo caminho do host, porque o `restore_command` guarda esse caminho.
+- **Ensaio automático:** o job `recuperacao` do CI sobe este compose em banco limpo, faz o backup cifrado, envia os WALs, restaura até um instante e compara a contagem de todas as tabelas, com dados fictícios. Não cobre TLS, S3 nem o tempo de restauração com volume real.
 - **Uma única empresa (isolada):** restaurar em banco isolado, exportar apenas os registros da `tenant_id` alvo respeitando chaves estrangeiras compostas `(tenant_id, id)` e conferir integridade antes de importar.
