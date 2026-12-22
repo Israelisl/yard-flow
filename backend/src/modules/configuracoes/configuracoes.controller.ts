@@ -29,7 +29,7 @@ export class ConfiguracoesController {
 
   @Patch('motoristas/:id')
   @Perfis('ADMIN')
-  @ApiOperation({ summary: 'Define os apelidos de um motorista, mascarados nas observações vistas pelo AUDITOR' })
+  @ApiOperation({ summary: 'Define os apelidos de um motorista, mascarados nas justificativas vistas pelo AUDITOR' })
   definirApelidos(
     @CurrentUser() admin: UsuarioAutenticado,
     @Param() { id }: IdParam,

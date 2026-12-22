@@ -64,8 +64,8 @@ function ApelidosMotoristas() {
         Apelidos dos motoristas
       </h2>
       <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--text-muted)' }}>
-        O auditor vê um código no lugar do nome. Cadastre os apelidos usados nas observações para que também sejam
-        ocultados. Separe por vírgula.
+        O auditor vê um código no lugar do nome e não vê as observações. Cadastre os apelidos usados nas justificativas
+        para que também sejam ocultados. Separe por vírgula.
       </p>
       {erro ? <EstadoErro mensagem={erro} aoTentarNovamente={() => void carregar()} /> : null}
       {aviso ? (
@@ -259,7 +259,7 @@ export default function ConfiguracoesPage() {
                 checked={cfg.auditorVerMotoristaReal}
                 onChange={(e) => setCfg({ ...cfg, auditorVerMotoristaReal: e.target.checked })}
               />
-              <span>Permitir que o perfil AUDITOR veja o nome real do motorista (por padrão vê pseudônimo)</span>
+              <span>Permitir que o perfil AUDITOR veja o nome real do motorista e as observações (por padrão vê pseudônimo)</span>
             </label>
 
             <label style={{ display: 'inline-flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}>

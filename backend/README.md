@@ -52,7 +52,7 @@ Exceto `login` e `health`, todas exigem o cabeçalho `Authorization: Bearer <acc
 | `GET /api/programacoes`, `POST /api/programacoes`, `PATCH /api/programacoes/:id/cancelar` | Lista, agenda e cancela coletas diárias (`ADMIN` e `CONTROLE` para escrita) |
 | `GET /api/relatorios/cacambas.xlsx`, `/movimentacoes.xlsx`, `/estoque-subcontratadas.xlsx` | Exporta planilhas `.xlsx` em memória com proteção contra *Formula Injection* (`10/min`); a de movimentações exige `de` e `ate` |
 | `GET /api/configuracoes/motoristas` | Lista os motoristas já lançados, com pseudônimo e apelidos (`ADMIN`) |
-| `PATCH /api/configuracoes/motoristas/:id` | Substitui os apelidos de um motorista (até 10; lista vazia apaga), ocultados do `AUDITOR` nos textos livres (`ADMIN`) |
+| `PATCH /api/configuracoes/motoristas/:id` | Substitui os apelidos de um motorista (até 10; lista vazia apaga), ocultados do `AUDITOR` nas justificativas e nos motivos da auditoria (`ADMIN`) |
 | `GET /api/auditoria` | Trilha de auditoria paginada, com filtros (`ADMIN` e `AUDITOR`) |
 | `POST /api/consulta-ia` | Consulta em linguagem natural (somente leitura, catálogo fechado de consultas, `15/min`) |
 | `GET /api/locais`, `/materiais`, `/compradoras`, `/subcontratadas`, `/transportadoras` | Listam os cadastros (e `/:id` busca um) |

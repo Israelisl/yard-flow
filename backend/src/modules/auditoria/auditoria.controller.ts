@@ -23,8 +23,8 @@ export class AuditoriaController {
     // o motivo é texto livre e pode citar um motorista, que o AUDITOR vê com pseudônimo
     const mascarados = await this.motoristaMascara.aplicarEmRegistros(
       usuario,
-      itens.map(({ motivo, ...item }) => ({ ...item, observacao: motivo })),
+      itens.map(({ motivo, ...item }) => ({ ...item, justificativa: motivo })),
     );
-    return { total, itens: mascarados.map(({ observacao, ...item }) => ({ ...item, motivo: observacao })) };
+    return { total, itens: mascarados.map(({ justificativa, ...item }) => ({ ...item, motivo: justificativa })) };
   }
 }

@@ -19,6 +19,7 @@ import {
 import { criarAppDeTeste } from '../../test-utils/app-teste';
 import { abrirBancoDeTeste } from '../../test-utils/banco-teste';
 import { hashSenha } from '../auth/senha';
+import { OBSERVACAO_OCULTA } from './motorista-mascara.service';
 
 const SENHA_RUNTIME_TESTE = 'runtime_teste_config_2026';
 const SENHA_MANUTENCAO_TESTE = 'manutencao_teste_config_2026';
@@ -51,7 +52,7 @@ describe('Cadastros configuráveis, rótulos de perfil, pseudônimo de motorista
     return ((await res.json()) as { accessToken: string }).accessToken;
   }
 
-  it('mascara motorista com pseudônimo estável para AUDITOR (inclusive em justificativa/observacao), libera via ADMIN auditado e mantém nome real para LOGISTICA', async () => {
+  it('mascara motorista com pseudônimo estável para AUDITOR (inclusive na justificativa), oculta a observação, libera via ADMIN auditado e mantém nome real para LOGISTICA', async () => {
     const { app, base } = await criarAppDeTeste(urlRuntime);
     try {
       const [emp] = await banco.db
@@ -116,7 +117,7 @@ describe('Cadastros configuráveis, rótulos de perfil, pseudônimo de motorista
           cacambaId: cac.id,
           usuarioId: uAdmin.id,
           taraKg: '2400.00',
-          observacao: 'Sem motorista no campo, mas citando Cárlos Pereira',
+          justificativa: 'Sem motorista no campo, mas citando Cárlos Pereira',
         },
       ]);
 
@@ -135,8 +136,10 @@ describe('Cadastros configuráveis, rótulos de perfil, pseudônimo de motorista
       expect(movsAud1).toHaveLength(3);
       expect(movsAud1.map((m) => m.motorista).sort()).toEqual(['Motorista 001', 'Motorista 001', null]);
       expect(JSON.stringify(movsAud1).toLowerCase()).not.toMatch(/c[aá]rlos pereira/);
+      expect(movsAud1.map((m) => m.observacao).sort()).toEqual([OBSERVACAO_OCULTA, OBSERVACAO_OCULTA, null]);
+      expect(movsAud1.some((m) => m.justificativa === 'Conferido com Motorista 001 na portaria')).toBe(true);
 
-      // A programação não tem motorista, mas a observação pode citar um
+      // A programação não tem motorista, mas a observação pode citar alguém, até por apelido não cadastrado
       const [compradora] = await banco.db
         .insert(compradoras)
         .values({ tenantId: emp.id, nome: 'Compradora A', transportadoraId: t.id })
@@ -147,13 +150,13 @@ describe('Cadastros configuráveis, rótulos de perfil, pseudônimo de motorista
         cacambaId: cac.id,
         compradoraId: compradora.id,
         criadoPorId: uAdmin.id,
-        observacao: 'Carlos Pereira retira às 8h',
+        observacao: 'Carlos Pereira ou o Grandão retira às 8h',
       });
       for (const rota of ['programacoes', 'dashboard/pendencias-operacionais']) {
         const res = await fetch(`${base}/api/${rota}`, { headers: { authorization: `Bearer ${tokenAud}` } });
         const texto = await res.text();
-        expect(texto).toContain('Motorista 001 retira');
-        expect(texto).not.toContain('Carlos Pereira');
+        expect(texto).toContain(OBSERVACAO_OCULTA);
+        expect(texto).not.toMatch(/Carlos Pereira|Grandão/);
       }
 
       // apelido cadastrado pelo ADMIN também some para o AUDITOR, e a trilha não o revela
@@ -180,7 +183,7 @@ describe('Cadastros configuráveis, rótulos de perfil, pseudônimo de motorista
         .where(eq(movimentacoes.motorista, 'Carlos Pereira'));
       await banco.db
         .update(movimentacoes)
-        .set({ observacao: 'Baixinho atrasou' })
+        .set({ justificativa: 'Baixinho atrasou' })
         .where(eq(movimentacoes.id, comApelido.id));
       const vistoPeloAuditor = await (await comToken(tokenAud, '/movimentacoes')).text();
       expect(vistoPeloAuditor).toContain('Motorista 001 atrasou');

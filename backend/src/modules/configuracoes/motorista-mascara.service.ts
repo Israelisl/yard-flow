@@ -27,12 +27,15 @@ function escaparRegex(texto: string): string {
   return texto.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+/** Campo livre demais para mascarar com segurança: um apelido não cadastrado passaria. */
+export const OBSERVACAO_OCULTA = 'Observação oculta para este perfil';
+
 const INICIO_QUE_NAO_E_NOME = new Set(['motorista', 'sem', 'nao']);
 const LIGACAO = new Set(['das', 'dos', 'del', 'van', 'von', 'filho', 'neto', 'junior']);
 /** Sobrenomes que também são carga: em minúsculas valem pelo material ("carga de ferro"). */
 const TAMBEM_MATERIAL = new Set(['ferro', 'prata', 'ouro', 'cobre', 'aluminio', 'chumbo', 'lata', 'pedra', 'madeira']);
 
-/** Nomes completos, cada nome ou sobrenome sozinho e os apelidos, que é como a observação costuma citar a pessoa. */
+/** Nomes completos, cada nome ou sobrenome sozinho e os apelidos, que é como o texto livre costuma citar a pessoa. */
 function comPartesEApelidos(
   pseudonimos: ReadonlyMap<string, string>,
   apelidos: ReadonlyMap<string, readonly string[]>,
@@ -56,7 +59,7 @@ function comPartesEApelidos(
 }
 
 /**
- * Mascara, em textos livres (justificativa e observacao), os nomes reais do mapa chave normalizada → pseudônimo,
+ * Mascara, em texto livre (justificativa e motivo da auditoria), os nomes reais do mapa chave normalizada → pseudônimo,
  * inclusive nome ou sobrenome sozinho e apelido cadastrado, ignorando acentos e maiúsculas/minúsculas.
  */
 export function criarMascaradorDeNomes(
@@ -108,12 +111,13 @@ export class MotoristaMascaraService {
 
   async aplicarEmRegistros<T extends RegistroComMotorista>(
     usuario: Pick<UsuarioAutenticado, 'perfil' | 'tenantId'>,
-    registros: T[],
+    originais: T[],
   ): Promise<T[]> {
-    if (registros.length === 0) return registros;
-    if (!(await this.deveMascarar(usuario))) return registros;
+    if (originais.length === 0) return originais;
+    if (!(await this.deveMascarar(usuario))) return originais;
+    const registros = originais.map((r) => (r.observacao ? { ...r, observacao: OBSERVACAO_OCULTA } : r));
 
-    // Todos os motoristas da empresa, não só os da página: a observação pode citar outro
+    // Todos os motoristas da empresa, não só os da página: a justificativa pode citar outro
     const cadastrados = await this.motoristasDosLancamentos(usuario.tenantId);
     const chaves = new Set(
       [...registros, ...cadastrados].map((r) => normalizarChaveMotorista(r.motorista ?? '')).filter(Boolean),
@@ -129,7 +133,6 @@ export class MotoristaMascaraService {
       ...item,
       ...(item.motorista?.trim() ? { motorista: pseudonimos.get(normalizarChaveMotorista(item.motorista)) } : {}),
       ...(item.justificativa ? { justificativa: mascarar(item.justificativa) } : {}),
-      ...(item.observacao ? { observacao: mascarar(item.observacao) } : {}),
     }));
   }
 
