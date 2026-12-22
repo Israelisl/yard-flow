@@ -10,8 +10,9 @@ interface ConfiguracoesEmpresaDados {
   rotulosPerfis: { ADMIN: string; CONTROLE: string; LOGISTICA: string; AUDITOR: string };
   auditorVerMotoristaReal: boolean;
   painelPatioInternoAtivo: boolean;
-  toleranciaPesoPercent: number;
-  diasCacambaParada: number;
+  /** texto enquanto se digita: converter a cada tecla transforma campo vazio em 0 */
+  toleranciaPesoPercent: number | string;
+  diasCacambaParada: number | string;
   comparacaoPesoAtiva: boolean;
 }
 
@@ -187,11 +188,12 @@ export default function ConfiguracoesPage() {
                 <input
                   id="tolerancia"
                   type="number"
-                  step="0.5"
+                  step="0.01"
+                  required
                   min={0}
                   max={50}
                   value={cfg.toleranciaPesoPercent}
-                  onChange={(e) => setCfg({ ...cfg, toleranciaPesoPercent: Number(e.target.value) })}
+                  onChange={(e) => setCfg({ ...cfg, toleranciaPesoPercent: e.target.value })}
                 />
               </div>
               <div className="field">
@@ -199,10 +201,11 @@ export default function ConfiguracoesPage() {
                 <input
                   id="diasParada"
                   type="number"
+                  required
                   min={1}
                   max={365}
                   value={cfg.diasCacambaParada}
-                  onChange={(e) => setCfg({ ...cfg, diasCacambaParada: Number(e.target.value) })}
+                  onChange={(e) => setCfg({ ...cfg, diasCacambaParada: e.target.value })}
                 />
               </div>
             </div>

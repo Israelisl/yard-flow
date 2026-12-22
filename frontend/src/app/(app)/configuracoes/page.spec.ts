@@ -89,3 +89,22 @@ describe('parâmetros sensíveis', () => {
     expect(tela.html()).toContain('Senha incorreta.');
   });
 });
+
+describe('campos numéricos', () => {
+  it.each([
+    ['tolerancia', 'toleranciaPesoPercent', '4.25', 4.25],
+    ['diasParada', 'diasCacambaParada', '20', 20],
+  ])('%s: apagar deixa vazio e obrigatório, sem virar 0', async (id, chave, texto, valor) => {
+    const { tela, envios } = await abrir();
+    await tela.digitar(id, '');
+    expect(tela.porId(id).props).toMatchObject({ value: '', required: true });
+    await tela.digitar(id, texto);
+    await tela.enviar(id);
+    expect(envios[0].corpo).toMatchObject({ [chave]: valor });
+  });
+
+  it('a tolerância aceita duas casas', async () => {
+    const { tela } = await abrir();
+    expect(tela.porId('tolerancia').props.step).toBe('0.01');
+  });
+});
