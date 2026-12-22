@@ -273,6 +273,23 @@ describe('Cadastros configuráveis, rótulos de perfil, pseudônimo de motorista
         emPatioInternoFixas: 1,
       });
 
+      const resOndePatio = await fetch(`${base}/api/cacambas?statusCarga=EM_ENCHIMENTO&onde=PATIO`, {
+        headers: { authorization: `Bearer ${tokenAdmin}` },
+      });
+      expect(resOndePatio.status).toBe(200);
+      expect(((await resOndePatio.json()) as Array<{ numero: string }>).map((c) => c.numero)).toEqual(['R022']);
+
+      const resOndeExt = await fetch(`${base}/api/cacambas?statusCarga=EM_ENCHIMENTO&onde=UNIDADE_EXTERNA`, {
+        headers: { authorization: `Bearer ${tokenAdmin}` },
+      });
+      expect(resOndeExt.status).toBe(200);
+      expect(((await resOndeExt.json()) as Array<{ numero: string }>).map((c) => c.numero)).toEqual(['R021']);
+
+      const resOndeInvalido = await fetch(`${base}/api/cacambas?onde=INVALIDO`, {
+        headers: { authorization: `Bearer ${tokenAdmin}` },
+      });
+      expect(resOndeInvalido.status).toBe(400);
+
       const [audCfg] = await banco.db.select().from(auditoria).where(eq(auditoria.acao, 'CONFIGURACAO_ATUALIZADA'));
       expect(audCfg.estadoAnterior).toMatchObject({ painelPatioInternoAtivo: false });
       expect(audCfg.estadoNovo).toMatchObject({ painelPatioInternoAtivo: true });
