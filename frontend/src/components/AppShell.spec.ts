@@ -13,6 +13,14 @@ vi.mock('next/navigation', () => ({
 afterEach(() => vi.unstubAllGlobals());
 
 describe('AppShell', () => {
+  it('o primeiro link da página pula para o conteúdo', () => {
+    const html = renderToStaticMarkup(
+      createElement(AppShell, { usuario: { id: 1, nome: 'Pessoa', email: 'p@demo.local', perfil: 'CONTROLE' } }),
+    );
+    expect(html.match(/<a [^>]*>.*?<\/a>/)?.[0]).toMatch(/href="#conteudo"[^>]*>Ir para o conteúdo/);
+    expect(html).toMatch(/<main id="conteudo" tabindex="-1"/i);
+  });
+
   it('sair recarrega a página inteira, para nada do usuário anterior ficar na memória', async () => {
     const assign = vi.fn();
     vi.stubGlobal('window', { location: { assign } });
@@ -92,7 +100,7 @@ describe('AppShell', () => {
     expect(menuMatch).not.toBeNull();
     const menuHtml = menuMatch?.[0] ?? '';
     expect(menuHtml).toContain('Operador Logística');
-    expect(menuHtml.match(/role="menuitem"/g)).toHaveLength(2);
+    expect(menuHtml.match(/class="conta-menu-item/g)).toHaveLength(2);
     expect(menuHtml).toContain('Meu perfil');
     expect(menuHtml).toContain('Sair');
     expect(menuHtml).not.toContain('Cadastros');

@@ -25,7 +25,7 @@ const jetbrainsMono = localFont({
 });
 
 export const metadata: Metadata = {
-  title: 'Yard Flow | Controle de Caçambas e Pátio Industrial',
+  title: { default: 'Yard Flow | Controle de Caçambas e Pátio Industrial', template: '%s | Yard Flow' },
   description:
     'Controle de movimentação de caçambas, pesagem, conferência de NF e estoque em unidades externas (clientes e obras).',
 };

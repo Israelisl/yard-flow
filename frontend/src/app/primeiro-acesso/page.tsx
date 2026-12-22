@@ -5,6 +5,8 @@ import { PrimeiroAcessoFluxo } from '@/components/PrimeiroAcessoFluxo';
 import { chamarApiServidor, extrairIpCliente, nomeCookieSessao, sessaoRecusada } from '@/lib/api-client';
 import type { Usuario } from '@/lib/tipos';
 
+export const metadata = { title: 'Primeiro acesso' };
+
 export default async function PrimeiroAcessoPage() {
   const token = (await cookies()).get(nomeCookieSessao())?.value;
   if (!token) redirect('/login');

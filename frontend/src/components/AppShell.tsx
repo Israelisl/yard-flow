@@ -71,6 +71,9 @@ export function AppShell({ usuario, children }: { usuario: Usuario; children?: R
 
   return (
     <div className="shell">
+      <a href="#conteudo" className="pular-conteudo">
+        Ir para o conteúdo
+      </a>
       <header className="header-bar">
         <div className="brand">
           <Link
@@ -151,7 +154,9 @@ export function AppShell({ usuario, children }: { usuario: Usuario; children?: R
         </div>
       </header>
 
-      <main>{children}</main>
+      <main id="conteudo" tabIndex={-1}>
+        {children}
+      </main>
 
       <footer
         style={{
