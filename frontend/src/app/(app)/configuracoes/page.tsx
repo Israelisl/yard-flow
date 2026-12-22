@@ -88,7 +88,7 @@ export default function ConfiguracoesPage() {
       return;
     }
 
-    const res = await chamarProxyCliente<ConfiguracoesEmpresaDados>('/configuracoes/comparacao-peso', {
+    const res = await chamarProxyCliente<Pick<ConfiguracoesEmpresaDados, 'comparacaoPesoAtiva'>>('/configuracoes/comparacao-peso', {
       metodo: 'PATCH',
       corpo: { ativa: !cfg.comparacaoPesoAtiva, motivo: motivoPeso.trim() },
     });
@@ -97,7 +97,7 @@ export default function ConfiguracoesPage() {
       setErro(res.mensagem);
       return;
     }
-    setCfg(res.dados);
+    setCfg({ ...cfg, comparacaoPesoAtiva: res.dados.comparacaoPesoAtiva });
     setSenhaReauth('');
     setTotpReauth('');
     setMotivoPeso('');
