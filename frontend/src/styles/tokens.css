@@ -125,8 +125,7 @@ body {
 
 h1,
 h2,
-h3,
-.brand-name {
+h3 {
   font-family: var(--font-display), Impact, sans-serif;
   text-transform: uppercase;
   letter-spacing: 0.03em;
@@ -186,12 +185,6 @@ h2 {
   gap: var(--space-3);
 }
 
-.brand-name {
-  font-size: 1.75rem;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-}
-
 .brand-tag {
   font-size: 0.75rem;
   color: var(--text-muted);
@@ -216,18 +209,6 @@ h2 {
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: var(--space-4);
   margin-top: var(--space-6);
-}
-
-.grid-status-5 {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: var(--space-4);
-}
-
-.grid-status-2 {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-4);
 }
 
 .badge {
@@ -704,13 +685,6 @@ h2 {
   font-weight: 600;
 }
 
-.summary-note {
-  margin: 0 0 var(--space-8);
-  font-size: 1rem;
-  color: var(--text-muted);
-  max-width: 72ch;
-}
-
 .overlay-dot {
   width: 8px;
   height: 8px;
@@ -832,11 +806,6 @@ h2 {
   background: var(--ok-bg);
 }
 
-.alert-warn {
-  color: var(--warn);
-  background: var(--warn-bg);
-}
-
 .alert-danger {
   color: var(--danger);
   background: var(--danger-bg);
@@ -869,10 +838,6 @@ h2 {
 
   .hero-overlays-inline {
     display: none;
-  }
-
-  .grid-status-5 {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .summary-strip {
@@ -923,8 +888,6 @@ h2 {
     min-height: var(--touch-min);
   }
 
-  .grid-status-5,
-  .grid-status-2,
   .summary-strip {
     grid-template-columns: 1fr;
   }
@@ -1238,17 +1201,6 @@ h2 {
   font-weight: 600;
   color: var(--accent);
   margin-bottom: 4px;
-}
-
-.chat-msg-json {
-  margin: 6px 0 0;
-  padding: 8px 10px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  font-size: 0.75rem;
-  max-height: 160px;
-  overflow: auto;
 }
 
 .chat-consulta-form {
