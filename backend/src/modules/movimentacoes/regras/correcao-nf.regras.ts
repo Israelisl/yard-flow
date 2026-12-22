@@ -1,4 +1,10 @@
-import { centesimos, calcularPesagem, formatar, type AvisoRetorno } from './retorno-cheia.regras';
+import {
+  centesimos,
+  calcularPesagem,
+  formatar,
+  violacaoDeDivergencia,
+  type AvisoRetorno,
+} from './retorno-cheia.regras';
 import { TOLERANCIA_RELOGIO_MS } from './saida-vazia.regras';
 import { estado, formatarDataHora, regra, ROTULO_STATUS, type StatusCarga, type Violacao } from './tipos';
 
@@ -89,6 +95,9 @@ export function avaliarCorrecaoNf(e: EntradaCorrecaoNf): AvaliacaoCorrecaoNf {
     pesoNfKg,
     toleranciaPercent: e.toleranciaPercent,
   });
+
+  const foraDoLimite = violacaoDeDivergencia({ pesoLiquidoKg, pesoNfKg, divergenciaPercentual });
+  if (foraDoLimite) return recusar(foraDoLimite);
 
   // 4. a data faz sentido?
   if (dataHora.getTime() > agora.getTime() + TOLERANCIA_RELOGIO_MS) {

@@ -90,6 +90,22 @@ export function calcularPesagem(p: {
     excedeTolerancia: p.toleranciaPercent !== null && divergencia > centesimos(p.toleranciaPercent),
   };
 }
+
+/** O que cabe em `divergencia_percentual` (decimal 10,2): acima disso o banco responde com erro 500. */
+const DIVERGENCIA_MAXIMA_PERCENT = 99_999_999.99;
+
+export function violacaoDeDivergencia(p: {
+  pesoLiquidoKg: number;
+  pesoNfKg: number;
+  divergenciaPercentual: number;
+}): Violacao | null {
+  if (p.divergenciaPercentual <= DIVERGENCIA_MAXIMA_PERCENT) return null;
+  return regra(
+    'DIVERGENCIA_FORA_DO_LIMITE',
+    `O peso da NF (${formatar(p.pesoNfKg, 2)} kg) está muito distante do peso pesado (${formatar(p.pesoLiquidoKg, 2)} kg): confira o peso da NF e o peso bruto.`,
+  );
+}
+
 export function avaliarRetornoCheia(e: EntradaRetornoCheia): AvaliacaoRetornoCheia {
   const { cacamba, material, pesagem, local, agora, dataHora, dataUltimaMovimentacao } = e;
   const recusar = (violacao: Violacao): AvaliacaoRetornoCheia => ({ violacao });
@@ -164,6 +180,8 @@ export function avaliarRetornoCheia(e: EntradaRetornoCheia): AvaliacaoRetornoChe
       ),
     );
   }
+  const foraDoLimite = violacaoDeDivergencia({ pesoLiquidoKg, pesoNfKg: pesagem.pesoNfKg, divergenciaPercentual });
+  if (foraDoLimite) return recusar(foraDoLimite);
 
   if (dataHora.getTime() > agora.getTime() + TOLERANCIA_RELOGIO_MS) {
     return recusar(regra('DATA_NO_FUTURO', 'A data e a hora do retorno não podem estar no futuro.'));
