@@ -113,6 +113,10 @@ jobs:
         working-directory: frontend
       - run: npm run test:e2e
         working-directory: frontend
+      - name: Conteúdo da página em caso de falha
+        if: failure()
+        run: cat test-results/*/error-context.md || true
+        working-directory: frontend
 
   segredos:
     runs-on: ubuntu-latest

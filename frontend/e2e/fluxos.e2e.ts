@@ -94,6 +94,7 @@ test('retorno cheia: 12.430 é doze mil quatrocentos e trinta quilos', async ({ 
   await page.locator('#mov-bruto').fill('12.430');
   await page.locator('#mov-nf').fill('NF-E2E-1');
   await page.locator('#mov-peso-nf').fill('9.980');
+  await page.locator('#mov-local').selectOption({ label: 'Pátio Cheias' });
   await page.getByRole('button', { name: 'Registrar movimentação' }).click();
 
   await expect(page.locator('.alert-ok')).toContainText('registrada para a caçamba R003');

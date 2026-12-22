@@ -33,6 +33,8 @@ export default defineConfig({
     ...devices['Desktop Chrome'],
     baseURL: ORIGEM_WEB,
     locale: 'pt-BR',
+    // sem isto, uma ação presa consome o teste inteiro e o erro não diz qual foi
+    actionTimeout: 15_000,
     screenshot: 'only-on-failure',
   },
   webServer: [
