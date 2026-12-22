@@ -111,3 +111,12 @@ describe('encerrarSessao', () => {
     expect(assign).toHaveBeenCalledExactlyOnceWith(destino);
   });
 });
+
+it('sessão expirada no meio do uso leva ao login com o motivo e o retorno', async () => {
+  const replace = vi.fn();
+  vi.stubGlobal('window', { location: { pathname: '/cacambas', search: '?onde=PATIO', replace } });
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({}, { status: 401 })));
+  await chamarProxyCliente('/cacambas');
+  vi.unstubAllGlobals();
+  expect(replace).toHaveBeenCalledExactlyOnceWith('/login?retorno=%2Fcacambas%3Fonde%3DPATIO&motivo=expirada');
+});

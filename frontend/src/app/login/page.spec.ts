@@ -16,9 +16,11 @@ describe('tela de login', () => {
     busca.valor = '';
   });
 
-  it('avisa quando a saída não foi confirmada e ignora motivo desconhecido', () => {
+  it('avisa saída não confirmada e sessão terminada, e ignora motivo desconhecido', () => {
     busca.valor = 'motivo=saida-incompleta';
     expect(renderToStaticMarkup(createElement(LoginPage))).toContain('não confirmou o encerramento da sessão');
+    busca.valor = 'retorno=%2Fcacambas&motivo=expirada';
+    expect(renderToStaticMarkup(createElement(LoginPage))).toContain('Sua sessão terminou');
     busca.valor = 'motivo=constructor';
     expect(renderToStaticMarkup(createElement(LoginPage))).not.toContain('role="status"');
   });

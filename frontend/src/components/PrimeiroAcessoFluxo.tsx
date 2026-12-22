@@ -25,7 +25,7 @@ export function PrimeiroAcessoFluxo({ usuarioInicial }: { usuarioInicial: Usuari
   async function atualizarEstadoUsuario() {
     const res = await fetch('/api/sessao/me', { cache: 'no-store' });
     if (!res.ok) {
-      router.replace('/login');
+      router.replace('/login?motivo=expirada');
       return null;
     }
     const dados = (await res.json()) as { usuario?: Usuario } & Usuario;

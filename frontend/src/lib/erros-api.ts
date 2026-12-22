@@ -163,7 +163,7 @@ export async function chamarProxyCliente<T>(
 
     if (resposta.status === 401 && typeof window !== 'undefined') {
       const destino = encodeURIComponent(window.location.pathname + window.location.search);
-      window.location.replace(`/login?retorno=${destino}`);
+      window.location.replace(`/login?retorno=${destino}&motivo=expirada`);
       return { ok: false, status: 401, mensagem: 'Sessão expirada. Redirecionando para o login.' };
     }
 

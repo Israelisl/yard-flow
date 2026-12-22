@@ -48,7 +48,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         message:
-          res.status >= 500 ? ERRO_API_INDISPONIVEL.message : 'Credenciais inválidas ou conta temporariamente bloqueada.',
+          res.status >= 500
+            ? ERRO_API_INDISPONIVEL.message
+            : res.status === 429
+              ? res.erro.message
+              : 'Credenciais inválidas ou conta temporariamente bloqueada.',
       },
       { status: res.status, headers: CABECALHOS_PRIVADOS },
     );

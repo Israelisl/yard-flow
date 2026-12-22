@@ -8,6 +8,7 @@ import { YardFlowLogoHorizontal } from '@/components/YardFlowMarca';
 import { sanitizarRetornoLogin } from '@/lib/proxy-allowlist';
 
 const AVISOS = new Map([
+  ['expirada', 'Sua sessão terminou. Entre de novo para continuar de onde parou.'],
   [
     'saida-incompleta',
     'Você saiu, mas o servidor não confirmou o encerramento da sessão. Se este aparelho não é seu, entre de novo e troque a senha: isso encerra as outras sessões.',

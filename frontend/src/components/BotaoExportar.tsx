@@ -14,7 +14,8 @@ export function BotaoExportar({ arquivo, query }: { arquivo: string; query: stri
     try {
       const res = await fetch(`/api/proxy/relatorios/${arquivo}${query}`, { cache: 'no-store' });
       if (res.status === 401) {
-        window.location.replace(`/login?retorno=${encodeURIComponent(window.location.pathname + window.location.search)}`);
+        const destino = encodeURIComponent(window.location.pathname + window.location.search);
+        window.location.replace(`/login?retorno=${destino}&motivo=expirada`);
         return;
       }
       if (!res.ok) {
