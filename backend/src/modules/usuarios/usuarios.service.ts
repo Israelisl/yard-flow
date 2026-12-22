@@ -17,6 +17,16 @@ import { hashSenha } from '../auth/senha';
 import type { AtualizarUsuarioDto } from './dto/atualizar-usuario.dto';
 import type { CriarUsuarioDto } from './dto/criar-usuario.dto';
 
+const SEM_MFA = {
+  mfaAtivo: false,
+  mfaSegredo: null,
+  mfaSegredoPendente: null,
+  mfaUltimoPassoUsado: null,
+  mfaFalhas: 0,
+  mfaBloqueadoAte: null,
+  mfaCodigosRecuperacao: [],
+};
+
 @Injectable()
 export class UsuariosService {
   constructor(
@@ -37,7 +47,8 @@ export class UsuariosService {
           mfaAtivo: usuarios.mfaAtivo,
           criadoEm: usuarios.criadoEm,
         })
-        .from(usuarios),
+        .from(usuarios)
+        .where(isNull(usuarios.excluidoEm)),
     );
   }
 
@@ -193,23 +204,48 @@ export class UsuariosService {
     });
   }
 
-  async resetarMfaPeloAdmin(admin: UsuarioAutenticado, alvoId: number) {
+  /** Tira o acesso para sempre e libera vaga e e-mail. Fica só o nome, que o histórico mostra. */
+  async excluirPeloAdmin(admin: UsuarioAutenticado, alvoId: number) {
     exigirReautenticacaoRecente(admin);
+    const senhaHash = await hashSenha(gerarSenhaTemporaria());
 
     return this.db.emTransacao(async (tx) => {
       const alvo = await this.travarAlvoNaoAdmin(tx, alvoId);
       await tx
         .update(usuarios)
         .set({
-          mfaAtivo: false,
-          mfaSegredo: null,
-          mfaSegredoPendente: null,
-          mfaUltimoPassoUsado: null,
-          mfaFalhas: 0,
-          mfaBloqueadoAte: null,
-          mfaCodigosRecuperacao: [],
+          ativo: false,
+          excluidoEm: new Date(),
+          // sem "@": não coincide com e-mail que alguém possa cadastrar
+          email: `excluido:${alvo.id}`,
+          senhaHash,
+          senhaTemporariaExpiraEm: null,
+          ...SEM_MFA,
         })
         .where(eq(usuarios.id, alvo.id));
+      await this.revogarSessoes(tx, alvo.id);
+      await this.auditoria.registrar(
+        {
+          tenantId: admin.tenantId,
+          autorUsuarioId: admin.id,
+          autorTipo: 'USUARIO',
+          acao: 'USUARIO_EXCLUIDO',
+          alvoTipo: 'usuario',
+          alvoId: String(alvo.id),
+          estadoAnterior: { perfil: alvo.perfil, ativo: alvo.ativo },
+        },
+        tx,
+      );
+      return { usuarioId: alvo.id, excluido: true };
+    });
+  }
+
+  async resetarMfaPeloAdmin(admin: UsuarioAutenticado, alvoId: number) {
+    exigirReautenticacaoRecente(admin);
+
+    return this.db.emTransacao(async (tx) => {
+      const alvo = await this.travarAlvoNaoAdmin(tx, alvoId);
+      await tx.update(usuarios).set(SEM_MFA).where(eq(usuarios.id, alvo.id));
       await this.revogarSessoes(tx, alvo.id);
       await this.auditoria.registrar(
         {
@@ -237,7 +273,12 @@ export class UsuariosService {
   }
 
   private async travarAlvoNaoAdmin(tx: Transacao, alvoId: number) {
-    const [alvo] = await tx.select().from(usuarios).where(eq(usuarios.id, alvoId)).limit(1).for('update');
+    const [alvo] = await tx
+      .select()
+      .from(usuarios)
+      .where(and(eq(usuarios.id, alvoId), isNull(usuarios.excluidoEm)))
+      .limit(1)
+      .for('update');
     if (!alvo) {
       throw new NotFoundException('Usuário não encontrado.');
     }

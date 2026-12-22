@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Perfis } from '../../common/decorators/perfis.decorator';
@@ -39,6 +39,12 @@ export class UsuariosController {
   })
   atualizar(@CurrentUser() admin: UsuarioAutenticado, @Param() { id }: IdParam, @Body() dto: AtualizarUsuarioDto) {
     return this.usuarios.atualizarPeloAdmin(admin, id, dto);
+  }
+
+  @Delete(':id')
+  @ApiOperation({ summary: 'Exclui usuário não-admin: perde o acesso e sai da lista, mas o nome fica no histórico' })
+  excluir(@CurrentUser() admin: UsuarioAutenticado, @Param() { id }: IdParam) {
+    return this.usuarios.excluirPeloAdmin(admin, id);
   }
 
   @HttpCode(200)

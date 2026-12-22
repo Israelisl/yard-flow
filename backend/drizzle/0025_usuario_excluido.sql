@@ -1,0 +1,2 @@
+ALTER TABLE "usuarios" ADD COLUMN "excluido_em" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "usuarios" ADD CONSTRAINT "usuario_excluido_inativo" CHECK ("usuarios"."excluido_em" IS NULL OR NOT "usuarios"."ativo");
