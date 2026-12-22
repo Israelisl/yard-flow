@@ -49,6 +49,14 @@ describe('AppShell', () => {
     expect(menuHtml).toContain('Usuários');
     expect(menuHtml).toContain('Configurações');
     expect(menuHtml).toContain('Sair');
+
+    const footerMatch = html.match(/<footer[\s\S]*?<\/footer>/);
+    expect(footerMatch).not.toBeNull();
+    const footerHtml = footerMatch?.[0] ?? '';
+    const posTextoSuporte = footerHtml.indexOf('Canal de suporte e feedback');
+    const posBotaoSuporte = footerHtml.indexOf('Relatar um problema');
+    expect(posTextoSuporte).toBeGreaterThan(-1);
+    expect(posBotaoSuporte).toBeGreaterThan(posTextoSuporte);
   });
 
   it('oculta Cadastros, Usuários e Configurações no menu da conta para perfis não ADMIN', () => {
@@ -75,5 +83,6 @@ describe('AppShell', () => {
     expect(menuHtml).not.toContain('Cadastros');
     expect(menuHtml).not.toContain('Usuários');
     expect(menuHtml).not.toContain('Configurações');
+    expect(html).toContain('Enviar feedback');
   });
 });

@@ -6,7 +6,7 @@ type MarcaProps = SVGProps<SVGSVGElement> & {
 
 /**
  * Logo horizontal inline (variante currentColor).
- * Herda a cor do tema via `currentColor` mantendo o destaque laranja (#E8590C).
+ * Herda a cor do tema via `currentColor`, mantendo as barras laranja (#E8590C) e azul-ardósia (#536B78).
  */
 export function YardFlowLogoHorizontal({
   titulo = 'Yard Flow',
@@ -34,7 +34,7 @@ export function YardFlowLogoHorizontal({
 
       <g transform="translate(2,2.00) scale(0.9)">
         <path d="M13.00,10.00 L55.00,10.00 L54.20,19.00 L13.80,19.00Z" fill="#E8590C" />
-        <path d="M10.07,22.00 L49.93,22.00 L49.13,31.00 L10.87,31.00Z" fill="currentColor" />
+        <path d="M10.07,22.00 L49.93,22.00 L49.13,31.00 L10.87,31.00Z" fill="#536B78" />
         <path d="M7.13,34.00 L44.87,34.00 L44.07,43.00 L7.93,43.00Z" fill="currentColor" />
         <path d="M4.20,46.00 L39.80,46.00 L39.00,55.00 L5.00,55.00Z" fill="currentColor" />
       </g>
@@ -69,7 +69,7 @@ export function YardFlowLogoHorizontal({
 
 /**
  * Símbolo inline (variante currentColor).
- * Herda a cor do tema via `currentColor` mantendo o destaque laranja (#E8590C).
+ * Herda a cor do tema via `currentColor`, mantendo as barras laranja (#E8590C) e azul-ardósia (#536B78).
  */
 export function YardFlowSimbolo({
   titulo = 'Yard Flow símbolo',
@@ -89,7 +89,7 @@ export function YardFlowSimbolo({
     >
       {decorativo ? null : <title>{titulo}</title>}
       <path d="M13.00,10.00 L55.00,10.00 L54.20,19.00 L13.80,19.00Z" fill="#E8590C" />
-      <path d="M10.07,22.00 L49.93,22.00 L49.13,31.00 L10.87,31.00Z" fill="currentColor" />
+      <path d="M10.07,22.00 L49.93,22.00 L49.13,31.00 L10.87,31.00Z" fill="#536B78" />
       <path d="M7.13,34.00 L44.87,34.00 L44.07,43.00 L7.93,43.00Z" fill="currentColor" />
       <path d="M4.20,46.00 L39.80,46.00 L39.00,55.00 L5.00,55.00Z" fill="currentColor" />
     </svg>
