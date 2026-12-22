@@ -5,6 +5,7 @@ import { CampoSenha } from '@/components/CampoSenha';
 import { EstadoErro, SkeletonCards } from '@/components/Estados';
 import { Janela } from '@/components/Janela';
 import { chamarProxyCliente } from '@/lib/erros-api';
+import type { Usuario } from '@/lib/tipos';
 
 interface ConfiguracoesEmpresaDados {
   rotulosPerfis: { ADMIN: string; CONTROLE: string; LOGISTICA: string; AUDITOR: string };
@@ -18,6 +19,7 @@ interface ConfiguracoesEmpresaDados {
 
 export default function ConfiguracoesPage() {
   const [cfg, setCfg] = useState<ConfiguracoesEmpresaDados | null>(null);
+  const [usuario, setUsuario] = useState<Usuario | null>(null);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
   const [sucesso, setSucesso] = useState<string | null>(null);
@@ -32,7 +34,13 @@ export default function ConfiguracoesPage() {
   const carregar = useCallback(async () => {
     setCarregando(true);
     setErro(null);
-    const res = await chamarProxyCliente<ConfiguracoesEmpresaDados>('/configuracoes');
+    const [rMe, res] = await Promise.all([
+      fetch('/api/sessao/me', { cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null),
+      chamarProxyCliente<ConfiguracoesEmpresaDados>('/configuracoes'),
+    ]);
+    if (rMe?.usuario) setUsuario(rMe.usuario as Usuario);
     if (!res.ok) {
       setErro(res.mensagem);
       setCarregando(false);
@@ -134,6 +142,17 @@ export default function ConfiguracoesPage() {
       res.dados.comparacaoPesoAtiva
         ? 'Comparação automática de peso ativada.'
         : 'Comparação automática de peso desativada (caçambas já bloqueadas permanecem bloqueadas).',
+    );
+  }
+
+  if (usuario && usuario.perfil !== 'ADMIN') {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        <h1 className="page-title">Configurações da empresa</h1>
+        <section className="alert alert-danger" role="alert">
+          Acesso restrito a administradores da empresa.
+        </section>
+      </div>
     );
   }
 

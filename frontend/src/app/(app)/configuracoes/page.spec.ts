@@ -108,3 +108,9 @@ describe('campos numéricos', () => {
     expect(tela.porId('tolerancia').props.step).toBe('0.01');
   });
 });
+
+it('quem não é ADMIN vê o aviso de acesso restrito, sem formulário', async () => {
+  const { tela } = await abrir({ 'GET /api/sessao/me': { usuario: { id: 2, nome: 'Auditor', perfil: 'AUDITOR' } } });
+  expect(tela.html()).toContain('Acesso restrito a administradores da empresa.');
+  expect(tela.html()).not.toContain('<form');
+});
