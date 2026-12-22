@@ -2,7 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { IsEmail, IsNotEmpty, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
 
-export class LoginDto {
+export class EsqueciSenhaDto {
   @ApiProperty({ example: 'demo' })
   @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim().toLowerCase() : value))
   @IsString()
@@ -18,7 +18,9 @@ export class LoginDto {
   @IsEmail({}, { message: 'e-mail inválido' })
   @MaxLength(150)
   email: string;
+}
 
+export class LoginDto extends EsqueciSenhaDto {
   @ApiProperty({ example: 'sua-senha' })
   @IsString()
   @IsNotEmpty({ message: 'informe a senha' })

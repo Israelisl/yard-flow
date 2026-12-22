@@ -122,6 +122,9 @@ function FormularioLogin() {
           <button type="submit" className="btn-primary" disabled={enviando}>
             {enviando ? 'Entrando...' : 'Entrar'}
           </button>
+          <Link href="/esqueci-senha" style={{ alignSelf: 'center' }}>
+            Esqueci a senha
+          </Link>
         </form>
       </section>
     </main>

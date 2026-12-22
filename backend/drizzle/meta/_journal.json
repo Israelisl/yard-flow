@@ -183,6 +183,13 @@
       "when": 1797975933828,
       "tag": "0025_usuario_excluido",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1797976135275,
+      "tag": "0026_pedido_reset_senha",
+      "breakpoints": true
     }
   ]
 }

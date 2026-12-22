@@ -229,6 +229,8 @@ export const usuarios = pgTable(
     criadoEm: timestamp('criado_em', { withTimezone: true }).defaultNow().notNull(),
     // a linha fica porque o histórico aponta para ela; o e-mail é trocado na exclusão e pode ser usado de novo
     excluidoEm: timestamp('excluido_em', { withTimezone: true }),
+    // pedido de "esqueci a senha" em aberto; o reset pelo ADMIN ou um login com sucesso encerra
+    resetSolicitadoEm: timestamp('reset_solicitado_em', { withTimezone: true }),
   },
   (t) => [
     check('usuario_excluido_inativo', sql`${t.excluidoEm} IS NULL OR NOT ${t.ativo}`),
@@ -604,6 +606,9 @@ export const filaEspelhoPlanilha = pgTable(
 );
 
 // ───────── Suporte e feedback por empresa (protegida por FORCE RLS) ─────────
+/** Identifica o chamado aberto pelo "esqueci a senha" de um ADMIN, que o dono encerra ao redefinir o acesso. */
+export const ASSUNTO_ESQUECI_SENHA = 'Esqueci a senha (administrador)';
+
 export const suporteRegistros = pgTable(
   'suporte_registros',
   {

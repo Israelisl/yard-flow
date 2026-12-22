@@ -16,6 +16,7 @@ interface UsuarioLista {
   ativo: boolean;
   trocaSenhaObrigatoria?: boolean;
   mfaAtivo?: boolean;
+  resetSolicitadoEm?: string | null;
   criadoEm?: string;
 }
 
@@ -231,6 +232,8 @@ export default function UsuariosPage() {
     await executar(acao);
   }
 
+  const pedidosDeSenha = lista.filter((u) => u.resetSolicitadoEm);
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
       <div>
@@ -247,6 +250,16 @@ export default function UsuariosPage() {
         <div className="alert alert-ok" role="status">
           {aviso}
         </div>
+      ) : null}
+
+      {pedidosDeSenha.length > 0 ? (
+        <section className="alert" role="status">
+          <strong>
+            {pedidosDeSenha.length === 1 ? '1 pessoa pediu' : `${pedidosDeSenha.length} pessoas pediram`} uma senha nova:
+          </strong>{' '}
+          {pedidosDeSenha.map((u) => u.nome).join(', ')}. O pedido vem da tela de login, sem identificação. Confirme com a
+          pessoa antes de usar Resetar senha no menu dela.
+        </section>
       ) : null}
 
       {senhaEmitida ? (
@@ -346,6 +359,11 @@ export default function UsuariosPage() {
                       <span className={u.ativo ? 'badge badge-ok' : 'badge badge-warn'}>
                         {u.ativo ? 'Ativo' : 'Inativo'}
                       </span>
+                      {u.resetSolicitadoEm ? (
+                        <div style={{ marginTop: '6px', fontSize: '0.8125rem' }}>
+                          Pediu senha nova em {formatarDataPtBr(u.resetSolicitadoEm)}
+                        </div>
+                      ) : null}
                     </td>
                     <td>
                       {u.perfil !== 'ADMIN' ? (

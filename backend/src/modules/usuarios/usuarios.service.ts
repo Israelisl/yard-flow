@@ -45,6 +45,7 @@ export class UsuariosService {
           ativo: usuarios.ativo,
           trocaSenhaObrigatoria: usuarios.trocaSenhaObrigatoria,
           mfaAtivo: usuarios.mfaAtivo,
+          resetSolicitadoEm: usuarios.resetSolicitadoEm,
           criadoEm: usuarios.criadoEm,
         })
         .from(usuarios)
@@ -134,6 +135,7 @@ export class UsuariosService {
           senhaHash,
           trocaSenhaObrigatoria: true,
           senhaTemporariaExpiraEm,
+          resetSolicitadoEm: null,
         })
         .where(eq(usuarios.id, alvo.id));
 
@@ -178,7 +180,10 @@ export class UsuariosService {
         ativo: dto.ativo ?? alvo.ativo,
       };
       if (novo.email !== alvo.email) await this.exigirEmailLivre(tx, novo.email);
-      await tx.update(usuarios).set(novo).where(eq(usuarios.id, alvo.id));
+      await tx
+        .update(usuarios)
+        .set({ ...novo, ...(novo.ativo ? {} : { resetSolicitadoEm: null }) })
+        .where(eq(usuarios.id, alvo.id));
       // corrigir só o nome não muda o acesso
       const mudouAcesso = novo.email !== alvo.email || novo.perfil !== alvo.perfil || novo.ativo !== alvo.ativo;
       if (mudouAcesso) await this.revogarSessoes(tx, alvo.id);
@@ -216,6 +221,7 @@ export class UsuariosService {
         .set({
           ativo: false,
           excluidoEm: new Date(),
+          resetSolicitadoEm: null,
           // sem "@": não coincide com e-mail que alguém possa cadastrar
           email: `excluido:${alvo.id}`,
           senhaHash,

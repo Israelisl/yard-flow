@@ -1,10 +1,11 @@
 import { eq } from 'drizzle-orm';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { redefinirAdminDono } from '../../db/provisionamento-dono';
 import { garantirRolesBanco, ROLE_RUNTIME, urlComoRole } from '../../db/roles';
-import { auditoria, empresas, sessoes, tentativasLogin, usuarios } from '../../db/schema';
+import { auditoria, empresas, sessoes, suporteRegistros, tentativasLogin, usuarios } from '../../db/schema';
 import { criarAppDeTeste } from '../../test-utils/app-teste';
 import { abrirBancoDeTeste } from '../../test-utils/banco-teste';
-import { MSG_LOGIN_INVALIDO } from './auth.service';
+import { MSG_LOGIN_INVALIDO, MSG_PEDIDO_RESET } from './auth.service';
 import { gerarCodigoTotp, gerarCodigoTotpParaPasso, passoTotpParaTimestamp } from './mfa-totp';
 import { hashSenha } from './senha';
 
@@ -563,6 +564,99 @@ describe('Onboarding por senha temporária (72h), teto de usuários, MFA TOTP e 
       // o e-mail e a vaga servem para uma conta nova
       const deNovo = (await criar(1)).corpo as unknown as { usuario: { id: number } };
       expect(deNovo.usuario.id).not.toBe(criado.usuario.id);
+    });
+
+    describe('esqueci a senha', () => {
+      const pedir = (email: string, codigoEmpresa = 'atk') =>
+        chamar('POST', '/auth/esqueci-senha', undefined, { codigoEmpresa, email });
+      const pedidosNaAuditoria = () =>
+        banco.db.select().from(auditoria).where(eq(auditoria.acao, 'RESET_SENHA_SOLICITADO'));
+      const operador = async (extra: Partial<typeof usuarios.$inferInsert> = {}) => {
+        const [linha] = await banco.db
+          .insert(usuarios)
+          .values({
+            tenantId,
+            nome: 'Operador',
+            email: 'op@atk.local',
+            senhaHash: await hashSenha(SENHA),
+            perfil: 'LOGISTICA',
+            ...extra,
+          })
+          .returning();
+        return linha;
+      };
+      const pedidoDe = async (id: number) =>
+        (await banco.db.select().from(usuarios).where(eq(usuarios.id, id)))[0].resetSolicitadoEm;
+
+      it('cria um só pedido, não mexe em senha nem sessão, e o reset do ADMIN encerra', async () => {
+        const { id } = await operador();
+        const sessaoOperador = await entrar('op@atk.local');
+
+        const respostas = await Promise.all([pedir('op@atk.local'), pedir(' OP@atk.local ')]);
+        for (const r of respostas) expect(r).toEqual({ status: 200, corpo: { message: MSG_PEDIDO_RESET } });
+        await vi.waitFor(async () => expect(await pedidoDe(id)).not.toBeNull(), 5000);
+        await pedir('op@atk.local');
+        await new Promise((ok) => setTimeout(ok, 500));
+        expect(await pedidosNaAuditoria()).toMatchObject([
+          { alvoId: String(id), autorTipo: 'SISTEMA', autorUsuarioId: null },
+        ]);
+        expect((await chamar('GET', '/auth/me', sessaoOperador)).status).toBe(200);
+
+        const token = await entrar();
+        await ativarMfa(token);
+        const naLista = async () =>
+          (
+            (await chamar('GET', '/usuarios', token)).corpo as unknown as { id: number; resetSolicitadoEm: string }[]
+          ).find((u) => u.id === id)?.resetSolicitadoEm;
+        expect(await naLista()).toBeTruthy();
+        expect((await chamar('POST', `/usuarios/${id}/reset-senha`, token)).status).toBe(200);
+        expect(await naLista()).toBeNull();
+      });
+
+      it('entrar com a senha atual encerra o pedido feito por outra pessoa', async () => {
+        const { id } = await operador({ resetSolicitadoEm: new Date() });
+        expect(await entrar('op@atk.local', 'senha-errada-123')).toBeUndefined();
+        expect(await pedidoDe(id)).not.toBeNull();
+        expect(await entrar('op@atk.local')).toBeTruthy();
+        expect(await pedidoDe(id)).toBeNull();
+      });
+
+      it('responde igual para conta e empresa inexistentes ou desativada, sem registrar nada, e limita por IP', async () => {
+        const { id } = await operador({ ativo: false });
+        const respostas = [
+          await pedir('ninguem@atk.local'),
+          await pedir('op@atk.local'),
+          await pedir('op@atk.local', 'nao-existe'),
+        ];
+        for (const r of respostas) expect(r).toEqual({ status: 200, corpo: { message: MSG_PEDIDO_RESET } });
+        await new Promise((ok) => setTimeout(ok, 500));
+        expect(await pedidoDe(id)).toBeNull();
+        expect(await pedidosNaAuditoria()).toHaveLength(0);
+
+        await pedir('ninguem@atk.local');
+        await pedir('ninguem@atk.local');
+        expect((await pedir('ninguem@atk.local')).status).toBe(429);
+      });
+
+      it('para ADMIN abre um único chamado de suporte, que a redefinição pelo dono encerra', async () => {
+        const chamados = () => banco.db.select().from(suporteRegistros);
+        expect(await pedir('admin@atk.local')).toEqual({ status: 200, corpo: { message: MSG_PEDIDO_RESET } });
+        await vi.waitFor(async () => expect(await chamados()).toHaveLength(1), 5000);
+        await pedir('admin@atk.local');
+        await new Promise((ok) => setTimeout(ok, 500));
+        expect(await chamados()).toMatchObject([{ tipo: 'SUPORTE', status: 'ABERTO', tenantId }]);
+        expect((await admin()).resetSolicitadoEm).toBeNull();
+        expect(await entrar()).toBeTruthy();
+
+        await redefinirAdminDono(banco.db, {
+          codigoEmpresa: 'atk',
+          emailAdmin: 'admin@atk.local',
+          motivo: 'Identidade conferida por telefone',
+          resetarMfa: false,
+          confirmacao: 'REDEFINIR_ADMIN:atk:admin@atk.local',
+        });
+        expect(await chamados()).toMatchObject([{ status: 'RESOLVIDO' }]);
+      });
     });
   });
 });

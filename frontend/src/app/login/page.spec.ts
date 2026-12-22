@@ -1,6 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
+import EsqueciSenhaPage from '../esqueci-senha/page';
 import LoginPage from './page';
 
 vi.mock('next/navigation', () => ({
@@ -13,5 +14,10 @@ describe('tela de login', () => {
     const html = renderToStaticMarkup(createElement(LoginPage));
     expect(html).toContain('name="senha"');
     expect(html).toMatch(/<form[^>]*method="post"/i);
+  });
+
+  it('oferece o pedido de nova senha, que também não põe o e-mail na URL', () => {
+    expect(renderToStaticMarkup(createElement(LoginPage))).toContain('href="/esqueci-senha"');
+    expect(renderToStaticMarkup(createElement(EsqueciSenhaPage))).toMatch(/<form[^>]*method="post"/i);
   });
 });

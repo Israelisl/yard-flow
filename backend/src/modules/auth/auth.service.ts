@@ -12,7 +12,7 @@ import {
 } from '@nestjs/common';
 import { and, eq, gt, inArray, isNull, lt, lte, ne, or, sql } from 'drizzle-orm';
 import { formatarLogEstruturado } from '../../common/logging/sanitizador-log';
-import { empresas, sessoes, tentativasLogin, usuarios } from '../../db/schema';
+import { ASSUNTO_ESQUECI_SENHA, empresas, sessoes, suporteRegistros, tentativasLogin, usuarios } from '../../db/schema';
 import { TenantDbService, type Transacao } from '../../db/tenant-db.service';
 import { AuditoriaService } from '../auditoria/auditoria.service';
 import { UsuarioAutenticado } from './auth.types';
@@ -41,6 +41,7 @@ import {
 import { gerarTokenSessao, hashTokenSessao, LimitadorFalhasSessaoIp, parseTokenSessao } from './sessao-token';
 
 export const MSG_LOGIN_INVALIDO = 'Credenciais inválidas';
+export const MSG_PEDIDO_RESET = 'Se os dados estiverem corretos, o pedido foi enviado.';
 export const MSG_SESSAO_INVALIDA = 'Sessão inválida ou expirada. Faça login novamente';
 const MSG_CONTA_BLOQUEADA =
   'Muitas tentativas para esta conta. Aguarde até 15 minutos ou peça ao administrador para redefinir sua senha.';
@@ -186,11 +187,89 @@ export class AuthService {
       // a senha foi conferida fora desta transação: se mudou nesse meio-tempo, a sessão nasceria depois da revogação
       const atual = await this.travarUsuario(tx, usuario.id);
       if (atual.senhaHash !== usuario.senhaHash || !atual.ativo) throw new UnauthorizedException(MSG_LOGIN_INVALIDO);
+      // quem entrou não precisa mais da senha nova, e um pedido feito por terceiros some da lista do ADMIN
+      if (atual.resetSolicitadoEm) {
+        await tx.update(usuarios).set({ resetSolicitadoEm: null }).where(eq(usuarios.id, atual.id));
+      }
       return this.criarSessao(tx, atual, ipLimpo);
     }, empresa.id);
 
     this.logger.log(formatarLogEstruturado('info', 'auth.login_ok', { usuarioId: usuario.id, ip: ipLimpo }));
     return { ...resposta, dispositivo: renovarDispositivo(dispositivos, chaveConta) };
+  }
+
+  /** Responde antes de procurar a conta: nem o texto, nem o status, nem o tempo dizem se ela existe. */
+  pedirResetDeSenha(codigoEmpresa: string, email: string) {
+    void this.registrarPedidoDeReset(codigoEmpresa, email).catch((e: unknown) =>
+      this.logger.error(
+        formatarLogEstruturado('error', 'auth.pedido_reset_falhou', {
+          erro: e instanceof Error ? e.message : 'erro desconhecido',
+        }),
+      ),
+    );
+    return { message: MSG_PEDIDO_RESET };
+  }
+
+  private async registrarPedidoDeReset(codigoEmpresa: string, email: string) {
+    const [empresa] = await this.tenantDb.semContextoGlobal((db) =>
+      db
+        .select({ id: empresas.id })
+        .from(empresas)
+        .where(and(eq(empresas.codigo, codigoEmpresa), eq(empresas.estado, 'ATIVA')))
+        .limit(1),
+    );
+    if (!empresa) return;
+
+    await this.tenantDb.emTransacao(async (tx) => {
+      // a trava faz pedidos paralelos da mesma conta virarem um só
+      const [conta] = await tx
+        .select()
+        .from(usuarios)
+        .where(and(eq(usuarios.tenantId, empresa.id), eq(usuarios.email, email), eq(usuarios.ativo, true)))
+        .limit(1)
+        .for('update');
+      if (!conta) return;
+
+      if (conta.perfil === 'ADMIN') {
+        const [aberto] = await tx
+          .select({ id: suporteRegistros.id })
+          .from(suporteRegistros)
+          .where(
+            and(
+              eq(suporteRegistros.tenantId, empresa.id),
+              eq(suporteRegistros.autorUsuarioId, conta.id),
+              eq(suporteRegistros.assunto, ASSUNTO_ESQUECI_SENHA),
+              eq(suporteRegistros.status, 'ABERTO'),
+            ),
+          )
+          .limit(1);
+        if (aberto) return;
+        await tx.insert(suporteRegistros).values({
+          tenantId: empresa.id,
+          autorUsuarioId: conta.id,
+          tipo: 'SUPORTE',
+          assunto: ASSUNTO_ESQUECI_SENHA,
+          mensagem:
+            `Pedido feito na tela de login, sem autenticação, para a conta ${conta.email}. ` +
+            'Confira a identidade da pessoa por outro canal antes de redefinir o acesso.',
+        });
+      } else {
+        if (conta.resetSolicitadoEm) return;
+        await tx.update(usuarios).set({ resetSolicitadoEm: new Date() }).where(eq(usuarios.id, conta.id));
+      }
+
+      await this.auditoria.registrar(
+        {
+          tenantId: empresa.id,
+          // quem pediu não se identificou: não atribuir à conta
+          autorTipo: 'SISTEMA',
+          acao: 'RESET_SENHA_SOLICITADO',
+          alvoTipo: 'usuario',
+          alvoId: String(conta.id),
+        },
+        tx,
+      );
+    }, empresa.id);
   }
 
   async validarToken(token: string, ip = 'desconhecido'): Promise<UsuarioAutenticado> {
