@@ -1,4 +1,4 @@
-FROM node:22.14-alpine AS builder
+FROM node:22.24-alpine AS builder
 WORKDIR /app
 
 COPY package.json package-lock.json ./
@@ -7,7 +7,7 @@ RUN npm ci --ignore-scripts
 COPY . .
 RUN npm run build
 
-FROM node:22.14-alpine AS runtime
+FROM node:22.24-alpine AS runtime
 WORKDIR /app
 
 ENV NODE_ENV=production
