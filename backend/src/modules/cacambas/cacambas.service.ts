@@ -26,7 +26,7 @@ const escaparCuringas = (texto: string) => texto.replace(/[\\%_]/g, '\\$&');
 
 const ORDEM_NATURAL = [
   sql`regexp_replace(${cacambas.numero}, '[0-9].*$', '')`,
-  sql`nullif(regexp_replace(${cacambas.numero}, '[^0-9]', '', 'g'), '')::int`,
+  sql`nullif(regexp_replace(${cacambas.numero}, '[^0-9]', '', 'g'), '')::numeric`,
   asc(cacambas.numero),
 ];
 

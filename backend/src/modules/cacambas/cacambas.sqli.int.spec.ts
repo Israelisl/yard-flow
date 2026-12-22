@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { cacambas } from '../../db/schema';
 import { abrirBancoDeTeste } from '../../test-utils/banco-teste';
 import { criarCenario } from '../../test-utils/cenario';
 import { criarTenantDbDeTeste } from '../../test-utils/servicos';
@@ -33,5 +34,13 @@ describe('CacambasService — proteção contra SQL injection (banco de testes)'
 
     const depois = await service.listar({});
     expect(depois.length).toBe(antes.length);
+  });
+
+  it('número com muitos dígitos não derruba a listagem da empresa', async () => {
+    const [exemplo] = await banco.db.select().from(cacambas).limit(1);
+    const { id: _id, ...dados } = exemplo;
+    const numero = '9'.repeat(50);
+    await banco.db.insert(cacambas).values({ ...dados, numero });
+    expect((await service.listar({})).map((c) => c.numero)).toContain(numero);
   });
 });
