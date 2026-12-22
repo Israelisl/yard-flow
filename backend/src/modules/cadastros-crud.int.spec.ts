@@ -89,27 +89,69 @@ describe('CRUD ADMIN de cadastros e caçambas com auditoria e isolamento (integr
       expect(rTransp.status).toBe(201);
       const transp = (await rTransp.json()) as { id: number; nome: string; ativo: boolean };
       expect(transp.nome).toBe('Transp Alfa');
+      const rTransp2 = await requisitar(base, tAdmin, 'POST', '/transportadoras', { nome: 'Transp Gama' });
+      expect(rTransp2.status).toBe(201);
+      const transp2 = (await rTransp2.json()) as { id: number };
       expect((await requisitar(base, tAdmin, 'POST', '/transportadoras', { nome: 'transp alfa' })).status).toBe(409);
       expect((await requisitar(base, tAdmin, 'PATCH', `/transportadoras/${transp.id}`, {})).status).toBe(422);
+      expect(
+        (await requisitar(base, tAdmin, 'PATCH', `/transportadoras/${transp.id}`, { nome: 'Transp Gama' })).status,
+      ).toBe(409);
       const rTranspPatch = await requisitar(base, tAdmin, 'PATCH', `/transportadoras/${transp.id}`, {
         nome: 'Transp Beta',
+        ativo: false,
       });
       expect(rTranspPatch.status).toBe(200);
       expect(((await rTranspPatch.json()) as { nome: string }).nome).toBe('Transp Beta');
+      expect((await requisitar(base, tAdmin, 'PATCH', `/transportadoras/${transp.id}`, { ativo: true })).status).toBe(
+        200,
+      );
+      expect((await requisitar(base, tAdmin, 'GET', `/transportadoras/${transp.id}`)).status).toBe(200);
+      expect((await requisitar(base, tAdmin, 'GET', '/transportadoras/99999')).status).toBe(404);
+      expect((await requisitar(base, tAdmin, 'PATCH', '/transportadoras/99999', { nome: 'X' })).status).toBe(404);
+      expect((await requisitar(base, tAdmin, 'DELETE', '/transportadoras/99999')).status).toBe(404);
 
       // 2. Unidade Externa (padrão UNIDADE_EXTERNA, alterável para SUBCONTRATADA)
       const rUnid = await requisitar(base, tAdmin, 'POST', '/subcontratadas', { nome: 'Unidade Norte' });
       expect(rUnid.status).toBe(201);
       const unid = (await rUnid.json()) as { id: number; nome: string; tipoParceiro: string };
       expect(unid.tipoParceiro).toBe('UNIDADE_EXTERNA');
+      const rUnid2 = await requisitar(base, tAdmin, 'POST', '/subcontratadas', {
+        nome: 'Unidade Sul',
+        tipoParceiro: 'CLIENTE',
+      });
+      expect(rUnid2.status).toBe(201);
+      const unid2 = (await rUnid2.json()) as { id: number };
       expect((await requisitar(base, tAdmin, 'POST', '/subcontratadas', { nome: 'unidade norte' })).status).toBe(409);
       expect((await requisitar(base, tAdmin, 'PATCH', `/subcontratadas/${unid.id}`, {})).status).toBe(422);
+      expect(
+        (await requisitar(base, tAdmin, 'PATCH', `/subcontratadas/${unid.id}`, { nome: 'Unidade Sul' })).status,
+      ).toBe(409);
       const rUnidPatch = await requisitar(base, tAdmin, 'PATCH', `/subcontratadas/${unid.id}`, {
         nome: 'Unidade Norte 2',
         tipoParceiro: 'SUBCONTRATADA',
+        ativo: false,
       });
       expect(rUnidPatch.status).toBe(200);
       expect(((await rUnidPatch.json()) as { tipoParceiro: string }).tipoParceiro).toBe('SUBCONTRATADA');
+      expect((await requisitar(base, tAdmin, 'PATCH', `/subcontratadas/${unid.id}`, { ativo: true })).status).toBe(200);
+      expect((await requisitar(base, tAdmin, 'GET', `/subcontratadas/${unid.id}`)).status).toBe(200);
+      expect((await requisitar(base, tAdmin, 'GET', '/subcontratadas/99999')).status).toBe(404);
+      expect((await requisitar(base, tAdmin, 'PATCH', '/subcontratadas/99999', { nome: 'X' })).status).toBe(404);
+      expect((await requisitar(base, tAdmin, 'DELETE', '/subcontratadas/99999')).status).toBe(404);
+
+      // Sem local VAZIAS_GIRO cadastrado ainda, criar caçamba sem localId retorna 422
+      expect(
+        (
+          await requisitar(base, tAdmin, 'POST', '/cacambas', {
+            numero: 'R099',
+            tipoRecipiente: 'ROLL_ON_RETA',
+            perfilUso: 'GIRO_SUBCONTRATADA',
+            taraPadraoKg: 2400,
+            proprietarioId: transp.id,
+          })
+        ).status,
+      ).toBe(422);
 
       // 3. Local
       const rLocal = await requisitar(base, tAdmin, 'POST', '/locais', {
@@ -118,13 +160,32 @@ describe('CRUD ADMIN de cadastros e caçambas com auditoria e isolamento (integr
       });
       expect(rLocal.status).toBe(201);
       const local = (await rLocal.json()) as { id: number; funcao: string };
+      const rLocal2 = await requisitar(base, tAdmin, 'POST', '/locais', {
+        nome: 'Baia Cheias',
+        funcao: 'CHEIAS_VENDA',
+      });
+      expect(rLocal2.status).toBe(201);
+      const local2 = (await rLocal2.json()) as { id: number };
       expect((await requisitar(base, tAdmin, 'POST', '/locais', { nome: 'baia vazias', funcao: 'MISTO' })).status).toBe(
         409,
       );
       expect((await requisitar(base, tAdmin, 'PATCH', `/locais/${local.id}`, {})).status).toBe(422);
-      expect((await requisitar(base, tAdmin, 'PATCH', `/locais/${local.id}`, { nome: 'Baia Central' })).status).toBe(
-        200,
+      expect((await requisitar(base, tAdmin, 'PATCH', `/locais/${local.id}`, { nome: 'Baia Cheias' })).status).toBe(
+        409,
       );
+      expect(
+        (
+          await requisitar(base, tAdmin, 'PATCH', `/locais/${local.id}`, {
+            nome: 'Baia Central',
+            funcao: 'VAZIAS_GIRO',
+            ativo: true,
+          })
+        ).status,
+      ).toBe(200);
+      expect((await requisitar(base, tAdmin, 'GET', `/locais/${local.id}`)).status).toBe(200);
+      expect((await requisitar(base, tAdmin, 'GET', '/locais/99999')).status).toBe(404);
+      expect((await requisitar(base, tAdmin, 'PATCH', '/locais/99999', { nome: 'X' })).status).toBe(404);
+      expect((await requisitar(base, tAdmin, 'DELETE', '/locais/99999')).status).toBe(404);
 
       // 4. Compradora
       expect(
@@ -136,14 +197,53 @@ describe('CRUD ADMIN de cadastros e caçambas com auditoria e isolamento (integr
       });
       expect(rComp.status).toBe(201);
       const comp = (await rComp.json()) as { id: number };
+      const rComp2 = await requisitar(base, tAdmin, 'POST', '/compradoras', {
+        nome: 'Compradora Gama',
+        transportadoraId: transp2.id,
+      });
+      expect(rComp2.status).toBe(201);
+      const comp2 = (await rComp2.json()) as { id: number };
+      expect(
+        (
+          await requisitar(base, tAdmin, 'POST', '/compradoras', {
+            nome: 'compradora alfa',
+            transportadoraId: transp.id,
+          })
+        ).status,
+      ).toBe(409);
       expect((await requisitar(base, tAdmin, 'PATCH', `/compradoras/${comp.id}`, {})).status).toBe(422);
       expect(
-        (await requisitar(base, tAdmin, 'PATCH', `/compradoras/${comp.id}`, { nome: 'Compradora Beta' })).status,
+        (await requisitar(base, tAdmin, 'PATCH', `/compradoras/${comp.id}`, { nome: 'Compradora Gama' })).status,
+      ).toBe(409);
+      expect(
+        (await requisitar(base, tAdmin, 'PATCH', `/compradoras/${comp.id}`, { transportadoraId: 99999 })).status,
+      ).toBe(422);
+      expect(
+        (
+          await requisitar(base, tAdmin, 'PATCH', `/compradoras/${comp.id}`, {
+            nome: 'Compradora Beta',
+            transportadoraId: transp2.id,
+            ativo: true,
+          })
+        ).status,
       ).toBe(200);
+      expect((await requisitar(base, tAdmin, 'GET', `/compradoras/${comp.id}`)).status).toBe(200);
+      expect((await requisitar(base, tAdmin, 'GET', '/compradoras/99999')).status).toBe(404);
+      expect((await requisitar(base, tAdmin, 'PATCH', '/compradoras/99999', { nome: 'X' })).status).toBe(404);
+      expect((await requisitar(base, tAdmin, 'DELETE', '/compradoras/99999')).status).toBe(404);
 
       // 5. Material
       expect(
         (await requisitar(base, tAdmin, 'POST', '/materiais', { nome: 'Mat X', compradoraId: 99999 })).status,
+      ).toBe(422);
+      expect(
+        (
+          await requisitar(base, tAdmin, 'POST', '/materiais', {
+            nome: 'Mat Y',
+            compradoraId: comp.id,
+            materialNaColetaId: 99999,
+          })
+        ).status,
       ).toBe(422);
       const rMat = await requisitar(base, tAdmin, 'POST', '/materiais', {
         nome: 'Material A',
@@ -153,13 +253,46 @@ describe('CRUD ADMIN de cadastros e caçambas com auditoria e isolamento (integr
       expect(rMat.status).toBe(201);
       const mat = (await rMat.json()) as { id: number; permitePoli: boolean; materialNaColetaId: number | null };
       expect(mat.permitePoli).toBe(false);
+      const rMat2 = await requisitar(base, tAdmin, 'POST', '/materiais', {
+        nome: 'Material B',
+        compradoraId: comp.id,
+        materialNaColetaId: mat.id,
+      });
+      expect(rMat2.status).toBe(201);
+      const mat2 = (await rMat2.json()) as { id: number };
+      expect(
+        (await requisitar(base, tAdmin, 'POST', '/materiais', { nome: 'material a', compradoraId: comp.id })).status,
+      ).toBe(409);
       expect(
         (await requisitar(base, tAdmin, 'PATCH', `/materiais/${mat.id}`, { materialNaColetaId: mat.id })).status,
       ).toBe(422);
+      expect((await requisitar(base, tAdmin, 'PATCH', `/materiais/${mat.id}`, { nome: 'Material B' })).status).toBe(
+        409,
+      );
+      expect((await requisitar(base, tAdmin, 'PATCH', `/materiais/${mat.id}`, { compradoraId: 99999 })).status).toBe(
+        422,
+      );
       expect((await requisitar(base, tAdmin, 'PATCH', `/materiais/${mat.id}`, {})).status).toBe(422);
-      expect((await requisitar(base, tAdmin, 'PATCH', `/materiais/${mat.id}`, { permitePoli: true })).status).toBe(200);
+      expect(
+        (
+          await requisitar(base, tAdmin, 'PATCH', `/materiais/${mat.id}`, {
+            nome: 'Material A2',
+            compradoraId: comp2.id,
+            permitePoli: true,
+            materialNaColetaId: mat2.id,
+            ativo: true,
+          })
+        ).status,
+      ).toBe(200);
+      expect(
+        (await requisitar(base, tAdmin, 'PATCH', `/materiais/${mat.id}`, { materialNaColetaId: null })).status,
+      ).toBe(200);
+      expect((await requisitar(base, tAdmin, 'GET', `/materiais/${mat.id}`)).status).toBe(200);
+      expect((await requisitar(base, tAdmin, 'GET', '/materiais/99999')).status).toBe(404);
+      expect((await requisitar(base, tAdmin, 'PATCH', '/materiais/99999', { nome: 'X' })).status).toBe(404);
+      expect((await requisitar(base, tAdmin, 'DELETE', '/materiais/99999')).status).toBe(404);
 
-      // 6. Caçambas (pátio default, unidade externa, conflito XOR, número duplicado)
+      // 6. Caçambas (pátio default, local explícito, unidade externa, erros de FK, conflito XOR, número duplicado)
       expect(
         (
           await requisitar(base, tAdmin, 'POST', '/cacambas', {
@@ -170,6 +303,53 @@ describe('CRUD ADMIN de cadastros e caçambas com auditoria e isolamento (integr
             proprietarioId: transp.id,
             localId: local.id,
             subcontratadaId: unid.id,
+          })
+        ).status,
+      ).toBe(422);
+      expect(
+        (
+          await requisitar(base, tAdmin, 'POST', '/cacambas', {
+            numero: 'R100A',
+            tipoRecipiente: 'ROLL_ON_RETA',
+            perfilUso: 'GIRO_SUBCONTRATADA',
+            taraPadraoKg: 2400,
+            proprietarioId: 99999,
+          })
+        ).status,
+      ).toBe(422);
+      expect(
+        (
+          await requisitar(base, tAdmin, 'POST', '/cacambas', {
+            numero: 'R100B',
+            tipoRecipiente: 'ROLL_ON_RETA',
+            perfilUso: 'GIRO_SUBCONTRATADA',
+            taraPadraoKg: 2400,
+            proprietarioId: transp.id,
+            materialPadraoId: 99999,
+          })
+        ).status,
+      ).toBe(422);
+      expect(
+        (
+          await requisitar(base, tAdmin, 'POST', '/cacambas', {
+            numero: 'R100C',
+            tipoRecipiente: 'ROLL_ON_RETA',
+            perfilUso: 'GIRO_SUBCONTRATADA',
+            taraPadraoKg: 2400,
+            proprietarioId: transp.id,
+            localId: 99999,
+          })
+        ).status,
+      ).toBe(422);
+      expect(
+        (
+          await requisitar(base, tAdmin, 'POST', '/cacambas', {
+            numero: 'R100D',
+            tipoRecipiente: 'ROLL_ON_RETA',
+            perfilUso: 'GIRO_SUBCONTRATADA',
+            taraPadraoKg: 2400,
+            proprietarioId: transp.id,
+            subcontratadaId: 99999,
           })
         ).status,
       ).toBe(422);
@@ -200,7 +380,19 @@ describe('CRUD ADMIN de cadastros e caçambas com auditoria e isolamento (integr
       expect(cac2.statusCarga).toBe('EM_ENCHIMENTO');
       expect(cac2.subcontratada?.id).toBe(unid.id);
 
-      // Número duplicado
+      const rCac3 = await requisitar(base, tAdmin, 'POST', '/cacambas', {
+        numero: 'R103',
+        tipoRecipiente: 'ROLL_ON_ECOLOGICA',
+        perfilUso: 'SOMENTE_FIXA',
+        taraPadraoKg: 2600,
+        proprietarioId: transp.id,
+        localId: local2.id,
+      });
+      expect(rCac3.status).toBe(201);
+      const cac3 = (await rCac3.json()) as { id: number; local: { id: number } | null };
+      expect(cac3.local?.id).toBe(local2.id);
+
+      // Número duplicado no POST e no PATCH
       expect(
         (
           await requisitar(base, tAdmin, 'POST', '/cacambas', {
@@ -214,9 +406,25 @@ describe('CRUD ADMIN de cadastros e caçambas com auditoria e isolamento (integr
       ).toBe(409);
 
       expect((await requisitar(base, tAdmin, 'PATCH', `/cacambas/${cac1.id}`, {})).status).toBe(422);
+      expect((await requisitar(base, tAdmin, 'PATCH', `/cacambas/${cac1.id}`, { numero: 'R102' })).status).toBe(409);
+      expect((await requisitar(base, tAdmin, 'PATCH', `/cacambas/${cac1.id}`, { proprietarioId: 99999 })).status).toBe(
+        422,
+      );
+      expect(
+        (await requisitar(base, tAdmin, 'PATCH', `/cacambas/${cac1.id}`, { materialPadraoId: 99999 })).status,
+      ).toBe(422);
+      expect((await requisitar(base, tAdmin, 'PATCH', '/cacambas/99999', { numero: 'ZZZ' })).status).toBe(404);
+      expect((await requisitar(base, tAdmin, 'DELETE', '/cacambas/99999')).status).toBe(404);
+      expect((await requisitar(base, tAdmin, 'GET', `/cacambas/${cac1.id}`)).status).toBe(200);
+      expect((await requisitar(base, tAdmin, 'GET', '/cacambas/99999')).status).toBe(404);
+
       const rCacPatch = await requisitar(base, tAdmin, 'PATCH', `/cacambas/${cac1.id}`, {
         numero: 'R101A',
+        tipoRecipiente: 'ROLL_ON_ECOLOGICA',
+        perfilUso: 'SOMENTE_FIXA',
         taraPadraoKg: 2450.5,
+        proprietarioId: transp2.id,
+        materialPadraoId: null,
       });
       expect(rCacPatch.status).toBe(200);
       expect(((await rCacPatch.json()) as { taraPadraoKg: string }).taraPadraoKg).toBe('2450.50');
@@ -233,10 +441,16 @@ describe('CRUD ADMIN de cadastros e caçambas com auditoria e isolamento (integr
       // Limpeza na ordem inversa das FKs
       expect((await requisitar(base, tAdmin, 'DELETE', `/cacambas/${cac1.id}`)).status).toBe(200);
       expect((await requisitar(base, tAdmin, 'DELETE', `/cacambas/${cac2.id}`)).status).toBe(200);
+      expect((await requisitar(base, tAdmin, 'DELETE', `/cacambas/${cac3.id}`)).status).toBe(200);
+      expect((await requisitar(base, tAdmin, 'DELETE', `/materiais/${mat2.id}`)).status).toBe(200);
       expect((await requisitar(base, tAdmin, 'DELETE', `/materiais/${mat.id}`)).status).toBe(200);
+      expect((await requisitar(base, tAdmin, 'DELETE', `/compradoras/${comp2.id}`)).status).toBe(200);
       expect((await requisitar(base, tAdmin, 'DELETE', `/compradoras/${comp.id}`)).status).toBe(200);
+      expect((await requisitar(base, tAdmin, 'DELETE', `/locais/${local2.id}`)).status).toBe(200);
       expect((await requisitar(base, tAdmin, 'DELETE', `/locais/${local.id}`)).status).toBe(200);
+      expect((await requisitar(base, tAdmin, 'DELETE', `/subcontratadas/${unid2.id}`)).status).toBe(200);
       expect((await requisitar(base, tAdmin, 'DELETE', `/subcontratadas/${unid.id}`)).status).toBe(200);
+      expect((await requisitar(base, tAdmin, 'DELETE', `/transportadoras/${transp2.id}`)).status).toBe(200);
       expect((await requisitar(base, tAdmin, 'DELETE', `/transportadoras/${transp.id}`)).status).toBe(200);
 
       // Registros de auditoria gravados
