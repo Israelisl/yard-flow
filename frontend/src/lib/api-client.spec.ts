@@ -58,10 +58,10 @@ describe('segurança da sessão, cookie __Host-, cabeçalhos anti-cache e variá
     });
 
     const headersReal = new Headers({ 'x-real-ip': '203.0.113.5' });
-    expect(extrairIpCliente(headersReal)).toBe('203.0.113.5');
+    expect(extrairIpCliente(headersReal)).toBeUndefined();
 
     const headersXff = new Headers({ 'x-forwarded-for': '198.51.100.7, 10.0.0.1' });
-    expect(extrairIpCliente(headersXff)).toBe('198.51.100.7');
+    expect(extrairIpCliente(headersXff)).toBe('10.0.0.1');
   });
 
   it('nenhum arquivo de código expõe segredos em NEXT_PUBLIC_*', () => {

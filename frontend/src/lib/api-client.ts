@@ -33,16 +33,16 @@ export function opcoesCookieSessao(seguro = usarCookieSeguro()): OpcoesCookieSes
   };
 }
 
+/** Só o último salto vem do proxy de borda; os anteriores e o x-real-ip podem ser forjados pelo cliente. */
 export function extrairIpCliente(headers: Pick<Headers, 'get'>): string | undefined {
-  const realIp = headers.get('x-real-ip')?.trim();
-  if (realIp) return realIp;
-  const xff = headers.get('x-forwarded-for')?.split(',')[0]?.trim();
-  return xff || undefined;
+  return headers.get('x-forwarded-for')?.split(',').at(-1)?.trim() || undefined;
 }
 
 export function obterApiUrlServidor(): string {
   const url = process.env.API_URL?.trim();
-  return url && url.length > 0 ? url.replace(/\/+$/, '') : 'http://localhost:3000/api';
+  if (url) return url.replace(/\/+$/, '');
+  if (process.env.NODE_ENV === 'production') throw new Error('API_URL é obrigatória em produção.');
+  return 'http://localhost:3000/api';
 }
 
 export interface ErroApi {

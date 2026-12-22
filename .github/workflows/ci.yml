@@ -114,7 +114,7 @@ jobs:
           timeout 20 docker run --rm \
             -e NODE_ENV=production \
             -e COOKIE_SECURE=true \
-            -e API_INTERNAL_URL=http://127.0.0.1:3000 \
+            -e API_URL=http://127.0.0.1:3000/api \
             yard-flow-web:ci
           codigo=$?
           set -e
@@ -128,7 +128,7 @@ jobs:
           docker run -d --name yf-web-ci -p 127.0.0.1:3001:3001 \
             -e NODE_ENV=production \
             -e COOKIE_SECURE=true \
-            -e API_INTERNAL_URL=http://127.0.0.1:3000 \
+            -e API_URL=http://127.0.0.1:3000/api \
             -e APP_PUBLIC_ORIGIN=http://127.0.0.1:3001 \
             yard-flow-web:ci
           trap "docker rm -f yf-web-ci >/dev/null 2>&1 || true" EXIT
@@ -142,10 +142,10 @@ jobs:
           done
           docker logs yf-web-ci
           exit 1
-      - name: Smoke test do container backend (migrar, roles, boot yard_flow_app e HTTP 200 em /api/health)
+      - name: Smoke test do backend e do login pelo BFF (migrar, roles, health e web → api)
         run: |
           docker network create yf-ci-net
-          trap "docker rm -f yf-api-ci yf-pg-ci >/dev/null 2>&1 || true; docker network rm yf-ci-net >/dev/null 2>&1 || true" EXIT
+          trap "docker rm -f yf-bff-ci yf-api-ci yf-pg-ci >/dev/null 2>&1 || true; docker network rm yf-ci-net >/dev/null 2>&1 || true" EXIT
           docker run -d --name yf-pg-ci --network yf-ci-net \
             -e POSTGRES_USER=ci \
             -e POSTGRES_PASSWORD=ci \
@@ -172,14 +172,27 @@ jobs:
             -e JWT_SECRET=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa \
             -e CORS_ORIGINS=http://127.0.0.1:3001 \
             -e TRUST_PROXY=1 \
+            -e COFRE_CHAVE_V1=$(openssl rand -hex 32) \
             yard-flow-api:ci
+          docker run -d --name yf-bff-ci --network yf-ci-net -p 127.0.0.1:3001:3001 \
+            -e NODE_ENV=production \
+            -e COOKIE_SECURE=true \
+            -e API_URL=http://yf-api-ci:3000/api \
+            -e APP_PUBLIC_ORIGIN=http://127.0.0.1:3001 \
+            yard-flow-web:ci
           for i in $(seq 1 20); do
             status=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:3000/api/health || echo 000)
-            if [ "$status" = "200" ]; then
-              echo "Backend respondeu HTTP 200 em /api/health com yard_flow_app"
+            # credencial inexistente: 401 só acontece se o BFF alcançou a API e ela consultou o banco
+            login=$(curl -s -o /dev/null -w "%{http_code}" -X POST http://127.0.0.1:3001/api/sessao/login \
+              -H "Origin: http://127.0.0.1:3001" -H "content-type: application/json" \
+              -d '{"codigoEmpresa":"inexistente","email":"smoke@exemplo.local","senha":"senha-inexistente"}' || echo 000)
+            if [ "$status" = "200" ] && [ "$login" = "401" ]; then
+              echo "API saudável e login pelo BFF chegou à API"
               exit 0
             fi
-            sleep 1
+            sleep 3
           done
+          echo "FALHA: health=${status} login=${login}"
           docker logs yf-api-ci
+          docker logs yf-bff-ci
           exit 1
