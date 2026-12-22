@@ -175,9 +175,12 @@ describe('Cadastros configuráveis, rótulos de perfil, pseudônimo de motorista
         .insert(materiais)
         .values({ tenantId: emp.id, nome: 'Aço B', compradoraId: comp.id })
         .returning();
-      const [locMisto] = await banco.db
+      const [locMisto, locFixas] = await banco.db
         .insert(locais)
-        .values({ tenantId: emp.id, nome: 'Misto B', funcao: 'MISTO' })
+        .values([
+          { tenantId: emp.id, nome: 'Misto B', funcao: 'MISTO' },
+          { tenantId: emp.id, nome: 'Fixas B', funcao: 'FIXAS' },
+        ])
         .returning();
       const [sub1] = await banco.db
         .insert(subcontratadas)
@@ -187,7 +190,7 @@ describe('Cadastros configuráveis, rótulos de perfil, pseudônimo de motorista
         ])
         .returning();
 
-      // Uma caçamba já bloqueada e outra em enchimento na subcontratada
+      // Uma caçamba bloqueada, uma em unidade externa e uma fixa em enchimento no pátio
       const [cacBloqueada, cacEmEnchimento] = await banco.db
         .insert(cacambas)
         .values([
@@ -215,6 +218,18 @@ describe('Cadastros configuráveis, rótulos de perfil, pseudônimo de motorista
             statusCarga: 'EM_ENCHIMENTO',
             bloqueada: false,
           },
+          {
+            tenantId: emp.id,
+            numero: 'R022',
+            tipoRecipiente: 'ROLL_ON_RETA',
+            perfilUso: 'SOMENTE_FIXA',
+            taraPadraoKg: '2400.00',
+            proprietarioId: t.id,
+            localId: locFixas.id,
+            materialAtualId: mat.id,
+            statusCarga: 'EM_ENCHIMENTO',
+            bloqueada: false,
+          },
         ])
         .returning();
 
@@ -229,7 +244,7 @@ describe('Cadastros configuráveis, rótulos de perfil, pseudônimo de motorista
       const listaClientes = (await resClientes.json()) as Array<{ nome: string }>;
       expect(listaClientes.map((s) => s.nome)).toEqual(['Parceiro Cliente']);
 
-      // Renomeia rótulo de LOGISTICA para "Administrador": continua cosmético e NÃO dá permissão
+      // Renomeia rótulo de LOGISTICA para "Administrador" (cosmético) e ativa indicador de pátio interno / fixas
       expect(
         (
           await fetch(`${base}/api/configuracoes`, {
@@ -240,10 +255,27 @@ describe('Cadastros configuráveis, rótulos de perfil, pseudônimo de motorista
               nomeRecipiente: 'Contêiner',
               prefixosCacamba: ['C', 'R'],
               toleranciaPesoPercent: 6,
+              painelPatioInternoAtivo: true,
             }),
           })
         ).status,
       ).toBe(200);
+
+      // Dashboard resumo separa emUnidadesExternas (1) de emPatioInternoFixas (1) e expõe painelPatioInternoAtivo
+      const resResumo = await fetch(`${base}/api/dashboard/resumo`, {
+        headers: { authorization: `Bearer ${tokenAdmin}` },
+      });
+      expect(resResumo.status).toBe(200);
+      expect(await resResumo.json()).toMatchObject({
+        total: 3,
+        painelPatioInternoAtivo: true,
+        emUnidadesExternas: 1,
+        emPatioInternoFixas: 1,
+      });
+
+      const [audCfg] = await banco.db.select().from(auditoria).where(eq(auditoria.acao, 'CONFIGURACAO_ATUALIZADA'));
+      expect(audCfg.estadoAnterior).toMatchObject({ painelPatioInternoAtivo: false });
+      expect(audCfg.estadoNovo).toMatchObject({ painelPatioInternoAtivo: true });
 
       // LOGISTICA continua barrada em correcao-nf (403) e em configuracoes (403)
       const resLogCorrecao = await fetch(`${base}/api/movimentacoes/correcao-nf`, {

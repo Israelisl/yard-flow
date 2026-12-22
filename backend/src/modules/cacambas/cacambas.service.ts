@@ -153,6 +153,7 @@ export class CacambasService {
 
         let localId: number | null = null;
         let subcontratadaId: number | null = null;
+        let materialAtualId: number | null = null;
         let statusCarga: 'VAZIA' | 'EM_ENCHIMENTO' = 'VAZIA';
 
         if (dto.subcontratadaId !== undefined) {
@@ -166,11 +167,18 @@ export class CacambasService {
           subcontratadaId = sub.id;
           statusCarga = 'EM_ENCHIMENTO';
         } else if (dto.localId !== undefined) {
-          const [loc] = await tx.select({ id: locais.id }).from(locais).where(eq(locais.id, dto.localId));
+          const [loc] = await tx
+            .select({ id: locais.id, funcao: locais.funcao })
+            .from(locais)
+            .where(eq(locais.id, dto.localId));
           if (!loc) {
             throw erroNegocio(422, 'LOCAL_INEXISTENTE', 'Local informado não encontrado.');
           }
           localId = loc.id;
+          if (loc.funcao === 'FIXAS') {
+            statusCarga = 'EM_ENCHIMENTO';
+            materialAtualId = dto.materialPadraoId ?? null;
+          }
         } else {
           const vaziosAtivos = await tx
             .select({ id: locais.id })
@@ -193,6 +201,7 @@ export class CacambasService {
             proprietarioId: dto.proprietarioId,
             localId,
             subcontratadaId,
+            materialAtualId,
             materialPadraoId: dto.materialPadraoId ?? null,
             statusCarga,
           })

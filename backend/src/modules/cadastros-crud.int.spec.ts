@@ -380,6 +380,13 @@ describe('CRUD ADMIN de cadastros e caçambas com auditoria e isolamento (integr
       expect(cac2.statusCarga).toBe('EM_ENCHIMENTO');
       expect(cac2.subcontratada?.id).toBe(unid.id);
 
+      const rLocalFixas = await requisitar(base, tAdmin, 'POST', '/locais', {
+        nome: 'Baia Fixas Teste',
+        funcao: 'FIXAS',
+      });
+      expect(rLocalFixas.status).toBe(201);
+      const localFixas = (await rLocalFixas.json()) as { id: number };
+
       const rCac3 = await requisitar(base, tAdmin, 'POST', '/cacambas', {
         numero: 'R103',
         tipoRecipiente: 'ROLL_ON_ECOLOGICA',
@@ -391,6 +398,26 @@ describe('CRUD ADMIN de cadastros e caçambas com auditoria e isolamento (integr
       expect(rCac3.status).toBe(201);
       const cac3 = (await rCac3.json()) as { id: number; local: { id: number } | null };
       expect(cac3.local?.id).toBe(local2.id);
+
+      const rCacFixa = await requisitar(base, tAdmin, 'POST', '/cacambas', {
+        numero: 'R104',
+        tipoRecipiente: 'ROLL_ON_RETA',
+        perfilUso: 'SOMENTE_FIXA',
+        taraPadraoKg: 2500,
+        proprietarioId: transp.id,
+        localId: localFixas.id,
+        materialPadraoId: mat.id,
+      });
+      expect(rCacFixa.status).toBe(201);
+      const cacFixa = (await rCacFixa.json()) as {
+        id: number;
+        statusCarga: string;
+        local: { id: number } | null;
+        materialAtual: { id: number } | null;
+      };
+      expect(cacFixa.statusCarga).toBe('EM_ENCHIMENTO');
+      expect(cacFixa.local?.id).toBe(localFixas.id);
+      expect(cacFixa.materialAtual?.id).toBe(mat.id);
 
       // Número duplicado no POST e no PATCH
       expect(

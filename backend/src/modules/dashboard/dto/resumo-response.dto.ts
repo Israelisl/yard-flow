@@ -57,6 +57,18 @@ export class ResumoResponseDto {
   @ApiProperty({ example: 2, description: 'Caçambas bloqueadas por divergência de peso na NF' })
   bloqueadas: number;
 
+  @ApiProperty({ example: true })
+  comparacaoPesoAtiva: boolean;
+
+  @ApiProperty({ example: false })
+  painelPatioInternoAtivo: boolean;
+
+  @ApiProperty({ example: 43, description: 'Caçambas em enchimento em unidades externas' })
+  emUnidadesExternas: number;
+
+  @ApiProperty({ example: 11, description: 'Caçambas em enchimento em baias fixas do pátio interno' })
+  emPatioInternoFixas: number;
+
   @ApiProperty({ type: PorStatusDto })
   porStatus: PorStatusDto;
 

@@ -1,0 +1,1 @@
+ALTER TABLE "configuracoes_empresa" ADD COLUMN "painel_patio_interno_ativo" boolean DEFAULT false NOT NULL;

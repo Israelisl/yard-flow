@@ -69,6 +69,7 @@ export class ConfiguracoesService {
         .set({
           rotulosPerfis: novosRotulos,
           auditorVerMotoristaReal: dto.auditorVerMotoristaReal ?? atual.auditorVerMotoristaReal,
+          painelPatioInternoAtivo: dto.painelPatioInternoAtivo ?? atual.painelPatioInternoAtivo,
           nomeRecipiente: dto.nomeRecipiente?.trim() ?? atual.nomeRecipiente,
           prefixosCacamba: dto.prefixosCacamba ?? atual.prefixosCacamba,
           toleranciaPesoPercent:
@@ -109,11 +110,13 @@ export class ConfiguracoesService {
             nomeRecipiente: atual.nomeRecipiente,
             toleranciaPesoPercent: atual.toleranciaPesoPercent,
             diasCacambaParada: atual.diasCacambaParada,
+            painelPatioInternoAtivo: atual.painelPatioInternoAtivo,
           },
           estadoNovo: {
             nomeRecipiente: linha.nomeRecipiente,
             toleranciaPesoPercent: linha.toleranciaPesoPercent,
             diasCacambaParada: linha.diasCacambaParada,
+            painelPatioInternoAtivo: linha.painelPatioInternoAtivo,
           },
         },
         tx,
