@@ -76,6 +76,44 @@ jobs:
       - run: npm run build
       - run: npm audit --omit=dev --audit-level=high
 
+  # Navegador de verdade contra a API e o web de produção, com o seed de exemplo
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: yard_flow_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d yard_flow_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL_TEST: postgresql://ci:ci@localhost:5432/yard_flow_ci_test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '26.15.1'
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+      - run: npm ci && npm run build
+        working-directory: backend
+      - run: npm ci && npm run build
+        working-directory: frontend
+      - run: npx playwright install --with-deps --only-shell chromium
+        working-directory: frontend
+      - run: npm run test:e2e
+        working-directory: frontend
+
   segredos:
     runs-on: ubuntu-latest
     timeout-minutes: 5
