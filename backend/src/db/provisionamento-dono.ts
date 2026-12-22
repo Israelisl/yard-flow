@@ -4,6 +4,7 @@ import { hashSenha } from '../modules/auth/senha';
 import type { Database } from './db.types';
 import type { Transacao } from './tenant-db.service';
 import {
+  ASSUNTO_ESQUECI_SENHA,
   auditoria,
   configuracoesEmpresa,
   empresas,
@@ -11,6 +12,7 @@ import {
   integracoesEspelho,
   ROTULOS_PERFIS_PADRAO,
   sessoes,
+  suporteRegistros,
   usuarios,
 } from './schema';
 
@@ -285,6 +287,18 @@ export async function redefinirAdminDono(
       .set({ revogadaEm: agora })
       .where(and(eq(sessoes.tenantId, empresa.id), eq(sessoes.usuarioId, admin.id), isNull(sessoes.revogadaEm)))
       .returning({ id: sessoes.id });
+
+    await tx
+      .update(suporteRegistros)
+      .set({ status: 'RESOLVIDO' })
+      .where(
+        and(
+          eq(suporteRegistros.tenantId, empresa.id),
+          eq(suporteRegistros.autorUsuarioId, admin.id),
+          eq(suporteRegistros.assunto, ASSUNTO_ESQUECI_SENHA),
+          eq(suporteRegistros.status, 'ABERTO'),
+        ),
+      );
 
     await tx.insert(auditoria).values({
       tenantId: empresa.id,

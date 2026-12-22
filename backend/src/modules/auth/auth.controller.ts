@@ -7,7 +7,7 @@ import { Public } from '../../common/decorators/public.decorator';
 import { AuthService } from './auth.service';
 import { UsuarioAutenticado } from './auth.types';
 import { LoginResponseDto, UsuarioResponseDto } from './dto/auth-response.dto';
-import { LoginDto } from './dto/login.dto';
+import { EsqueciSenhaDto, LoginDto } from './dto/login.dto';
 import { CodigoTotpDto, ReautenticarDto, RecuperarMfaDto } from './dto/mfa.dto';
 import { TrocarSenhaDto } from './dto/trocar-senha.dto';
 
@@ -16,6 +16,8 @@ import { TrocarSenhaDto } from './dto/trocar-senha.dto';
 const LIMITE_LOGIN = { default: { limit: 30, ttl: 60_000 } };
 /** 5 tentativas por minuto por usuário na troca de senha */
 const LIMITE_SENHA = { default: { limit: 5, ttl: 60_000 } };
+/** Pedidos de nova senha por IP */
+const LIMITE_ESQUECI_SENHA = { default: { limit: 5, ttl: 60_000 } };
 /** Acima do bloqueio por falhas do usuário, que é persistido e atua primeiro */
 const LIMITE_MFA = { default: { limit: 10, ttl: 60_000 } };
 
@@ -31,6 +33,18 @@ export class AuthController {
   @ApiOperation({ summary: 'Entra no sistema e devolve o token de acesso' })
   login(@Body() dto: LoginDto, @Ip() ip: string): Promise<LoginResponseDto> {
     return this.auth.login(dto.codigoEmpresa, dto.email, dto.senha, ip, dto.dispositivo);
+  }
+
+  @Public()
+  @Throttle(LIMITE_ESQUECI_SENHA)
+  @HttpCode(200)
+  @Post('esqueci-senha')
+  @ApiOperation({
+    summary: 'Pede uma senha nova ao administrador (ou ao suporte, se a conta for de administrador)',
+    description: 'A resposta é sempre a mesma, exista a conta ou não. Não muda a senha nem encerra sessões.',
+  })
+  esqueciSenha(@Body() dto: EsqueciSenhaDto) {
+    return this.auth.pedirResetDeSenha(dto.codigoEmpresa, dto.email);
   }
 
   @PermitirPendenciaAuth('TROCA_SENHA', 'MFA')

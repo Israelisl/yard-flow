@@ -1,0 +1,1 @@
+ALTER TABLE "usuarios" ADD COLUMN "reset_solicitado_em" timestamp with time zone;
