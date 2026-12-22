@@ -1,7 +1,7 @@
 import { ConflictException, HttpException, NotFoundException } from '@nestjs/common';
 import { count, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { cacambas, movimentacoes, programacoesColeta } from '../../db/schema';
+import { cacambas, locais, movimentacoes, programacoesColeta, subcontratadas } from '../../db/schema';
 import { abrirBancoDeTeste } from '../../test-utils/banco-teste';
 import { Cenario, criarCenario } from '../../test-utils/cenario';
 import { criarMovimentacoesService } from '../../test-utils/servicos';
@@ -87,6 +87,55 @@ describe('MovimentacoesService — estorno de movimentação (banco de testes)',
     expect(await totalMovimentacoes()).toBe(2);
     const historico = await service.listar({ cacambaId: c.cacambas.r1.id });
     expect(historico.map((m) => m.tipoOperacao)).toEqual(['ESTORNO', 'SAIDA_VAZIA']);
+  });
+
+  it('recusa devolver a caçamba a local que foi desativado ou mudou de função depois do lançamento', async () => {
+    const saida = await service.registrarSaidaVazia(
+      {
+        cacambaId: c.cacambas.r1.id,
+        subcontratadaId: c.subcontratadas.sub1.id,
+        materialId: c.materiais.material1.id,
+      },
+      c.usuario.id,
+    );
+    const estornar = () =>
+      service.estornarMovimentacao(saida.movimentacao.id, { justificativa: 'Lançada por engano' }, c.usuario.id);
+    const mudarLocal = (dados: Partial<typeof locais.$inferInsert>) =>
+      banco.db.update(locais).set(dados).where(eq(locais.id, c.locais.vazias.id));
+
+    await mudarLocal({ ativo: false });
+    await esperarErro(estornar(), ConflictException, 'ESTORNO_DESTINO_INDISPONIVEL');
+    await mudarLocal({ ativo: true, funcao: 'CHEIAS_VENDA' });
+    await esperarErro(estornar(), ConflictException, 'ESTORNO_DESTINO_INDISPONIVEL');
+    expect(await totalMovimentacoes()).toBe(1);
+
+    await mudarLocal({ funcao: 'VAZIAS_GIRO' });
+    expect((await estornar()).cacamba.statusCarga).toBe('VAZIA');
+  });
+
+  it('recusa devolver a caçamba a unidade externa que foi desativada', async () => {
+    const enviada = {
+      cacambaId: c.cacambas.r1.id,
+      subcontratadaId: c.subcontratadas.sub1.id,
+      materialId: c.materiais.material1.id,
+    };
+    await service.registrarSaidaVazia(enviada, c.usuario.id);
+    const retorno = await service.registrarRetornoCheia(
+      {
+        cacambaId: enviada.cacambaId,
+        pesoBrutoKg: 12400,
+        numeroNf: 'NF-101',
+        pesoNfKg: 10000,
+        localDestinoId: c.locais.cheias.id,
+      },
+      c.usuario.id,
+    );
+    await banco.db.update(subcontratadas).set({ ativo: false }).where(eq(subcontratadas.id, enviada.subcontratadaId));
+    await esperarErro(
+      service.estornarMovimentacao(retorno.movimentacao.id, { justificativa: 'Lançada por engano' }, c.usuario.id),
+      ConflictException,
+      'ESTORNO_DESTINO_INDISPONIVEL',
+    );
   });
 
   it('recusa estornar movimentação que não é a última válida, mas permite após estornar a mais recente', async () => {

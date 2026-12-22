@@ -289,7 +289,8 @@ export class MovimentacoesController {
   @ApiNotFoundResponse({ description: 'Movimentação não encontrada (MOVIMENTACAO_NAO_ENCONTRADA)' })
   @ApiConflictResponse({
     description:
-      'A movimentação já foi estornada (MOVIMENTACAO_JA_ESTORNADA), é um estorno (MOVIMENTACAO_E_ESTORNO) ou ' +
+      'O local ou a unidade de volta está inativo ou mudou de função (ESTORNO_DESTINO_INDISPONIVEL), ' +
+      'a movimentação já foi estornada (MOVIMENTACAO_JA_ESTORNADA), é um estorno (MOVIMENTACAO_E_ESTORNO) ou ' +
       'não é a última movimentação válida da caçamba (APENAS_ULTIMA_MOVIMENTACAO_PODE_SER_ESTORNADA)',
   })
   estornar(

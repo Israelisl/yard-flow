@@ -20,6 +20,7 @@ import {
 import { TenantDbService, type Transacao } from '../../db/tenant-db.service';
 import { AuditoriaService } from '../auditoria/auditoria.service';
 import { CacambasService } from '../cacambas/cacambas.service';
+import { STATUS_POR_FUNCAO } from '../locais/locais.service';
 import { SheetsMirrorService } from '../integracoes/sheets/sheets-mirror.service';
 import { CorrecaoNfDto } from './dto/correcao-nf.dto';
 import { EstornoDto } from './dto/estorno.dto';
@@ -1027,24 +1028,42 @@ export class MovimentacoesService {
   private async validarEstadoAnteriorNoTenant(tx: Transacao, tenantId: string, anterior: EstadoAnteriorCacamba) {
     if (anterior.localId !== null) {
       const [local] = await tx
-        .select({ id: locais.id })
+        .select({ nome: locais.nome, ativo: locais.ativo, funcao: locais.funcao })
         .from(locais)
         .where(and(eq(locais.tenantId, tenantId), eq(locais.id, anterior.localId)))
-        .limit(1);
+        .limit(1)
+        .for('share');
       if (!local) {
         throw referenciaInvalida('ESTADO_ANTERIOR_INVALIDO', 'Local do estado anterior não pertence à empresa.');
+      }
+      if (!local.ativo || !STATUS_POR_FUNCAO[local.funcao].includes(anterior.statusCarga)) {
+        throw excecaoDaViolacao(
+          estado(
+            'ESTORNO_DESTINO_INDISPONIVEL',
+            `O estorno devolveria a caçamba ao local ${local.nome}, que ${local.ativo ? 'mudou de função' : 'está inativo'}. Reative ou ajuste o local antes.`,
+          ),
+        );
       }
     }
     if (anterior.subcontratadaId !== null) {
       const [sub] = await tx
-        .select({ id: subcontratadas.id })
+        .select({ nome: subcontratadas.nome, ativo: subcontratadas.ativo })
         .from(subcontratadas)
         .where(and(eq(subcontratadas.tenantId, tenantId), eq(subcontratadas.id, anterior.subcontratadaId)))
-        .limit(1);
+        .limit(1)
+        .for('share');
       if (!sub) {
         throw referenciaInvalida(
           'ESTADO_ANTERIOR_INVALIDO',
           'Subcontratada do estado anterior não pertence à empresa.',
+        );
+      }
+      if (!sub.ativo) {
+        throw excecaoDaViolacao(
+          estado(
+            'ESTORNO_DESTINO_INDISPONIVEL',
+            `O estorno devolveria a caçamba à unidade ${sub.nome}, que está inativa. Reative a unidade antes.`,
+          ),
         );
       }
     }

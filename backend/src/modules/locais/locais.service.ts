@@ -15,8 +15,11 @@ import { obterTenantAtual, TenantDbService } from '../../db/tenant-db.service';
 import { AuditoriaService } from '../auditoria/auditoria.service';
 import type { AtualizarLocalDto, CriarLocalDto } from './dto/local-mutacao.dto';
 
-/** Que caçamba pode estar em cada local: vale ao trocar a função de um local ocupado. */
-const STATUS_POR_FUNCAO: Record<typeof locais.$inferSelect.funcao, Array<typeof cacambas.$inferSelect.statusCarga>> = {
+/** Que caçamba pode estar em cada local: vale ao trocar a função de um local ocupado e ao estornar para ele. */
+export const STATUS_POR_FUNCAO: Record<
+  typeof locais.$inferSelect.funcao,
+  Array<typeof cacambas.$inferSelect.statusCarga>
+> = {
   VAZIAS_GIRO: ['VAZIA'],
   FIXAS: ['EM_ENCHIMENTO'],
   CHEIAS_VENDA: ['CHEIA_P_VENDA'],
