@@ -1,6 +1,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsIn, IsInt, IsOptional, Max, Min } from 'class-validator';
+import { INT4_MAX } from '../../../common/dto/id-param.dto';
 import { IdOpcional } from '../../../common/decorators/id-opcional.decorator';
 import { tipoOperacaoEnum } from '../../../db/schema';
 
@@ -32,5 +33,6 @@ export class ListarMovimentacoesQuery {
   @Type(() => Number)
   @IsInt({ message: 'deslocamento deve ser um número inteiro' })
   @Min(0, { message: 'deslocamento não pode ser negativo' })
+  @Max(INT4_MAX, { message: 'deslocamento fora do intervalo permitido' })
   deslocamento?: number;
 }

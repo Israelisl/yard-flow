@@ -41,6 +41,7 @@ describe('ListarMovimentacoesQuery', () => {
     ['limite', 'muitos'],
     ['deslocamento', '-1'],
     ['deslocamento', '1.5'],
+    ['deslocamento', '1e30'],
   ])('recusa %s=%s', async (campo, valor) => {
     const { erros } = await validar({ [campo]: valor });
     expect(erros.length).toBeGreaterThan(0);
