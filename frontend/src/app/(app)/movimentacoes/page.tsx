@@ -19,6 +19,7 @@ import {
   type AvisoApi,
   type Cacamba,
   type ItemResumo,
+  type LocalCadastro,
   type Movimentacao,
   type Usuario,
 } from '@/lib/tipos';
@@ -41,7 +42,7 @@ function MovimentacoesConteudo() {
   const [usuario, setUsuario] = useState<Usuario | null>(null);
   const [aba, setAba] = useState<AbaOperacao>('SAIDA_VAZIA');
   const [cacambas, setCacambas] = useState<Cacamba[]>([]);
-  const [locais, setLocais] = useState<ItemResumo[]>([]);
+  const [locais, setLocais] = useState<LocalCadastro[]>([]);
   const [materiais, setMateriais] = useState<ItemResumo[]>([]);
   const [subcontratadas, setSubcontratadas] = useState<ItemResumo[]>([]);
   const [historico, setHistorico] = useState<Movimentacao[]>([]);
@@ -75,6 +76,13 @@ function MovimentacoesConteudo() {
   const [estornoJustificativa, setEstornoJustificativa] = useState('');
   const [versao, setVersao] = useState(0);
 
+  const cacambaSelecionada = cacambas.find((c) => String(c.id) === cacambaId) ?? null;
+  const localDestinoSelecionado = locais.find((l) => String(l.id) === localDestinoId) ?? null;
+  const precisaMaterialInterna =
+    aba === 'MOVIMENTACAO_INTERNA' &&
+    cacambaSelecionada?.statusCarga === 'VAZIA' &&
+    localDestinoSelecionado?.funcao === 'FIXAS';
+
   const recarregarDados = useCallback(() => {
     setCarregando(true);
     setErroCarga(null);
@@ -88,7 +96,7 @@ function MovimentacoesConteudo() {
     void Promise.all([
       fetch('/api/sessao/me', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)),
       chamarProxyCliente<Cacamba[]>('/cacambas'),
-      chamarProxyCliente<ItemResumo[]>('/locais?ativo=true'),
+      chamarProxyCliente<LocalCadastro[]>('/locais?ativo=true'),
       chamarProxyCliente<ItemResumo[]>('/materiais?ativo=true'),
       chamarProxyCliente<ItemResumo[]>('/subcontratadas?ativo=true'),
       chamarProxyCliente<Movimentacao[]>(`/movimentacoes${qsHist}`),
@@ -206,6 +214,7 @@ function MovimentacoesConteudo() {
       corpo = {
         cacambaId: idCacamba,
         localDestinoId: num(localDestinoId),
+        ...(precisaMaterialInterna ? { materialId: num(materialId) } : {}),
         motorista: txt(motorista),
         observacao: txt(observacao),
       };
@@ -369,10 +378,15 @@ function MovimentacoesConteudo() {
               </div>
             ) : null}
 
-            {aba === 'SAIDA_VAZIA' || aba === 'RETORNO_CHEIA' || aba === 'VENDA_COLETA' ? (
+            {aba === 'SAIDA_VAZIA' || aba === 'RETORNO_CHEIA' || aba === 'VENDA_COLETA' || precisaMaterialInterna ? (
               <div className="field">
                 <label htmlFor="mov-material">
-                  Material {aba === 'RETORNO_CHEIA' ? '(opcional, padrão: o da saída)' : ''}
+                  Material{' '}
+                  {aba === 'RETORNO_CHEIA'
+                    ? '(opcional, padrão: o da saída)'
+                    : precisaMaterialInterna
+                      ? '(obrigatório para baia de fixas)'
+                      : ''}
                 </label>
                 <select
                   id="mov-material"

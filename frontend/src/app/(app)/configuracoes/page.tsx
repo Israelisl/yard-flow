@@ -7,6 +7,7 @@ import { chamarProxyCliente } from '@/lib/erros-api';
 interface ConfiguracoesEmpresaDados {
   rotulosPerfis: { ADMIN: string; CONTROLE: string; LOGISTICA: string; AUDITOR: string };
   auditorVerMotoristaReal: boolean;
+  painelPatioInternoAtivo: boolean;
   toleranciaPesoPercent: number;
   diasCacambaParada: number;
   comparacaoPesoAtiva: boolean;
@@ -52,6 +53,7 @@ export default function ConfiguracoesPage() {
       corpo: {
         rotulosPerfis: cfg.rotulosPerfis,
         auditorVerMotoristaReal: cfg.auditorVerMotoristaReal,
+        painelPatioInternoAtivo: cfg.painelPatioInternoAtivo,
         toleranciaPesoPercent: Number(cfg.toleranciaPesoPercent),
         diasCacambaParada: Number(cfg.diasCacambaParada),
       },
@@ -176,6 +178,18 @@ export default function ConfiguracoesPage() {
                 onChange={(e) => setCfg({ ...cfg, auditorVerMotoristaReal: e.target.checked })}
               />
               <span>Permitir que o perfil AUDITOR veja o nome real do motorista (por padrão vê pseudônimo)</span>
+            </label>
+
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={cfg.painelPatioInternoAtivo}
+                onChange={(e) => setCfg({ ...cfg, painelPatioInternoAtivo: e.target.checked })}
+              />
+              <span>
+                Exibir indicador de Pátio interno / fixas no painel operacional (separa caçambas fixas em enchimento nas
+                baias internas das unidades externas)
+              </span>
             </label>
 
             <div>

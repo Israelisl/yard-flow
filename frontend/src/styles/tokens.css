@@ -2101,3 +2101,173 @@ h2 {
     min-height: var(--touch-min);
   }
 }
+
+.painel-quadro {
+  display: grid;
+  grid-template-columns: minmax(220px, 270px) minmax(0, 1fr);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.painel-total-col {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 20px 24px;
+  border-right: 1px solid var(--border);
+  background: var(--surface-subtle);
+}
+
+.painel-kicker {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.painel-total-valor {
+  margin: 6px 0 4px;
+  font-size: 2.75rem;
+  font-weight: 700;
+  line-height: 1.05;
+  color: var(--text);
+}
+
+.painel-barra-frota {
+  display: flex;
+  width: 100%;
+  height: 6px;
+  margin-top: 16px;
+  background: var(--border);
+  overflow: hidden;
+  gap: 1px;
+}
+
+.painel-barra-frota > span {
+  display: block;
+  height: 100%;
+}
+
+.painel-situacoes-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  background: var(--border);
+  gap: 1px;
+}
+
+.painel-situacoes-grid--5 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.painel-celula {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  min-height: 104px;
+  padding: 18px 20px;
+  background: var(--surface);
+  color: inherit;
+  text-decoration: none;
+  transition: background-color 0.14s ease;
+}
+
+.painel-celula:hover,
+.painel-celula:focus-visible {
+  background: var(--surface-subtle);
+}
+
+.painel-celula-vazia {
+  background: var(--surface);
+}
+
+.painel-celula-topo {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.painel-dot {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+}
+
+.painel-valor {
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--text);
+}
+
+.painel-sub {
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+
+.painel-pendencias-faixa {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--border);
+  gap: 1px;
+  overflow: hidden;
+}
+
+.painel-pendencia-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: var(--touch-min);
+  padding: 14px 20px;
+  background: var(--surface);
+  color: inherit;
+  text-decoration: none;
+  transition: background-color 0.14s ease;
+}
+
+.painel-pendencia-item:hover,
+.painel-pendencia-item:focus-visible {
+  background: var(--surface-subtle);
+}
+
+.painel-pendencia-valor {
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+@media (max-width: 959px) {
+  .painel-quadro {
+    grid-template-columns: 1fr;
+  }
+
+  .painel-total-col {
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .painel-situacoes-grid--5 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .painel-total-col {
+    padding: 16px;
+  }
+
+  .painel-celula {
+    min-height: 88px;
+    padding: 14px 16px;
+  }
+
+  .painel-pendencias-faixa {
+    grid-template-columns: 1fr;
+  }
+}
