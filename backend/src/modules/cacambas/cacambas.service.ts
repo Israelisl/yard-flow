@@ -111,6 +111,7 @@ export class CacambasService {
               : f.semMaterial
                 ? isNull(cacambas.materialAtualId)
                 : isNotNull(cacambas.materialAtualId),
+            f.bloqueada === undefined ? undefined : eq(cacambas.bloqueada, f.bloqueada),
             busca ? ilike(cacambas.numero, `%${escaparCuringas(busca)}%`) : undefined,
           ),
         )

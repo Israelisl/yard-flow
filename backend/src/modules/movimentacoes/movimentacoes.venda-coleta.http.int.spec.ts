@@ -213,6 +213,20 @@ describe('API de movimentações — venda/coleta (HTTP, banco de testes)', () =
     expect(r.corpo.cacamba).toMatchObject({ statusCarga: 'COLETADA', bloqueada: false });
   });
 
+  it('filtra as caçambas bloqueadas e recusa valor que não é booleano', async () => {
+    await bloquear();
+
+    const bloqueadas = await chamar('GET', '/api/cacambas?bloqueada=true');
+    expect(bloqueadas.corpo.map((x: { id: number }) => x.id)).toEqual([c.cacambas.naSub.id]);
+
+    const liberadas = await chamar('GET', '/api/cacambas?statusCarga=CHEIA_P_VENDA&bloqueada=false');
+    const idsLiberadas = liberadas.corpo.map((x: { id: number }) => x.id);
+    expect(idsLiberadas).toContain(c.cacambas.cheia.id);
+    expect(idsLiberadas).not.toContain(c.cacambas.naSub.id);
+
+    expect((await chamar('GET', '/api/cacambas?bloqueada=talvez')).status).toBe(400);
+  });
+
   it('o resto do sistema enxerga a caçamba coletada e a venda no histórico', async () => {
     await chamar('POST', ROTA, venda());
 

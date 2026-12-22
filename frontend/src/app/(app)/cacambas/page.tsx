@@ -6,6 +6,7 @@ import { Suspense, useCallback, useEffect, useState } from 'react';
 import { AlertaOperacao, EstadoErro, EstadoVazio, SkeletonTabela } from '@/components/Estados';
 import { MenuAcoesLinha } from '@/components/MenuAcoesLinha';
 import { chamarProxyCliente, formatarKgPtBr, rotuloPerfilUso, rotuloTipoRecipiente } from '@/lib/erros-api';
+import { montarQueryCacambas, situacaoInicial } from '@/lib/filtro-cacambas';
 import type { Cacamba, ItemResumo, Usuario } from '@/lib/tipos';
 import { VOCABULARIO } from '@/lib/vocabulario';
 
@@ -16,14 +17,12 @@ const ROTULO_STATUS: Record<Cacamba['statusCarga'], { texto: string; classe: str
   COLETADA: { texto: 'Coletada', classe: 'badge' },
 };
 
-const STATUS_VALIDOS = new Set<string>(['VAZIA', 'EM_ENCHIMENTO', 'CHEIA_P_VENDA', 'COLETADA']);
 const ONDE_VALIDOS = new Set<string>(['PATIO', 'UNIDADE_EXTERNA']);
 const TIPOS_RECIPIENTE = ['ROLL_ON_RETA', 'ROLL_ON_ECOLOGICA', 'POLI_CONVENCIONAL', 'POLI_ECOLOGICA'] as const;
 const PERFIS_USO = ['GIRO_SUBCONTRATADA', 'SOMENTE_FIXA'] as const;
 
 function CacambasConteudo() {
   const searchParams = useSearchParams();
-  const statusInicial = searchParams.get('statusCarga') ?? '';
   const ondeInicial = searchParams.get('onde') ?? '';
   const [usuario, setUsuario] = useState<Usuario | null>(null);
   const [lista, setLista] = useState<Cacamba[]>([]);
@@ -31,7 +30,7 @@ function CacambasConteudo() {
   const [locais, setLocais] = useState<ItemResumo[]>([]);
   const [unidades, setUnidades] = useState<ItemResumo[]>([]);
   const [materiais, setMateriais] = useState<ItemResumo[]>([]);
-  const [statusCarga, setStatusCarga] = useState(STATUS_VALIDOS.has(statusInicial) ? statusInicial : '');
+  const [situacao, setSituacao] = useState(() => situacaoInicial(searchParams));
   const [onde, setOnde] = useState(ONDE_VALIDOS.has(ondeInicial) ? ondeInicial : '');
   const [busca, setBusca] = useState('');
   const [buscaAplicada, setBuscaAplicada] = useState('');
@@ -39,6 +38,7 @@ function CacambasConteudo() {
   const [erro, setErro] = useState<string | null>(null);
   const [retorno, setRetorno] = useState<{ tipo: 'ok' | 'danger'; mensagem: string } | null>(null);
   const [versao, setVersao] = useState(0);
+  const queryFiltros = montarQueryCacambas({ situacao, onde, busca: buscaAplicada });
 
   // Modal de nova caçamba / edição cadastral
   const [modalAberto, setModalAberto] = useState(false);
@@ -72,15 +72,10 @@ function CacambasConteudo() {
 
   useEffect(() => {
     let ativo = true;
-    const params = new URLSearchParams();
-    if (statusCarga) params.set('statusCarga', statusCarga);
-    if (onde) params.set('onde', onde);
-    if (buscaAplicada) params.set('busca', buscaAplicada);
-    const qs = params.toString() ? `?${params.toString()}` : '';
 
     void Promise.all([
       fetch('/api/sessao/me', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)),
-      chamarProxyCliente<Cacamba[]>(`/cacambas${qs}`),
+      chamarProxyCliente<Cacamba[]>(`/cacambas${queryFiltros}`),
     ]).then(([rMe, res]) => {
       if (!ativo) return;
       const u = (rMe?.usuario as Usuario | undefined) ?? null;
@@ -97,7 +92,7 @@ function CacambasConteudo() {
     return () => {
       ativo = false;
     };
-  }, [statusCarga, onde, buscaAplicada, versao]);
+  }, [queryFiltros, versao]);
 
   const ehAdmin = usuario?.perfil === 'ADMIN';
 
@@ -242,7 +237,7 @@ function CacambasConteudo() {
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
           <a
-            href={`/api/proxy/relatorios/cacambas.xlsx${statusCarga || buscaAplicada ? `?${new URLSearchParams({ ...(statusCarga ? { statusCarga } : {}), ...(buscaAplicada ? { busca: buscaAplicada } : {}) }).toString()}` : ''}`}
+            href={`/api/proxy/relatorios/cacambas.xlsx${queryFiltros}`}
             className="btn-secondary"
           >
             Exportar Excel (.xlsx)
@@ -270,12 +265,13 @@ function CacambasConteudo() {
 
           <div className="field">
             <label htmlFor="filtro-status">Situação</label>
-            <select id="filtro-status" value={statusCarga} onChange={(e) => setStatusCarga(e.target.value)}>
+            <select id="filtro-status" value={situacao} onChange={(e) => setSituacao(e.target.value)}>
               <option value="">Todas</option>
               <option value="VAZIA">Vazia</option>
               <option value="EM_ENCHIMENTO">Em enchimento</option>
               <option value="CHEIA_P_VENDA">Cheia para venda</option>
               <option value="COLETADA">Coletada</option>
+              <option value="BLOQUEADA">Bloqueada</option>
             </select>
           </div>
 
@@ -300,12 +296,12 @@ function CacambasConteudo() {
           titulo="Nenhuma caçamba encontrada"
           descricao="Ajuste os filtros de busca ou situação para ver outros resultados."
           acao={
-            statusCarga || onde || busca ? (
+            situacao || onde || busca ? (
               <button
                 type="button"
                 className="btn-secondary"
                 onClick={() => {
-                  setStatusCarga('');
+                  setSituacao('');
                   setOnde('');
                   setBusca('');
                 }}
