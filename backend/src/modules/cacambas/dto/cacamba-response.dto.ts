@@ -34,6 +34,9 @@ export class CacambaResponseDto {
   })
   bloqueada: boolean;
 
+  @ApiProperty({ example: false, description: 'Coletada cuja última venda não estornada ainda está sem NF' })
+  nfPendente: boolean;
+
   @ApiProperty({ type: ItemResumoDto })
   proprietario: ItemResumoDto;
 

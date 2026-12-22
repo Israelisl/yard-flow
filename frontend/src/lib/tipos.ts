@@ -23,6 +23,7 @@ export interface Cacamba {
   taraPadraoKg: string;
   statusCarga: 'VAZIA' | 'EM_ENCHIMENTO' | 'CHEIA_P_VENDA' | 'COLETADA';
   bloqueada: boolean;
+  nfPendente: boolean;
   proprietario: ItemResumo;
   local: ItemResumo | null;
   subcontratada: ItemResumo | null;
@@ -93,6 +94,7 @@ export interface Movimentacao {
   justificativa: string | null;
   grupoTrocaId: string | null;
   estornaMovimentacaoId: string | null;
+  estornada: boolean;
   observacao: string | null;
 }
 

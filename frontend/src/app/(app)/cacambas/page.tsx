@@ -272,6 +272,7 @@ function CacambasConteudo() {
               <option value="CHEIA_P_VENDA">Cheia para venda</option>
               <option value="COLETADA">Coletada</option>
               <option value="BLOQUEADA">Bloqueada</option>
+              <option value="NF_PENDENTE">Pendente de NF</option>
             </select>
           </div>
 
@@ -340,6 +341,7 @@ function CacambasConteudo() {
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                         <span className={selo.classe}>{selo.texto}</span>
                         {c.bloqueada ? <span className="badge badge-danger">Bloqueada</span> : null}
+                        {c.nfPendente ? <span className="badge badge-warn">NF pendente</span> : null}
                       </div>
                     </td>
                     <td>

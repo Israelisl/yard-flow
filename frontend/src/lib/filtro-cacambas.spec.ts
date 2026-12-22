@@ -6,6 +6,7 @@ describe('filtro de caçambas', () => {
     expect(montarQueryCacambas({ situacao: '', onde: '', busca: '' })).toBe('');
     expect(montarQueryCacambas({ situacao: 'VAZIA', onde: '', busca: '' })).toBe('?statusCarga=VAZIA');
     expect(montarQueryCacambas({ situacao: 'BLOQUEADA', onde: '', busca: '' })).toBe('?bloqueada=true');
+    expect(montarQueryCacambas({ situacao: 'NF_PENDENTE', onde: '', busca: '' })).toBe('?nfPendente=true');
   });
 
   it('combina situação, localização e busca, escapando o texto digitado', () => {
@@ -16,6 +17,7 @@ describe('filtro de caçambas', () => {
 
   it('lê a situação da URL e ignora valor desconhecido', () => {
     expect(situacaoInicial(new URLSearchParams('bloqueada=true'))).toBe('BLOQUEADA');
+    expect(situacaoInicial(new URLSearchParams('nfPendente=true'))).toBe('NF_PENDENTE');
     expect(situacaoInicial(new URLSearchParams('statusCarga=COLETADA'))).toBe('COLETADA');
     expect(situacaoInicial(new URLSearchParams('statusCarga=OUTRA'))).toBe('');
     expect(situacaoInicial(new URLSearchParams('bloqueada=false'))).toBe('');

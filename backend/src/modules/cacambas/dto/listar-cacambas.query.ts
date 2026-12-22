@@ -54,6 +54,12 @@ export class ListarCacambasQuery {
   @IsBoolean({ message: 'bloqueada deve ser true ou false' })
   bloqueada?: boolean;
 
+  @ApiPropertyOptional({ description: 'true lista só as coletadas cuja venda está sem NF; false só as demais' })
+  @IsOptional()
+  @Transform(paraBooleano)
+  @IsBoolean({ message: 'nfPendente deve ser true ou false' })
+  nfPendente?: boolean;
+
   @ApiPropertyOptional({ description: 'Parte do número da caçamba (ex.: RE1)' })
   @IsOptional()
   @IsString()

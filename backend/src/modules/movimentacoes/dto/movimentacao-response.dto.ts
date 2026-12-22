@@ -93,6 +93,9 @@ export class MovimentacaoResponseDto {
   })
   estornaMovimentacaoId: string | null;
 
+  @ApiProperty({ example: false, description: 'true quando este lançamento já foi desfeito por um ESTORNO' })
+  estornada: boolean;
+
   @ApiProperty({ example: null, nullable: true })
   observacao: string | null;
 }

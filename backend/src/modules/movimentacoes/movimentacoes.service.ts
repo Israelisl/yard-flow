@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { and, asc, desc, eq, inArray, isNotNull, max, ne, notExists, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, exists, inArray, isNotNull, max, ne, notExists, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import {
   cacambas,
@@ -82,6 +82,12 @@ export class MovimentacoesService {
         justificativa: movimentacoes.justificativa,
         grupoTrocaId: movimentacoes.grupoTrocaId,
         estornaMovimentacaoId: movimentacoes.estornaMovimentacaoId,
+        estornada: sql<boolean>`${exists(
+          tx
+            .select({ id: estornoRelacionado.id })
+            .from(estornoRelacionado)
+            .where(eq(estornoRelacionado.estornaMovimentacaoId, movimentacoes.id)),
+        )}`,
         observacao: movimentacoes.observacao,
       })
       .from(movimentacoes)

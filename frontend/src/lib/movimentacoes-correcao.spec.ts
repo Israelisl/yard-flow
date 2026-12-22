@@ -25,6 +25,7 @@ function criarMovBase(tipoOperacao: string): Movimentacao {
     justificativa: 'Divergência conferida',
     grupoTrocaId: null,
     estornaMovimentacaoId: null,
+    estornada: false,
     observacao: 'Obs teste',
   };
 }
