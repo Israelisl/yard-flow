@@ -7,7 +7,7 @@ import { AlertaOperacao, EstadoErro, EstadoVazio, SkeletonTabela } from '@/compo
 import { BotaoExportar } from '@/components/BotaoExportar';
 import { Janela } from '@/components/Janela';
 import { MenuAcoesLinha } from '@/components/MenuAcoesLinha';
-import { chamarProxyCliente, formatarKgPtBr, rotuloPerfilUso, rotuloTipoRecipiente } from '@/lib/erros-api';
+import { chamarProxyCliente, formatarKgPtBr, lerNumeroPtBr, rotuloPerfilUso, rotuloTipoRecipiente } from '@/lib/erros-api';
 import { montarQueryCacambas, situacaoInicial } from '@/lib/filtro-cacambas';
 import { podeExportar, type Cacamba, type ItemResumo, type Usuario } from '@/lib/tipos';
 import { VOCABULARIO } from '@/lib/vocabulario';
@@ -148,9 +148,9 @@ function CacambasConteudo() {
   async function salvarCacamba(e: React.FormEvent) {
     e.preventDefault();
     setErroModal(null);
-    const tara = Number(taraPadraoKg.replace(',', '.'));
-    if (!numero.trim() || Number.isNaN(tara) || tara <= 0) {
-      setErroModal('Informe um número válido e uma tara maior que zero.');
+    const tara = lerNumeroPtBr(taraPadraoKg);
+    if (!numero.trim() || tara === null || tara <= 0) {
+      setErroModal('Informe um número válido e uma tara maior que zero (ex.: 2.400 ou 2400,50).');
       return;
     }
     if (!proprietarioId) {

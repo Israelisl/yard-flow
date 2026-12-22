@@ -94,6 +94,14 @@ export function formatarKgPtBr(valor: string | number | null | undefined): strin
   return `${new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(numero)} kg`;
 }
 
+/** Lê número digitado em pt-BR (ponto de milhar, vírgula decimal); `null` quando não dá para ter certeza. */
+export function lerNumeroPtBr(valor: string): number | null {
+  const t = valor.trim();
+  if (/^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(t)) return Number(t.replaceAll('.', '').replace(',', '.'));
+  if (/^\d+([.,]\d{1,2})?$/.test(t)) return Number(t.replace(',', '.'));
+  return null;
+}
+
 export function extrairMensagemErro(payload: unknown, fallback = 'Não foi possível concluir a operação.'): string {
   if (!payload || typeof payload !== 'object') return fallback;
   const obj = payload as { message?: string | string[] };

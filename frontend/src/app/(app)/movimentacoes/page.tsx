@@ -10,6 +10,7 @@ import {
   formatarDataPtBr,
   formatarKgPtBr,
   hojeEmSaoPaulo,
+  lerNumeroPtBr,
   rotuloStatusCarga,
   rotuloTipoOperacao,
 } from '@/lib/erros-api';
@@ -157,7 +158,20 @@ function MovimentacoesConteudo() {
       return;
     }
 
-    const num = (v: string) => (v.trim() === '' ? undefined : Number(v.replace(',', '.')));
+    const usaPesoBruto = aba === 'RETORNO_CHEIA' || aba === 'VENDA_COLETA';
+    const usaPesoNf = aba === 'RETORNO_CHEIA' || aba === 'CORRECAO_NF';
+    const pesoInvalido = (usado: boolean, v: string) => usado && v.trim() !== '' && lerNumeroPtBr(v) === null;
+    const campoInvalido = pesoInvalido(usaPesoBruto, pesoBrutoKg)
+      ? 'Peso bruto'
+      : pesoInvalido(usaPesoNf, pesoNfKg)
+        ? 'Peso líquido da NF'
+        : null;
+    if (campoInvalido) {
+      setRetornoOp({ tipo: 'danger', mensagem: `${campoInvalido} inválido: use o formato 12.430 ou 12430,50.` });
+      return;
+    }
+
+    const num = (v: string) => lerNumeroPtBr(v) ?? undefined;
     const txt = (v: string) => (v.trim() === '' ? undefined : v.trim());
     const idCacamba = Number(cacambaId);
 
