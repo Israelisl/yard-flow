@@ -280,6 +280,33 @@ describe('Exportação .xlsx por empresa, cofre AES-256-GCM e fila do espelho (i
     expect(executor).toHaveBeenCalledTimes(1);
     expect(executor.mock.calls[0][0]).toEqual({ webhookUrl: webhookReal, segredo: segredoReal });
 
+    // Falha no envio fica gravada, não segura transação aberta e desiste na 5ª tentativa, liberando a fila
+    const itemInvalido = await espelhoFila.enfileirar(empA.id, 'MOVIMENTACAO_REGISTRADA', { numero: 'RUIM' });
+    await banco.db
+      .update(filaEspelhoPlanilha)
+      .set({ criadoEm: new Date('2020-01-01') })
+      .where(eq(filaEspelhoPlanilha.id, itemInvalido.id));
+    const lerItem = async () =>
+      (await banco.db.select().from(filaEspelhoPlanilha).where(eq(filaEspelhoPlanilha.id, itemInvalido.id)))[0];
+    const falha = vi.fn(async () => {
+      expect((await lerItem()).status).toBe('PROCESSANDO');
+      throw new Error('planilha recusou contato@exemplo.local');
+    });
+    for (let i = 1; i <= 5; i++) {
+      const r = await espelhoFila.consumirProximoDaEmpresa(empA.id, falha);
+      expect(r).toEqual({ status: i < 5 ? 'PENDENTE' : 'FALHOU', itemId: itemInvalido.id });
+      expect(await lerItem()).toMatchObject({ tentativas: i, ultimoErro: 'planilha recusou [EMAIL_REDIGIDO]' });
+    }
+    // item largado no meio do envio volta a ser consumido depois de 5 minutos
+    await banco.db
+      .update(filaEspelhoPlanilha)
+      .set({ status: 'PROCESSANDO', processadoEm: new Date(Date.now() - 6 * 60_000) })
+      .where(eq(filaEspelhoPlanilha.id, itemInvalido.id));
+    expect(await espelhoFila.consumirProximoDaEmpresa(empA.id, vi.fn())).toEqual({
+      status: 'CONCLUIDO',
+      itemId: itemInvalido.id,
+    });
+
     // Suspende empresa -> 2º item é pausado, executor NÃO é chamado e auditoria registra ESPELHO_PAUSADO_SUSPENSAO
     await banco.db.update(empresas).set({ estado: 'SUSPENSA' }).where(eq(empresas.id, empA.id));
     const segundo = await espelhoFila.consumirProximoDaEmpresa(empA.id, executor);
@@ -287,7 +314,7 @@ describe('Exportação .xlsx por empresa, cofre AES-256-GCM e fila do espelho (i
     expect(executor).toHaveBeenCalledTimes(1);
 
     const itens = await banco.db.select().from(filaEspelhoPlanilha).where(eq(filaEspelhoPlanilha.tenantId, empA.id));
-    expect(itens.map((i) => i.status).sort()).toEqual(['CONCLUIDO', 'PAUSADO_SUSPENSAO']);
+    expect(itens.map((i) => i.status).sort()).toEqual(['CONCLUIDO', 'CONCLUIDO', 'PAUSADO_SUSPENSAO']);
 
     const auds = await banco.db.select().from(auditoria).where(eq(auditoria.acao, 'ESPELHO_PAUSADO_SUSPENSAO'));
     expect(auds).toHaveLength(1);
