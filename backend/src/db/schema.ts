@@ -524,6 +524,7 @@ export const configuracoesEmpresa = pgTable('configuracoes_empresa', {
   prefixosCacamba: jsonb('prefixos_cacamba').$type<string[]>().default(['R', 'P']).notNull(),
   toleranciaPesoPercent: decimal('tolerancia_peso_percent', { precision: 5, scale: 2 }).default('4.00').notNull(),
   comparacaoPesoAtiva: boolean('comparacao_peso_ativa').default(true).notNull(),
+  painelPatioInternoAtivo: boolean('painel_patio_interno_ativo').default(false).notNull(),
   diasCacambaParada: integer('dias_cacamba_parada').default(15).notNull(),
   tetoDiasParada: integer('teto_dias_parada').default(90).notNull(),
   limiteLocais: integer('limite_locais').default(50).notNull(),

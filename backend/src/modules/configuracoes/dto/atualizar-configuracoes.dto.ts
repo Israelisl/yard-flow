@@ -56,6 +56,13 @@ export class AtualizarConfiguracoesDto {
   @IsBoolean()
   auditorVerMotoristaReal?: boolean;
 
+  @ApiPropertyOptional({
+    description: 'Exibe o indicador de Pátio interno / fixas separado das unidades externas no painel operacional.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  painelPatioInternoAtivo?: boolean;
+
   @ApiPropertyOptional({ example: 'Caçamba' })
   @IsOptional()
   @IsString()

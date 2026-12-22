@@ -1,5 +1,6 @@
 import { TOLERANCIA_RELOGIO_MS } from './saida-vazia.regras';
 import {
+  ehPoli,
   estado,
   formatarDataHora,
   regra,
@@ -7,11 +8,12 @@ import {
   ROTULO_STATUS,
   type FuncaoLocal,
   type StatusCarga,
+  type TipoRecipiente,
   type Violacao,
 } from './tipos';
 
 const FUNCOES_PERMITIDAS: Record<Exclude<StatusCarga, 'COLETADA'>, readonly FuncaoLocal[]> = {
-  VAZIA: ['VAZIAS_GIRO', 'MISTO'],
+  VAZIA: ['VAZIAS_GIRO', 'MISTO', 'FIXAS'],
   CHEIA_P_VENDA: ['CHEIAS_VENDA', 'MISTO'],
   EM_ENCHIMENTO: ['FIXAS', 'MISTO'],
 };
@@ -19,6 +21,8 @@ const FUNCOES_PERMITIDAS: Record<Exclude<StatusCarga, 'COLETADA'>, readonly Func
 export interface EntradaMovimentacaoInterna {
   cacamba: {
     numero: string;
+    tipoRecipiente: TipoRecipiente;
+    proprietarioId: number;
     statusCarga: StatusCarga;
     localAtualId: number | null;
     subcontratadaAtual: { nome: string } | null;
@@ -29,13 +33,19 @@ export interface EntradaMovimentacaoInterna {
     funcao: FuncaoLocal;
     ativo: boolean;
   };
+  material?: {
+    nome: string;
+    ativo: boolean;
+    permitePoli: boolean;
+    compradora: { nome: string; ativo: boolean; transportadoraId: number };
+  } | null;
   agora: Date;
   dataHora: Date;
   dataUltimaMovimentacao: Date | null;
 }
 
 export function validarMovimentacaoInterna(e: EntradaMovimentacaoInterna): Violacao | null {
-  const { cacamba, localDestino, agora, dataHora, dataUltimaMovimentacao } = e;
+  const { cacamba, localDestino, material, agora, dataHora, dataUltimaMovimentacao } = e;
 
   if (cacamba.subcontratadaAtual) {
     return estado(
@@ -65,6 +75,42 @@ export function validarMovimentacaoInterna(e: EntradaMovimentacaoInterna): Viola
     return regra(
       'LOCAL_INADEQUADO',
       `O local ${localDestino.nome} (${ROTULO_FUNCAO[localDestino.funcao]}) não recebe caçamba ${ROTULO_STATUS[cacamba.statusCarga]}.`,
+    );
+  }
+
+  const iniciandoEnchimentoInterno = cacamba.statusCarga === 'VAZIA' && localDestino.funcao === 'FIXAS';
+  if (iniciandoEnchimentoInterno) {
+    if (!material) {
+      return regra(
+        'MATERIAL_OBRIGATORIO',
+        'Informe o material ao enviar uma caçamba vazia para uma baia de fixas no pátio.',
+      );
+    }
+    if (!material.ativo) {
+      return regra('MATERIAL_INATIVO', `O material ${material.nome} está inativo.`);
+    }
+    if (!material.compradora.ativo) {
+      return regra(
+        'COMPRADORA_INATIVA',
+        `A compradora ${material.compradora.nome}, do material ${material.nome}, está inativa.`,
+      );
+    }
+    if (material.compradora.transportadoraId !== cacamba.proprietarioId) {
+      return regra(
+        'MATERIAL_DE_OUTRO_PROPRIETARIO',
+        `O material ${material.nome} não pode ser usado na caçamba ${cacamba.numero}: a compradora ${material.compradora.nome} não atende o proprietário dela.`,
+      );
+    }
+    if (!material.permitePoli && ehPoli(cacamba.tipoRecipiente)) {
+      return regra(
+        'MATERIAL_SO_ROLL_ON',
+        `O material ${material.nome} só pode ir em caçamba roll-on, e a ${cacamba.numero} é poli.`,
+      );
+    }
+  } else if (material) {
+    return regra(
+      'MATERIAL_NAO_PERMITIDO',
+      'Só informe material na movimentação interna ao enviar uma caçamba vazia para uma baia de fixas.',
     );
   }
 

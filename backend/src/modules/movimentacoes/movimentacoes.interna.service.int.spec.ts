@@ -118,11 +118,54 @@ describe('MovimentacoesService — movimentação interna (banco de testes)', ()
         materialAtual: { id: c.materiais.material1.id },
       });
     });
+
+    it('move caçamba de giro vazia para baia de fixas com material obrigatório e estorna de volta para vazia', async () => {
+      const r = await registrar({
+        cacambaId: c.cacambas.r1.id,
+        localDestinoId: c.locais.fixas.id,
+        materialId: c.materiais.material1.id,
+      });
+
+      expect(r.movimentacao).toMatchObject({
+        tipoOperacao: 'MOVIMENTACAO_INTERNA',
+        localOrigem: { id: c.locais.vazias.id },
+        localDestino: { id: c.locais.fixas.id },
+        material: { id: c.materiais.material1.id, nome: 'Material 1' },
+      });
+      expect(await lerCacamba(c.cacambas.r1.id)).toMatchObject({
+        localId: c.locais.fixas.id,
+        subcontratadaId: null,
+        statusCarga: 'EM_ENCHIMENTO',
+        materialAtualId: c.materiais.material1.id,
+      });
+
+      await service.estornarMovimentacao(r.movimentacao.id, { justificativa: 'Lançamento incorreto' }, c.usuario.id);
+      expect(await lerCacamba(c.cacambas.r1.id)).toMatchObject({
+        localId: c.locais.vazias.id,
+        subcontratadaId: null,
+        statusCarga: 'VAZIA',
+        materialAtualId: null,
+      });
+    });
   });
 
   describe('recusas de cadastro, estado e regra', () => {
     it('404 para caçamba inexistente', async () => {
       await esperarErro(registrar({ cacambaId: 999999 }), NotFoundException, 'CACAMBA_NAO_ENCONTRADA');
+      expect(await totalMovimentacoes()).toBe(0);
+    });
+
+    it('422 para vazia indo para fixas sem material ou com material inexistente', async () => {
+      await esperarErro(
+        registrar({ cacambaId: c.cacambas.r1.id, localDestinoId: c.locais.fixas.id }),
+        UnprocessableEntityException,
+        'MATERIAL_OBRIGATORIO',
+      );
+      await esperarErro(
+        registrar({ cacambaId: c.cacambas.r1.id, localDestinoId: c.locais.fixas.id, materialId: 999999 }),
+        UnprocessableEntityException,
+        'MATERIAL_NAO_ENCONTRADO',
+      );
       expect(await totalMovimentacoes()).toBe(0);
     });
 

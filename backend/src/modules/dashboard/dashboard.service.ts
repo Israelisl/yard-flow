@@ -1,5 +1,5 @@
 import { Injectable, UnprocessableEntityException } from '@nestjs/common';
-import { and, asc, count, desc, eq, isNull, lte, notExists } from 'drizzle-orm';
+import { and, asc, count, desc, eq, isNotNull, isNull, lte, notExists } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import {
   cacambas,
@@ -31,57 +31,72 @@ export class DashboardService {
     // vazios continuarem aparecendo com quantidade 0
     const doProprietario = proprietarioId ? eq(cacambas.proprietarioId, proprietarioId) : undefined;
 
-    const [status, [{ bloqueadas }], locaisQtd, subsQtd, cheias, donos, [cfg]] = await this.tenantDb.emTransacao((tx) =>
-      Promise.all([
-        tx
-          .select({ status: cacambas.statusCarga, quantidade: count() })
-          .from(cacambas)
-          .where(doProprietario)
-          .groupBy(cacambas.statusCarga),
+    const [status, [{ bloqueadas }], [{ emExternas }], [{ emFixas }], locaisQtd, subsQtd, cheias, donos, [cfg]] =
+      await this.tenantDb.emTransacao((tx) =>
+        Promise.all([
+          tx
+            .select({ status: cacambas.statusCarga, quantidade: count() })
+            .from(cacambas)
+            .where(doProprietario)
+            .groupBy(cacambas.statusCarga),
 
-        tx
-          .select({ bloqueadas: count() })
-          .from(cacambas)
-          .where(and(eq(cacambas.bloqueada, true), doProprietario)),
+          tx
+            .select({ bloqueadas: count() })
+            .from(cacambas)
+            .where(and(eq(cacambas.bloqueada, true), doProprietario)),
 
-        tx
-          .select({ id: locais.id, nome: locais.nome, funcao: locais.funcao, quantidade: count(cacambas.id) })
-          .from(locais)
-          .leftJoin(cacambas, and(eq(cacambas.localId, locais.id), doProprietario))
-          .groupBy(locais.id)
-          .orderBy(asc(locais.funcao), asc(locais.nome)),
+          tx
+            .select({ emExternas: count() })
+            .from(cacambas)
+            .where(and(eq(cacambas.statusCarga, 'EM_ENCHIMENTO'), isNotNull(cacambas.subcontratadaId), doProprietario)),
 
-        tx
-          .select({ id: subcontratadas.id, nome: subcontratadas.nome, quantidade: count(cacambas.id) })
-          .from(subcontratadas)
-          .leftJoin(cacambas, and(eq(cacambas.subcontratadaId, subcontratadas.id), doProprietario))
-          .groupBy(subcontratadas.id)
-          .orderBy(desc(count(cacambas.id)), asc(subcontratadas.nome)),
+          tx
+            .select({ emFixas: count() })
+            .from(cacambas)
+            .where(and(eq(cacambas.statusCarga, 'EM_ENCHIMENTO'), isNotNull(cacambas.localId), doProprietario)),
 
-        tx
-          .select({ materialId: materiais.id, material: materiais.nome, quantidade: count(cacambas.id) })
-          .from(cacambas)
-          .leftJoin(materiais, eq(cacambas.materialAtualId, materiais.id))
-          .where(and(eq(cacambas.statusCarga, 'CHEIA_P_VENDA'), doProprietario))
-          .groupBy(materiais.id)
-          .orderBy(desc(count(cacambas.id)), asc(materiais.nome)),
+          tx
+            .select({ id: locais.id, nome: locais.nome, funcao: locais.funcao, quantidade: count(cacambas.id) })
+            .from(locais)
+            .leftJoin(cacambas, and(eq(cacambas.localId, locais.id), doProprietario))
+            .groupBy(locais.id)
+            .orderBy(asc(locais.funcao), asc(locais.nome)),
 
-        tx
-          .select({ id: transportadoras.id, nome: transportadoras.nome, quantidade: count(cacambas.id) })
-          .from(transportadoras)
-          .leftJoin(cacambas, eq(cacambas.proprietarioId, transportadoras.id))
-          .where(proprietarioId ? eq(transportadoras.id, proprietarioId) : undefined)
-          .groupBy(transportadoras.id)
-          .orderBy(asc(transportadoras.nome)),
+          tx
+            .select({ id: subcontratadas.id, nome: subcontratadas.nome, quantidade: count(cacambas.id) })
+            .from(subcontratadas)
+            .leftJoin(cacambas, and(eq(cacambas.subcontratadaId, subcontratadas.id), doProprietario))
+            .groupBy(subcontratadas.id)
+            .orderBy(desc(count(cacambas.id)), asc(subcontratadas.nome)),
 
-        tx
-          .select({ comparacaoPesoAtiva: configuracoesEmpresa.comparacaoPesoAtiva })
-          .from(configuracoesEmpresa)
-          .limit(1),
-      ]),
-    );
+          tx
+            .select({ materialId: materiais.id, material: materiais.nome, quantidade: count(cacambas.id) })
+            .from(cacambas)
+            .leftJoin(materiais, eq(cacambas.materialAtualId, materiais.id))
+            .where(and(eq(cacambas.statusCarga, 'CHEIA_P_VENDA'), doProprietario))
+            .groupBy(materiais.id)
+            .orderBy(desc(count(cacambas.id)), asc(materiais.nome)),
+
+          tx
+            .select({ id: transportadoras.id, nome: transportadoras.nome, quantidade: count(cacambas.id) })
+            .from(transportadoras)
+            .leftJoin(cacambas, eq(cacambas.proprietarioId, transportadoras.id))
+            .where(proprietarioId ? eq(transportadoras.id, proprietarioId) : undefined)
+            .groupBy(transportadoras.id)
+            .orderBy(asc(transportadoras.nome)),
+
+          tx
+            .select({
+              comparacaoPesoAtiva: configuracoesEmpresa.comparacaoPesoAtiva,
+              painelPatioInternoAtivo: configuracoesEmpresa.painelPatioInternoAtivo,
+            })
+            .from(configuracoesEmpresa)
+            .limit(1),
+        ]),
+      );
 
     const comparacaoPesoAtiva = cfg?.comparacaoPesoAtiva ?? true;
+    const painelPatioInternoAtivo = cfg?.painelPatioInternoAtivo ?? false;
 
     const porStatus = Object.fromEntries(statusCargaEnum.enumValues.map((s) => [s, 0])) as Record<
       (typeof statusCargaEnum.enumValues)[number],
@@ -95,6 +110,9 @@ export class DashboardService {
       total: status.reduce((soma, s) => soma + s.quantidade, 0),
       bloqueadas: comparacaoPesoAtiva ? bloqueadas : 0,
       comparacaoPesoAtiva,
+      painelPatioInternoAtivo,
+      emUnidadesExternas: emExternas,
+      emPatioInternoFixas: emFixas,
       porStatus,
       porLocal: locaisQtd,
       subcontratadas: {
