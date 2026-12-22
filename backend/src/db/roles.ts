@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import type { Pool } from 'pg';
 
 export const ROLE_RUNTIME = 'yard_flow_app';
@@ -21,11 +22,24 @@ export const TABELAS_NEGOCIO_DML = [
   'suporte_registros',
 ] as const;
 
+/** Únicas tabelas de negócio que o sistema apaga: histórico, usuários e sessões não têm DELETE no runtime. */
+export const TABELAS_NEGOCIO_COM_EXCLUSAO: ReadonlyArray<(typeof TABELAS_NEGOCIO_DML)[number]> = [
+  'transportadoras',
+  'compradoras',
+  'materiais',
+  'locais',
+  'subcontratadas',
+  'cacambas',
+];
+
 export const TABELAS_NEGOCIO_APPEND_ONLY = ['auditoria'] as const;
 
 export const TABELAS_NEGOCIO_RLS = [...TABELAS_NEGOCIO_DML, ...TABELAS_NEGOCIO_APPEND_ONLY] as const;
 
 export const TABELAS_GLOBAIS_ALLOWLIST = ['empresas', 'tentativas_login', '__drizzle_migrations'] as const;
+
+// etiqueta sorteada: com $$ simples, uma senha contendo "$$" encerraria o bloco e viraria SQL
+const ETIQUETA_DO = `$roles_${randomBytes(8).toString('hex')}$`;
 
 function escaparLiteralSql(valor: string): string {
   return `'${valor.replace(/'/g, "''")}'`;
@@ -44,7 +58,7 @@ export async function garantirRolesBanco(
   const senhaManSql = escaparLiteralSql(senhaManutencao);
 
   await poolAdmin.query(`
-    DO $$
+    DO ${ETIQUETA_DO}
     BEGIN
       IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${ROLE_RUNTIME}') THEN
         EXECUTE 'CREATE ROLE ${ROLE_RUNTIME} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD ' || quote_literal(${senhaAppSql});
@@ -58,18 +72,20 @@ export async function garantirRolesBanco(
         EXECUTE 'ALTER ROLE ${ROLE_MANUTENCAO} WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD ' || quote_literal(${senhaManSql});
       END IF;
     END
-    $$;
+    ${ETIQUETA_DO};
   `);
 
   const listaDml = TABELAS_NEGOCIO_DML.map((t) => `"public"."${t}"`).join(', ');
+  const listaExclusao = TABELAS_NEGOCIO_COM_EXCLUSAO.map((t) => `"public"."${t}"`).join(', ');
   const listaAppendOnly = TABELAS_NEGOCIO_APPEND_ONLY.map((t) => `"public"."${t}"`).join(', ');
 
   await poolAdmin.query(`REVOKE CREATE ON SCHEMA public FROM PUBLIC, ${ROLE_RUNTIME}, ${ROLE_MANUTENCAO}`);
   await poolAdmin.query(`GRANT USAGE ON SCHEMA public TO ${ROLE_RUNTIME}, ${ROLE_MANUTENCAO}`);
   await poolAdmin.query(`REVOKE ALL ON ALL TABLES IN SCHEMA public FROM ${ROLE_RUNTIME}, ${ROLE_MANUTENCAO}`);
 
-  // Runtime: DML nas tabelas de negócio mutáveis (FORCE RLS), somente SELECT/INSERT em auditoria, SELECT em empresas
-  await poolAdmin.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON ${listaDml} TO ${ROLE_RUNTIME}`);
+  // Runtime: escrita nas tabelas de negócio mutáveis (FORCE RLS), somente SELECT/INSERT em auditoria, SELECT em empresas
+  await poolAdmin.query(`GRANT SELECT, INSERT, UPDATE ON ${listaDml} TO ${ROLE_RUNTIME}`);
+  await poolAdmin.query(`GRANT DELETE ON ${listaExclusao} TO ${ROLE_RUNTIME}`);
   await poolAdmin.query(`GRANT SELECT, INSERT ON ${listaAppendOnly} TO ${ROLE_RUNTIME}`);
   await poolAdmin.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON "public"."tentativas_login" TO ${ROLE_RUNTIME}`);
   await poolAdmin.query(`GRANT SELECT ON "public"."empresas" TO ${ROLE_RUNTIME}`);
