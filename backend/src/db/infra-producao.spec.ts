@@ -18,6 +18,12 @@ describe('Invariantes de segurança da infraestrutura de produção', () => {
     expect(compose).not.toMatch(/TRUST_PROXY:\s*["']?true["']?/i);
     expect(compose).toContain('COOKIE_SECURE: "true"');
     expect(compose).toContain('API_URL: http://api:3000/api');
+    expect(compose.match(/no-new-privileges:true/g)).toHaveLength(3);
+    expect(compose.match(/^ {4}mem_limit:/gm)).toHaveLength(2);
+    expect(compose.match(/^ {4}pids_limit:/gm)).toHaveLength(3);
+    for (const nome of ['GOOGLE_APPS_SCRIPT_URL', 'GOOGLE_WEBHOOK_TOKEN', 'GOOGLE_ESPELHO_EMPRESA_ID']) {
+      expect(compose).toContain(`${nome}: \${${nome}:-}`);
+    }
   });
 
   it('scripts de backup usam criptografia autenticada (age), envio separado de WAL e teste versionado de imutabilidade', () => {
@@ -28,6 +34,9 @@ describe('Invariantes de segurança da infraestrutura de produção', () => {
 
     expect(backup).toContain('age -r');
     expect(backup).not.toContain('aes-256-cbc');
+    expect(backup).toContain('mv -- "${ARQUIVO_FINAL}.tmp" "${ARQUIVO_FINAL}"');
+    expect(backup.indexOf('umask 077')).toBeLessThan(backup.indexOf('mkdir -p'));
+    expect(restaurar).toContain('RECOVERY_TARGET_TIME inválido');
     expect(restaurar).toContain('age -d -i');
     expect(restaurar).toContain('perder a chave privada');
     expect(restaurar).toContain('não pode conter aspas');
@@ -37,6 +46,12 @@ describe('Invariantes de segurança da infraestrutura de produção', () => {
     expect(imut).toContain('delete-object');
     expect(imut).toContain('--version-id');
     expect(imut).toContain('list-object-versions');
+  });
+
+  it('CI usa actions fixadas por commit, que uma tag movida não troca', () => {
+    const ci = readFileSync(resolve(RAIZ_REPO, '.github/workflows/ci.yml'), 'utf8');
+    const usos = ci.match(/uses: .+/g)!;
+    for (const uso of usos) expect(uso).toMatch(/@[0-9a-f]{40} # v\d+/);
   });
 
   it('Dockerfiles rodam sem root, usam npm ci --ignore-scripts e não rodam migração no boot', () => {

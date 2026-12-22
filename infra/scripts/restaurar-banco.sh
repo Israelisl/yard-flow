@@ -43,6 +43,13 @@ if [[ -d "${DESTINO_PGDATA}" && -n "$(ls -A "${DESTINO_PGDATA}")" ]]; then
   exit 1
 fi
 
+# o valor vai para postgresql.auto.conf: só data e hora com fuso, para não injetar configuração nem errar o instante
+FORMATO_INSTANTE='^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?([+-][0-9]{2}(:[0-9]{2})?|Z| UTC)$'
+if [[ -n "${RECOVERY_TARGET_TIME:-}" && ! "${RECOVERY_TARGET_TIME}" =~ ${FORMATO_INSTANTE} ]]; then
+  echo "[restauracao] RECOVERY_TARGET_TIME inválido. Use AAAA-MM-DD HH:MM:SS+00." >&2
+  exit 1
+fi
+
 mkdir -p "${DESTINO_PGDATA}"
 chmod 700 "${DESTINO_PGDATA}"
 

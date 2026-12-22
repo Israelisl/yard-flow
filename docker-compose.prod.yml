@@ -23,6 +23,8 @@ services:
     restart: unless-stopped
     logging: *log
     networks: [dados]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 512
     depends_on:
       wal-init:
         condition: service_completed_successfully
@@ -62,6 +64,9 @@ services:
     networks: [dados, app]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
+    # um pico na aplicação derruba só ela, não o banco na mesma máquina
+    mem_limit: ${API_MEM_LIMIT:-1g}
+    pids_limit: 256
     depends_on:
       postgres:
         condition: service_healthy
@@ -74,6 +79,9 @@ services:
       # Número exato de saltos confiáveis (nunca true; desligado = 0 sem proxy; conte o BFF como salto).
       TRUST_PROXY: ${TRUST_PROXY:-1}
       TOLERANCIA_PESO_PERCENT: ${TOLERANCIA_PESO_PERCENT:-4}
+      GOOGLE_APPS_SCRIPT_URL: ${GOOGLE_APPS_SCRIPT_URL:-}
+      GOOGLE_WEBHOOK_TOKEN: ${GOOGLE_WEBHOOK_TOKEN:-}
+      GOOGLE_ESPELHO_EMPRESA_ID: ${GOOGLE_ESPELHO_EMPRESA_ID:-}
     ports:
       - "127.0.0.1:3000:3000"
 
@@ -87,6 +95,8 @@ services:
     networks: [app]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
+    mem_limit: ${WEB_MEM_LIMIT:-1g}
+    pids_limit: 256
     depends_on:
       api:
         condition: service_healthy
