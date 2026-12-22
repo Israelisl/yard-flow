@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calcularIndicadoresPainel } from './dashboard-indicadores';
+import { calcularIndicadoresPainel, montarCelulasSituacaoPainel } from './dashboard-indicadores';
 
 describe('calcularIndicadoresPainel', () => {
   it('separa cheias liberadas de bloqueadas para evitar contagem dupla no cenário de seed', () => {
@@ -142,5 +142,43 @@ describe('calcularIndicadoresPainel', () => {
       bloqueadas: 0,
       coletadas: 0,
     });
+  });
+});
+
+describe('montarCelulasSituacaoPainel', () => {
+  it('monta 4 células com filtro onde=UNIDADE_EXTERNA quando pátio interno está oculto', () => {
+    const celulas = montarCelulasSituacaoPainel({
+      total: 10,
+      vazias: 3,
+      emUnidadesExternas: 4,
+      emPatioInternoFixas: 0,
+      exibirPatioInternoFixas: false,
+      cheiasLiberadas: 2,
+      bloqueadas: 1,
+      coletadas: 0,
+    });
+
+    expect(celulas.map((c) => c.chave)).toEqual(['vazias', 'externas', 'cheias', 'bloqueadas']);
+    expect(celulas.find((c) => c.chave === 'externas')?.href).toBe(
+      '/cacambas?statusCarga=EM_ENCHIMENTO&onde=UNIDADE_EXTERNA',
+    );
+    expect(celulas.find((c) => c.chave === 'bloqueadas')?.destaquePerigo).toBe(true);
+  });
+
+  it('inclui célula de pátio interno com onde=PATIO quando ativo ou maior que zero', () => {
+    const celulas = montarCelulasSituacaoPainel({
+      total: 12,
+      vazias: 3,
+      emUnidadesExternas: 4,
+      emPatioInternoFixas: 2,
+      exibirPatioInternoFixas: true,
+      cheiasLiberadas: 3,
+      bloqueadas: 0,
+      coletadas: 0,
+    });
+
+    expect(celulas.map((c) => c.chave)).toEqual(['vazias', 'externas', 'fixas', 'cheias', 'bloqueadas']);
+    expect(celulas.find((c) => c.chave === 'fixas')?.href).toBe('/cacambas?statusCarga=EM_ENCHIMENTO&onde=PATIO');
+    expect(celulas.find((c) => c.chave === 'bloqueadas')?.destaquePerigo).toBe(false);
   });
 });

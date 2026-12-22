@@ -17,12 +17,14 @@ const ROTULO_STATUS: Record<Cacamba['statusCarga'], { texto: string; classe: str
 };
 
 const STATUS_VALIDOS = new Set<string>(['VAZIA', 'EM_ENCHIMENTO', 'CHEIA_P_VENDA', 'COLETADA']);
+const ONDE_VALIDOS = new Set<string>(['PATIO', 'UNIDADE_EXTERNA']);
 const TIPOS_RECIPIENTE = ['ROLL_ON_RETA', 'ROLL_ON_ECOLOGICA', 'POLI_CONVENCIONAL', 'POLI_ECOLOGICA'] as const;
 const PERFIS_USO = ['GIRO_SUBCONTRATADA', 'SOMENTE_FIXA'] as const;
 
 function CacambasConteudo() {
   const searchParams = useSearchParams();
   const statusInicial = searchParams.get('statusCarga') ?? '';
+  const ondeInicial = searchParams.get('onde') ?? '';
   const [usuario, setUsuario] = useState<Usuario | null>(null);
   const [lista, setLista] = useState<Cacamba[]>([]);
   const [transportadoras, setTransportadoras] = useState<ItemResumo[]>([]);
@@ -30,6 +32,7 @@ function CacambasConteudo() {
   const [unidades, setUnidades] = useState<ItemResumo[]>([]);
   const [materiais, setMateriais] = useState<ItemResumo[]>([]);
   const [statusCarga, setStatusCarga] = useState(STATUS_VALIDOS.has(statusInicial) ? statusInicial : '');
+  const [onde, setOnde] = useState(ONDE_VALIDOS.has(ondeInicial) ? ondeInicial : '');
   const [busca, setBusca] = useState('');
   const [buscaAplicada, setBuscaAplicada] = useState('');
   const [carregando, setCarregando] = useState(true);
@@ -71,6 +74,7 @@ function CacambasConteudo() {
     let ativo = true;
     const params = new URLSearchParams();
     if (statusCarga) params.set('statusCarga', statusCarga);
+    if (onde) params.set('onde', onde);
     if (buscaAplicada) params.set('busca', buscaAplicada);
     const qs = params.toString() ? `?${params.toString()}` : '';
 
@@ -93,7 +97,7 @@ function CacambasConteudo() {
     return () => {
       ativo = false;
     };
-  }, [statusCarga, buscaAplicada, versao]);
+  }, [statusCarga, onde, buscaAplicada, versao]);
 
   const ehAdmin = usuario?.perfil === 'ADMIN';
 
@@ -274,6 +278,15 @@ function CacambasConteudo() {
               <option value="COLETADA">Coletada</option>
             </select>
           </div>
+
+          <div className="field">
+            <label htmlFor="filtro-onde">Localização</label>
+            <select id="filtro-onde" value={onde} onChange={(e) => setOnde(e.target.value)}>
+              <option value="">Todas</option>
+              <option value="PATIO">No pátio interno</option>
+              <option value="UNIDADE_EXTERNA">Em unidades externas</option>
+            </select>
+          </div>
         </div>
       </section>
 
@@ -287,12 +300,13 @@ function CacambasConteudo() {
           titulo="Nenhuma caçamba encontrada"
           descricao="Ajuste os filtros de busca ou situação para ver outros resultados."
           acao={
-            statusCarga || busca ? (
+            statusCarga || onde || busca ? (
               <button
                 type="button"
                 className="btn-secondary"
                 onClick={() => {
                   setStatusCarga('');
+                  setOnde('');
                   setBusca('');
                 }}
               >
