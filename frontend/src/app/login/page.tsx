@@ -77,7 +77,8 @@ function FormularioLogin() {
           </div>
         ) : null}
 
-        <form onSubmit={enviar} noValidate style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        {/* post: se o JavaScript não carregar, o envio nativo não põe a senha na URL */}
+        <form method="post" onSubmit={enviar} noValidate style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <div className="field">
             <label htmlFor="codigoEmpresa">Código da empresa</label>
             <input
