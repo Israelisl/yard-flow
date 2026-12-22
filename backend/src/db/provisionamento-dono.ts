@@ -2,6 +2,7 @@ import { and, eq, isNull } from 'drizzle-orm';
 import { gerarSenhaTemporaria, VALIDADE_SENHA_TEMPORARIA_MS } from '../modules/auth/mfa-totp';
 import { hashSenha } from '../modules/auth/senha';
 import type { Database } from './db.types';
+import type { Transacao } from './tenant-db.service';
 import {
   auditoria,
   configuracoesEmpresa,
@@ -124,6 +125,16 @@ export async function criarEmpresaEAdminInicial(
   };
 }
 
+/** Só ATIVA ⇄ SUSPENSA: empresa encerrada ou em exclusão não volta ao ar por este caminho. */
+async function travarEmpresaNoEstado(tx: Transacao, codigo: string, estado: 'ATIVA' | 'SUSPENSA') {
+  const [empresa] = await tx.select().from(empresas).where(eq(empresas.codigo, codigo)).limit(1).for('update');
+  if (!empresa) throw new Error(`Empresa "${codigo}" não encontrada.`);
+  if (empresa.estado !== estado) {
+    throw new Error(`Empresa "${codigo}" está ${empresa.estado}; a operação exige estado ${estado}.`);
+  }
+  return empresa;
+}
+
 /**
  * Suspende uma empresa com confirmação explícita:
  * bloqueia login, derruba sessões abertas, pausa a fila do espelho, desativa integração e grava auditoria (D18).
@@ -140,8 +151,7 @@ export async function suspenderEmpresaDono(
   }
 
   return db.transaction(async (tx) => {
-    const [empresa] = await tx.select().from(empresas).where(eq(empresas.codigo, codigoNorm)).limit(1);
-    if (!empresa) throw new Error(`Empresa "${codigoNorm}" não encontrada.`);
+    const empresa = await travarEmpresaNoEstado(tx, codigoNorm, 'ATIVA');
 
     const agora = new Date();
     await tx.update(empresas).set({ estado: 'SUSPENSA', atualizadoEm: agora }).where(eq(empresas.id, empresa.id));
@@ -192,8 +202,7 @@ export async function reativarEmpresaDono(db: Database, entrada: { codigoEmpresa
   const motivo = exigirMotivo(entrada.motivo);
 
   return db.transaction(async (tx) => {
-    const [empresa] = await tx.select().from(empresas).where(eq(empresas.codigo, codigoNorm)).limit(1);
-    if (!empresa) throw new Error(`Empresa "${codigoNorm}" não encontrada.`);
+    const empresa = await travarEmpresaNoEstado(tx, codigoNorm, 'SUSPENSA');
 
     await tx.update(empresas).set({ estado: 'ATIVA', atualizadoEm: new Date() }).where(eq(empresas.id, empresa.id));
 

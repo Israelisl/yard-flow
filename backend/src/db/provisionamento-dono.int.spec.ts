@@ -9,7 +9,7 @@ import {
   suspenderEmpresaDono,
 } from './provisionamento-dono';
 import { garantirRolesBanco, ROLE_RUNTIME, urlComoRole } from './roles';
-import { auditoria, filaEspelhoPlanilha, integracoesEspelho, usuarios } from './schema';
+import { auditoria, empresas, filaEspelhoPlanilha, integracoesEspelho, usuarios } from './schema';
 
 const SENHA_RUNTIME_TESTE = 'runtime_teste_prov_2026';
 const SENHA_MANUTENCAO_TESTE = 'manutencao_teste_prov_2026';
@@ -284,5 +284,19 @@ describe('Scripts auditados do dono: provisionamento, suspensão, reativação e
         confirmacao: 'REDEFINIR_ADMIN:empresa-padrao:outro@padrao.local',
       }),
     ).rejects.toThrow(/Administrador/);
+
+    // só ATIVA ⇄ SUSPENSA: empresa encerrada não volta ao ar nem é "suspensa"
+    const motivo = 'Motivo valido para auditoria';
+    const suspender = () =>
+      suspenderEmpresaDono(banco.db, {
+        codigoEmpresa: 'empresa-padrao',
+        motivo,
+        confirmacao: 'SUSPENDER:empresa-padrao',
+      });
+    const reativar = () => reativarEmpresaDono(banco.db, { codigoEmpresa: 'empresa-padrao', motivo });
+    await expect(reativar()).rejects.toThrow(/está ATIVA/);
+    await banco.db.update(empresas).set({ estado: 'ENCERRADA' }).where(eq(empresas.codigo, 'empresa-padrao'));
+    await expect(reativar()).rejects.toThrow(/está ENCERRADA/);
+    await expect(suspender()).rejects.toThrow(/está ENCERRADA/);
   });
 });
