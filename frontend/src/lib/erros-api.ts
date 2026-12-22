@@ -43,6 +43,50 @@ export function rotuloTipoOperacao(tipo: string): string {
   return ROTULOS_TIPO_OPERACAO[tipo] ?? tipo;
 }
 
+const ROTULOS_TIPO_PARCEIRO: Record<string, string> = {
+  UNIDADE_EXTERNA: 'Unidade externa',
+  SUBCONTRATADA: 'Subcontratada',
+  CLIENTE: 'Cliente',
+  OPERACAO_EXTERNA: 'Operação externa',
+};
+
+export function rotuloTipoParceiro(tipo?: string | null): string {
+  if (!tipo) return 'Unidade externa';
+  return ROTULOS_TIPO_PARCEIRO[tipo] ?? tipo;
+}
+
+const ROTULOS_FUNCAO_LOCAL: Record<string, string> = {
+  VAZIAS_GIRO: 'Vazias (giro)',
+  FIXAS: 'Fixas',
+  CHEIAS_VENDA: 'Cheias p/ venda',
+  MISTO: 'Misto',
+  FORA_OPERACAO: 'Fora de operação',
+};
+
+export function rotuloFuncaoLocal(funcao: string): string {
+  return ROTULOS_FUNCAO_LOCAL[funcao] ?? funcao;
+}
+
+const ROTULOS_TIPO_RECIPIENTE: Record<string, string> = {
+  ROLL_ON_RETA: 'Roll-on reta',
+  ROLL_ON_ECOLOGICA: 'Roll-on ecológica',
+  POLI_CONVENCIONAL: 'Poliguindaste convencional',
+  POLI_ECOLOGICA: 'Poliguindaste ecológica',
+};
+
+export function rotuloTipoRecipiente(tipo: string): string {
+  return ROTULOS_TIPO_RECIPIENTE[tipo] ?? tipo;
+}
+
+const ROTULOS_PERFIL_USO: Record<string, string> = {
+  GIRO_SUBCONTRATADA: 'Giro (unidade externa)',
+  SOMENTE_FIXA: 'Somente fixa',
+};
+
+export function rotuloPerfilUso(perfil: string): string {
+  return ROTULOS_PERFIL_USO[perfil] ?? perfil;
+}
+
 export function formatarKgPtBr(valor: string | number | null | undefined): string {
   if (valor === null || valor === undefined || valor === '') return '-';
   const numero = Number(valor);
@@ -64,7 +108,7 @@ export function extrairMensagemErro(payload: unknown, fallback = 'Não foi poss�
 
 export async function chamarProxyCliente<T>(
   caminho: string,
-  opcoes: { metodo?: 'GET' | 'POST' | 'PATCH'; corpo?: unknown } = {},
+  opcoes: { metodo?: 'GET' | 'POST' | 'PATCH' | 'DELETE'; corpo?: unknown } = {},
 ): Promise<{ ok: true; status: number; dados: T } | { ok: false; status: number; mensagem: string; codigo?: string }> {
   const { metodo = 'GET', corpo } = opcoes;
   try {
