@@ -412,9 +412,9 @@ describe('Onboarding por senha temporária (72h), teto de usuários, MFA TOTP e 
 
     it('falhas de login paralelas são todas contadas', async () => {
       await Promise.all(Array.from({ length: 5 }, () => entrar('admin@atk.local', 'senha-errada-123')));
-      const [linha] = await banco.db.select().from(tentativasLogin);
-      expect(linha.falhas).toBe(5);
-      expect(linha.bloqueadoAte).not.toBeNull();
+      const linhas = await banco.db.select().from(tentativasLogin);
+      expect(linhas.map((l) => l.falhas)).toEqual([5, 5]); // uma por origem, outra pela conta
+      expect(linhas.filter((l) => l.bloqueadoAte)).toHaveLength(1);
     });
 
     it('admin desativa, muda perfil e reseta MFA de não-admin; criação paralela respeita o limite', async () => {

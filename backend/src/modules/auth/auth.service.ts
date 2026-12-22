@@ -10,7 +10,7 @@ import {
   Optional,
   UnauthorizedException,
 } from '@nestjs/common';
-import { and, eq, isNull, lt, lte, ne, or, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNull, lt, lte, ne, or, sql } from 'drizzle-orm';
 import { formatarLogEstruturado } from '../../common/logging/sanitizador-log';
 import { empresas, sessoes, tentativasLogin, usuarios } from '../../db/schema';
 import { TenantDbService, type Transacao } from '../../db/tenant-db.service';
@@ -49,7 +49,13 @@ export const EXPIRACAO_ABSOLUTA_SESSAO_MS = 12 * 60 * 60 * 1000;
 export const EXPIRACAO_INATIVIDADE_SESSAO_MS = 2 * 60 * 60 * 1000;
 export const INTERVALO_ATUALIZACAO_ULTIMO_ACESSO_MS = 60_000;
 
-const FALHAS_PARA_BLOQUEIO = 5;
+const MSG_LOGIN_IP_BLOQUEADO = 'Muitas tentativas de login neste endereço. Aguarde antes de tentar novamente.';
+
+/** Falhas seguidas da mesma conta vindas do mesmo IP */
+const FALHAS_ORIGEM_PARA_BLOQUEIO = 5;
+/** Falhas somadas da conta, de qualquer IP: contém ataque distribuído sem que um único IP bloqueie outra pessoa */
+const FALHAS_CONTA_PARA_BLOQUEIO = 20;
+const FALHAS_LOGIN_POR_IP_MINUTO = 5;
 const BLOQUEIO_BASE_MS = 60_000;
 const BLOQUEIO_MAX_MS = 15 * 60_000;
 const VALIDADE_FALHAS_MS = 24 * 60 * 60_000;
@@ -89,11 +95,15 @@ export function chaveTentativaLogin(codigoEmpresa: string, email: string): strin
   return createHash('sha256').update(`${emp}:${em}`).digest('hex');
 }
 
+const chaveTentativaOrigem = (chaveConta: string, ip: string) =>
+  createHash('sha256').update(`${chaveConta}:${ip}`).digest('hex');
+
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
   private readonly hashParaEmailInexistente = hashFalso();
   private readonly limitadorSessaoIp: LimitadorFalhasSessaoIp;
+  private readonly limitadorLoginIp = new LimitadorFalhasSessaoIp(FALHAS_LOGIN_POR_IP_MINUTO);
 
   constructor(
     private readonly tenantDb: TenantDbService,
@@ -109,8 +119,23 @@ export class AuthService {
     const chaveConta = chaveTentativaLogin(codigoNorm, emailNorm);
     const contaResumo = chaveConta.slice(0, 12);
     const ipLimpo = sanitizarLogTexto(ip);
+    const chaveOrigem = chaveTentativaOrigem(chaveConta, ipLimpo);
 
-    await this.verificarBloqueioConta(chaveConta, contaResumo, ipLimpo);
+    if (this.limitadorLoginIp.estaBloqueado(ipLimpo)) {
+      this.logger.warn(formatarLogEstruturado('warn', 'auth.login_ip_bloqueado', { conta: contaResumo, ip: ipLimpo }));
+      throw new HttpException(MSG_LOGIN_IP_BLOQUEADO, HttpStatus.TOO_MANY_REQUESTS);
+    }
+    // Conta antes de conferir a senha, para tentativas paralelas não passarem do limite; o acerto devolve
+    this.limitadorLoginIp.registrarFalha(ipLimpo);
+
+    const bloqueadas = await this.chavesBloqueadas([chaveOrigem, chaveConta]);
+    if (
+      bloqueadas.has(chaveOrigem) ||
+      (bloqueadas.has(chaveConta) && !(await this.origemConhecida(codigoNorm, emailNorm, ipLimpo)))
+    ) {
+      this.logger.warn(formatarLogEstruturado('warn', 'auth.conta_bloqueada', { conta: contaResumo, ip: ipLimpo }));
+      throw new HttpException(MSG_CONTA_BLOQUEADA, HttpStatus.TOO_MANY_REQUESTS);
+    }
 
     const [empresa] = await this.tenantDb.semContextoGlobal((db) =>
       db
@@ -123,7 +148,7 @@ export class AuthService {
     if (!empresa || empresa.estado !== 'ATIVA') {
       // Executa bcrypt falso para igualar o tempo de resposta e evitar oráculo de empresas.
       await confereSenha(senha, this.hashParaEmailInexistente);
-      await this.registrarFalhaConta(chaveConta);
+      await this.registrarFalhaLogin(chaveOrigem, chaveConta);
       this.logger.warn(formatarLogEstruturado('warn', 'auth.login_recusado', { conta: contaResumo, ip: ipLimpo }));
       throw new UnauthorizedException(MSG_LOGIN_INVALIDO);
     }
@@ -147,12 +172,13 @@ export class AuthService {
 
     // Erro genérico igual para empresa/usuário inexistente, senha temporária expirada (>72h) ou senha errada
     if (!usuario || !senhaConfere || !usuario.ativo || senhaTemporariaExpirada) {
-      await this.registrarFalhaConta(chaveConta);
+      await this.registrarFalhaLogin(chaveOrigem, chaveConta);
       this.logger.warn(formatarLogEstruturado('warn', 'auth.login_recusado', { conta: contaResumo, ip: ipLimpo }));
       throw new UnauthorizedException(MSG_LOGIN_INVALIDO);
     }
 
-    await this.limparFalhasConta(chaveConta);
+    this.limitadorLoginIp.desfazerFalha(ipLimpo);
+    await this.limparFalhasLogin(chaveOrigem, chaveConta);
 
     const resposta = await this.tenantDb.emTransacao(async (tx) => {
       // a senha foi conferida fora desta transação: se mudou nesse meio-tempo, a sessão nasceria depois da revogação
@@ -678,22 +704,39 @@ export class AuthService {
     };
   }
 
-  private async verificarBloqueioConta(chaveConta: string, contaResumo: string, ipLimpo: string) {
-    const [estado] = await this.tenantDb.semContextoGlobal((db) =>
+  private async chavesBloqueadas(chaves: string[]): Promise<Set<string>> {
+    const linhas = await this.tenantDb.semContextoGlobal((db) =>
       db
-        .select({ bloqueadoAte: tentativasLogin.bloqueadoAte })
+        .select({ chave: tentativasLogin.chaveConta })
         .from(tentativasLogin)
-        .where(eq(tentativasLogin.chaveConta, chaveConta))
-        .limit(1),
+        .where(and(inArray(tentativasLogin.chaveConta, chaves), gt(tentativasLogin.bloqueadoAte, new Date()))),
     );
-
-    if (estado?.bloqueadoAte && estado.bloqueadoAte.getTime() > Date.now()) {
-      this.logger.warn(formatarLogEstruturado('warn', 'auth.conta_bloqueada', { conta: contaResumo, ip: ipLimpo }));
-      throw new HttpException(MSG_CONTA_BLOQUEADA, HttpStatus.TOO_MANY_REQUESTS);
-    }
+    return new Set(linhas.map((l) => l.chave));
   }
 
-  private async registrarFalhaConta(chaveConta: string) {
+  /** IP de onde esta pessoa já entrou: o bloqueio provocado por terceiros não a deixa para fora. */
+  private async origemConhecida(codigoEmpresa: string, email: string, ip: string): Promise<boolean> {
+    const [empresa] = await this.tenantDb.semContextoGlobal((db) =>
+      db.select({ id: empresas.id }).from(empresas).where(eq(empresas.codigo, codigoEmpresa)).limit(1),
+    );
+    if (!empresa) return false;
+    return this.tenantDb.emTransacao(async (tx) => {
+      const [sessao] = await tx
+        .select({ id: sessoes.id })
+        .from(sessoes)
+        .innerJoin(usuarios, and(eq(usuarios.id, sessoes.usuarioId), eq(usuarios.tenantId, sessoes.tenantId)))
+        .where(and(eq(sessoes.tenantId, empresa.id), eq(usuarios.email, email), eq(sessoes.ipCriacao, ip)))
+        .limit(1);
+      return Boolean(sessao);
+    }, empresa.id);
+  }
+
+  private async registrarFalhaLogin(chaveOrigem: string, chaveConta: string) {
+    await this.registrarFalha(chaveOrigem, FALHAS_ORIGEM_PARA_BLOQUEIO);
+    await this.registrarFalha(chaveConta, FALHAS_CONTA_PARA_BLOQUEIO);
+  }
+
+  private async registrarFalha(chaveConta: string, falhasParaBloqueio: number) {
     const agora = new Date();
     await this.tenantDb.semContextoGlobal((db) =>
       db.transaction(async (tx) => {
@@ -711,8 +754,8 @@ export class AuthService {
           })
           .returning({ falhas: tentativasLogin.falhas });
 
-        if (falhas < FALHAS_PARA_BLOQUEIO) return;
-        const duracao = Math.min(BLOQUEIO_BASE_MS * 2 ** (falhas - FALHAS_PARA_BLOQUEIO), BLOQUEIO_MAX_MS);
+        if (falhas < falhasParaBloqueio) return;
+        const duracao = Math.min(BLOQUEIO_BASE_MS * 2 ** (falhas - falhasParaBloqueio), BLOQUEIO_MAX_MS);
         await tx
           .update(tentativasLogin)
           .set({ bloqueadoAte: new Date(agora.getTime() + duracao) })
@@ -721,13 +764,13 @@ export class AuthService {
     );
   }
 
-  private async limparFalhasConta(chaveConta: string) {
+  private async limparFalhasLogin(...chaves: string[]) {
     // Aproveita o login válido para descartar contadores já vencidos de qualquer conta
     const vencidas = new Date(Date.now() - VALIDADE_FALHAS_MS);
     await this.tenantDb.semContextoGlobal((db) =>
       db
         .delete(tentativasLogin)
-        .where(or(eq(tentativasLogin.chaveConta, chaveConta), lt(tentativasLogin.atualizadoEm, vencidas))),
+        .where(or(inArray(tentativasLogin.chaveConta, chaves), lt(tentativasLogin.atualizadoEm, vencidas))),
     );
   }
 }

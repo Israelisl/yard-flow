@@ -11,7 +11,10 @@ import { LoginDto } from './dto/login.dto';
 import { CodigoTotpDto, ReautenticarDto, RecuperarMfaDto } from './dto/mfa.dto';
 import { TrocarSenhaDto } from './dto/trocar-senha.dto';
 
-/** 5 tentativas por minuto (por IP no login, por usuário na troca) nas rotas que testam senha */
+/** Teto de custo do bcrypt por IP; as falhas têm limite próprio de 5 por minuto no AuthService,
+ * para a troca de turno atrás de um mesmo IP não ser barrada por logins corretos. */
+const LIMITE_LOGIN = { default: { limit: 30, ttl: 60_000 } };
+/** 5 tentativas por minuto por usuário na troca de senha */
 const LIMITE_SENHA = { default: { limit: 5, ttl: 60_000 } };
 /** Acima do bloqueio por falhas do usuário, que é persistido e atua primeiro */
 const LIMITE_MFA = { default: { limit: 10, ttl: 60_000 } };
@@ -22,7 +25,7 @@ export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
   @Public()
-  @Throttle(LIMITE_SENHA)
+  @Throttle(LIMITE_LOGIN)
   @HttpCode(200)
   @Post('login')
   @ApiOperation({ summary: 'Entra no sistema e devolve o token de acesso' })

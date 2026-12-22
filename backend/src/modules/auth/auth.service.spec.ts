@@ -1,7 +1,7 @@
 import { HttpException, HttpStatus, Logger, UnauthorizedException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import type { Database } from '../../db/db.types';
-import { EMPRESA_DEMO_ID, empresas, sessoes, tentativasLogin, usuarios } from '../../db/schema';
+import { EMPRESA_DEMO_ID, empresas, sessoes, usuarios } from '../../db/schema';
 import { TenantDbService } from '../../db/tenant-db.service';
 import type { AuditoriaService } from '../auditoria/auditoria.service';
 import {
@@ -52,13 +52,11 @@ function criarDbFalso(opcoes: {
             }),
           }),
           where: () => ({
+            then: (resolver: (linhas: unknown[]) => void) =>
+              resolver([...estado.tentativas].filter(([, t]) => t.bloqueadoAte).map(([chave]) => ({ chave }))),
             limit: () => {
               if (tabela === empresas) return Promise.resolve(estado.empresa ? [estado.empresa] : []);
               if (tabela === usuarios) return Promise.resolve(estado.usuario ? [estado.usuario] : []);
-              if (tabela === tentativasLogin) {
-                const reg = estado.tentativas.get(ultimaChaveConsultada);
-                return Promise.resolve(reg ? [reg] : []);
-              }
               return Promise.resolve([]);
             },
           }),
@@ -217,12 +215,12 @@ describe('AuthService — hardening, parser sem banco e rate limit de 401 por IP
     warnSpy.mockRestore();
   });
 
-  it('bloqueia a conta com 429 após 5 falhas consecutivas mesmo mudando de IP', async () => {
+  it('bloqueia a conta com 429 após 20 falhas somadas de IPs diferentes', async () => {
     const warnSpy = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     const { db, auditoria } = criarDbFalso({ usuario: null });
     const service = new AuthService(db, auditoria);
 
-    for (let i = 1; i <= 5; i++) {
+    for (let i = 1; i <= 20; i++) {
       await expect(service.login('demo', 'alvo@exemplo.com', 'errada-123456', `198.51.100.${i}`)).rejects.toThrow(
         UnauthorizedException,
       );
@@ -230,12 +228,28 @@ describe('AuthService — hardening, parser sem banco e rate limit de 401 por IP
 
     try {
       await service.login('demo', 'alvo@exemplo.com', 'errada-123456', '198.51.100.99');
-      expect.unreachable('Deveria bloquear na 6ª tentativa');
+      expect.unreachable('Deveria bloquear na 21ª tentativa');
     } catch (err) {
       expect(err).toBeInstanceOf(HttpException);
       expect((err as HttpException).getStatus()).toBe(HttpStatus.TOO_MANY_REQUESTS);
     }
     warnSpy.mockRestore();
+  });
+
+  it('barra com 429 a 6ª falha do mesmo IP no minuto, mesmo trocando de conta', async () => {
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const { db, auditoria } = criarDbFalso({ usuario: null });
+    const service = new AuthService(db, auditoria);
+    const status = await Promise.all(
+      Array.from({ length: 7 }, (_, i) =>
+        service.login('demo', `alvo${i}@exemplo.com`, 'errada-123456', '198.51.100.7').then(
+          () => 200,
+          (e: HttpException) => e.getStatus(),
+        ),
+      ),
+    );
+    expect(status).toEqual([401, 401, 401, 401, 401, 429, 429]);
+    vi.restoreAllMocks();
   });
 
   it('hashSenha gera hash válido e diferente da senha original', async () => {

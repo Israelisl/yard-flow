@@ -114,8 +114,19 @@ describe('Autenticação multi-tenant por código da empresa (HTTP, banco de tes
       MSG_LOGIN_INVALIDO,
     );
 
-    // Mais 4 falhas na empresa alfa (total 5) -> bloqueia alfa, mas beta continua entrando com o mesmo e-mail
-    for (let i = 0; i < 4; i++) {
+    // a pessoa já entrou uma vez pelo IP da empresa dela
+    await authService.login('alfa', email, senha, '203.0.113.50');
+
+    // 5 falhas de um IP bloqueiam só aquele IP para esta conta
+    for (let i = 0; i < 5; i++) {
+      await expect(authService.login('alfa', email, 'SenhaErrada123!', '198.51.100.200')).rejects.toThrow(
+        MSG_LOGIN_INVALIDO,
+      );
+    }
+    await expect(authService.login('alfa', email, senha, '198.51.100.200')).rejects.toThrow(/Muitas tentativas/);
+
+    // mais 15 de IPs variados (total 20) -> bloqueia alfa para IP desconhecido; beta continua entrando
+    for (let i = 0; i < 15; i++) {
       await expect(authService.login('alfa', email, 'SenhaErrada123!', `198.51.100.${10 + i}`)).rejects.toThrow(
         MSG_LOGIN_INVALIDO,
       );
@@ -125,5 +136,10 @@ describe('Autenticação multi-tenant por código da empresa (HTTP, banco de tes
 
     const loginBeta = await authService.login('beta', email, senha, '198.51.100.99');
     expect(loginBeta.usuario.nome).toBe('User Beta');
+
+    // quem sabe só código e e-mail não deixa a pessoa para fora: o IP de onde ela já entrou passa e zera o bloqueio
+    const loginAlfa = await authService.login('alfa', email, senha, '203.0.113.50');
+    expect(loginAlfa.usuario.nome).toBe('User Alfa');
+    expect((await authService.login('alfa', email, senha, '198.51.100.99')).usuario.nome).toBe('User Alfa');
   });
 });

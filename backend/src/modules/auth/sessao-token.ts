@@ -29,7 +29,7 @@ export function hashTokenSessao(token: string): string {
 }
 
 /**
- * Limitador em memória por IP para falhas 401 de validação de sessão,
+ * Limitador em memória por IP para falhas 401 de login e de validação de sessão,
  * verificado antes de abrir transação no Postgres para conter tokens bem formados gerados em massa.
  */
 export class LimitadorFalhasSessaoIp {
@@ -85,6 +85,12 @@ export class LimitadorFalhasSessaoIp {
       return;
     }
     reg.falhas += 1;
+  }
+
+  /** Devolve a falha contada antes de saber o resultado. */
+  desfazerFalha(ip: string): void {
+    const reg = this.registros.get(ip.trim() || 'desconhecido');
+    if (reg && reg.falhas > 0) reg.falhas -= 1;
   }
 
   limpar(): void {
