@@ -51,6 +51,8 @@ Exceto `login` e `health`, todas exigem o cabeçalho `Authorization: Bearer <acc
 | `POST /api/movimentacoes/:id/estorno` | Desfaz a última movimentação válida de uma caçamba (ou par de troca de fixas) sem apagar o histórico (`ADMIN` e `CONTROLE`) |
 | `GET /api/programacoes`, `POST /api/programacoes`, `PATCH /api/programacoes/:id/cancelar` | Lista, agenda e cancela coletas diárias (`ADMIN` e `CONTROLE` para escrita) |
 | `GET /api/relatorios/cacambas.xlsx`, `/movimentacoes.xlsx`, `/estoque-subcontratadas.xlsx` | Exporta planilhas `.xlsx` em memória com proteção contra *Formula Injection* (`10/min`); a de movimentações exige `de` e `ate` |
+| `GET /api/configuracoes/motoristas` | Lista os motoristas já lançados, com pseudônimo e apelidos (`ADMIN`) |
+| `PATCH /api/configuracoes/motoristas/:id` | Substitui os apelidos de um motorista (até 10; lista vazia apaga), ocultados do `AUDITOR` nos textos livres (`ADMIN`) |
 | `GET /api/auditoria` | Trilha de auditoria paginada, com filtros (`ADMIN` e `AUDITOR`) |
 | `POST /api/consulta-ia` | Consulta em linguagem natural (somente leitura, catálogo fechado de consultas, `15/min`) |
 | `GET /api/locais`, `/materiais`, `/compradoras`, `/subcontratadas`, `/transportadoras` | Listam os cadastros (e `/:id` busca um) |
@@ -78,7 +80,7 @@ Copie `.env.example` para `.env`. A API recusa iniciar se uma variável obrigat�
 | `GOOGLE_APPS_SCRIPT_URL` | Não | | URL `https://script.google.com/macros/s/...` do espelho assíncrono no Google Sheets |
 | `GOOGLE_WEBHOOK_TOKEN` | Não | | Token enviado no cabeçalho `X-Webhook-Token` para autenticar o espelho no Apps Script |
 | `GOOGLE_ESPELHO_EMPRESA_ID` | Com o espelho | | Id da única empresa cujas movimentações vão para a planilha |
-| `COFRE_CHAVE_V1` | Em produção | | 32 bytes em hexadecimal; cifra o segredo do MFA e as credenciais de integração |
+| `COFRE_CHAVE_V1` | Em produção | | 32 bytes em hexadecimal; cifra o segredo do MFA e as credenciais de integração, e assina o comprovante de navegador conhecido no login |
 
 ## Scripts
 
