@@ -23,6 +23,7 @@ import { AuditoriaService } from '../auditoria/auditoria.service';
 import { excecaoDaViolacao } from '../movimentacoes/erros';
 import { validarMovimentacaoInterna } from '../movimentacoes/regras/movimentacao-interna.regras';
 import type { AtualizarCacambaDto, CriarCacambaDto } from './dto/cacamba-mutacao.dto';
+import { LIMITE_LISTAGEM } from '../../common/dto/paginacao.query';
 import { ListarCacambasQuery } from './dto/listar-cacambas.query';
 
 // o mesmo material aparece duas vezes (atual e padrão), então cada junção precisa de um apelido
@@ -137,7 +138,7 @@ export class CacambasService {
     }
   }
 
-  listar(f: ListarCacambasQuery, limite = 1000) {
+  listar(f: ListarCacambasQuery, limite = LIMITE_LISTAGEM, deslocamento = 0) {
     const busca = f.busca?.trim();
     return this.tenantDb.emTransacao((tx) =>
       this.consulta(tx)
@@ -166,7 +167,8 @@ export class CacambasService {
           ),
         )
         .orderBy(...ORDEM_NATURAL)
-        .limit(limite),
+        .limit(limite)
+        .offset(deslocamento),
     );
   }
 

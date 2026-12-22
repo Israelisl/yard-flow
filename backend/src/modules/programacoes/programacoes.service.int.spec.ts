@@ -115,6 +115,20 @@ describe('ProgramacoesService — programação diária de coletas (banco de tes
     );
   });
 
+  it('pagina a partir da data mais recente e mantém a ordem de data na resposta', async () => {
+    for (const dataPrevista of ['2026-12-20', '2026-12-22', '2026-12-21']) {
+      const { id } = await service.criar(
+        { cacambaId: c.cacambas.cheia.id, compradoraId: c.compradoras.A.id, dataPrevista },
+        c.usuario.id,
+      );
+      await service.cancelar(id, c.usuario.id);
+    }
+    const datas = async (f: object) => (await service.listar(f)).map((p) => p.dataPrevista);
+    expect(await datas({})).toEqual(['2026-12-20', '2026-12-21', '2026-12-22']);
+    expect(await datas({ limite: 2 })).toEqual(['2026-12-21', '2026-12-22']);
+    expect(await datas({ limite: 2, deslocamento: 2 })).toEqual(['2026-12-20']);
+  });
+
   it('permite reagendar após cancelar a programação anterior', async () => {
     const primeira = await service.criar(
       { cacambaId: c.cacambas.cheia.id, compradoraId: c.compradoras.A.id, dataPrevista: '2026-12-20' },

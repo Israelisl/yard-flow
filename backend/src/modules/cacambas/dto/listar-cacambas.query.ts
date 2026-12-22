@@ -1,7 +1,8 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiPropertyOptional, IntersectionType } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { IsBoolean, IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
 import { IdOpcional } from '../../../common/decorators/id-opcional.decorator';
+import { PaginacaoQuery } from '../../../common/dto/paginacao.query';
 import { perfilUsoEnum, statusCargaEnum, tipoRecipienteEnum } from '../../../db/schema';
 
 const paraBooleano = ({ value }: { value: unknown }) => (value === 'true' ? true : value === 'false' ? false : value);
@@ -66,3 +67,6 @@ export class ListarCacambasQuery {
   @MaxLength(50, { message: 'busca deve ter no máximo 50 caracteres' })
   busca?: string;
 }
+
+/** A exportação usa só os filtros: planilha paginada sairia cortada. */
+export class ListarCacambasPaginadasQuery extends IntersectionType(ListarCacambasQuery, PaginacaoQuery) {}

@@ -28,7 +28,10 @@ export class ProgramacoesController {
   ) {}
 
   @Get()
-  @ApiOperation({ summary: 'Lista a programação diária de coletas, com filtros opcionais' })
+  @ApiOperation({
+    summary: 'Lista a programação diária de coletas, com filtros opcionais',
+    description: 'Sem limite devolve as 1.000 de data mais recente; as anteriores vêm com deslocamento.',
+  })
   @ApiOkResponse({ type: ProgramacaoResponseDto, isArray: true })
   async listar(@Query() query: ListarProgramacoesQuery, @CurrentUser() usuario: UsuarioAutenticado) {
     return this.motoristaMascara.aplicarEmRegistros(usuario, await this.service.listar(query));

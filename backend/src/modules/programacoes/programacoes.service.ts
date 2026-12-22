@@ -4,6 +4,7 @@ import { cacambas, compradoras, locais, materiais, programacoesColeta, usuarios 
 import { TenantDbService, type Transacao } from '../../db/tenant-db.service';
 import { AuditoriaService } from '../auditoria/auditoria.service';
 import { CriarProgramacaoDto } from './dto/criar-programacao.dto';
+import { LIMITE_LISTAGEM } from '../../common/dto/paginacao.query';
 import { ListarProgramacoesQuery } from './dto/listar-programacoes.query';
 
 function erroPgUnico(erro: unknown): boolean {
@@ -58,8 +59,9 @@ export class ProgramacoesService {
       .leftJoin(locais, eq(cacambas.localId, locais.id));
   }
 
-  listar(filtro: ListarProgramacoesQuery) {
-    return this.tenantDb.emTransacao((tx) =>
+  async listar(filtro: ListarProgramacoesQuery) {
+    // o corte fica com as mais recentes; a resposta continua em ordem de data
+    const recentes = await this.tenantDb.emTransacao((tx) =>
       this.consulta(tx)
         .where(
           and(
@@ -68,8 +70,11 @@ export class ProgramacoesService {
             filtro.compradoraId ? eq(programacoesColeta.compradoraId, filtro.compradoraId) : undefined,
           ),
         )
-        .orderBy(asc(programacoesColeta.dataPrevista), desc(programacoesColeta.id)),
+        .orderBy(desc(programacoesColeta.dataPrevista), asc(programacoesColeta.id))
+        .limit(filtro.limite ?? LIMITE_LISTAGEM)
+        .offset(filtro.deslocamento ?? 0),
     );
+    return recentes.reverse();
   }
 
   private async buscarPorId(tx: Transacao, id: number) {
