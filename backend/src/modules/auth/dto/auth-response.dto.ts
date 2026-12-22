@@ -5,6 +5,7 @@ export class UsuarioResponseDto {
   @ApiProperty() nome: string;
   @ApiProperty() email: string;
   @ApiProperty({ enum: ['ADMIN', 'CONTROLE', 'LOGISTICA', 'AUDITOR'] }) perfil: string;
+  @ApiProperty({ required: false, description: 'Nome da empresa, só em /auth/me' }) empresa?: string;
   @ApiProperty({ required: false }) trocaSenhaObrigatoria?: boolean;
   @ApiProperty({ required: false }) mfaAtivo?: boolean;
   @ApiProperty({ required: false }) mfaPendente?: boolean;

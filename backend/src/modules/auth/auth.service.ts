@@ -208,7 +208,7 @@ export class AuthService {
 
     const [empresa] = await this.tenantDb.semContextoGlobal((db) =>
       db
-        .select({ id: empresas.id, estado: empresas.estado })
+        .select({ id: empresas.id, nome: empresas.nome, estado: empresas.estado })
         .from(empresas)
         .where(eq(empresas.id, analisado.tenantId))
         .limit(1),
@@ -277,6 +277,7 @@ export class AuthService {
       return {
         id: linha.usuarioId,
         tenantId: linha.tenantId,
+        empresa: empresa.nome,
         sessaoId: linha.sessaoId,
         nome: linha.nome,
         email: linha.email,
@@ -544,7 +545,8 @@ export class AuthService {
 
   async reautenticar(usuario: UsuarioAutenticado, senha: string, codigoTotp?: string) {
     const lido = await this.conferirSenhaDaSessao(usuario.id, senha);
-    if (!lido) throw new UnauthorizedException('Senha incorreta.');
+    // 400 e não 401: a sessão continua válida, e o proxy do site encerra a sessão em todo 401
+    if (!lido) throw new BadRequestException('Senha incorreta.');
 
     const agora = new Date();
     await this.comBloqueioMfa(usuario.id, async (tx, atual) => {
@@ -590,7 +592,7 @@ export class AuthService {
     });
 
     if (desfecho === 'BLOQUEADO') throw new HttpException(MSG_MFA_BLOQUEADO, HttpStatus.TOO_MANY_REQUESTS);
-    if (desfecho === 'INVALIDO') throw new UnauthorizedException(MSG_MFA_INVALIDO);
+    if (desfecho === 'INVALIDO') throw new BadRequestException(MSG_MFA_INVALIDO);
   }
 
   private async registrarFalhaDaSessao(tx: Transacao, atual: LinhaUsuario): Promise<boolean> {

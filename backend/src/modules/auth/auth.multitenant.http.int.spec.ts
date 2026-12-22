@@ -88,6 +88,7 @@ describe('Autenticação multi-tenant por código da empresa (HTTP, banco de tes
       headers: { authorization: `Bearer ${corpoB.accessToken}` },
     });
     expect(resMeB.status).toBe(200);
+    expect(await resMeB.json()).toMatchObject({ nome: 'Operador B', empresa: 'Empresa B' });
   });
 
   it('devolve erro uniforme para empresa inexistente, empresa suspensa e senha errada, e isola bloqueio persistido por empresa', async () => {

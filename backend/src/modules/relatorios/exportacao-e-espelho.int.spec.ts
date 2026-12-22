@@ -248,6 +248,7 @@ describe('Exportação .xlsx por empresa, cofre AES-256-GCM e fila do espelho (i
       {
         id: uAdmin.id,
         tenantId: empA.id,
+        empresa: 'Empresa',
         sessaoId: '00000000-0000-4000-8000-000000000001',
         nome: uAdmin.nome,
         email: uAdmin.email,

@@ -42,6 +42,7 @@ export class AuthController {
       nome: usuario.nome,
       email: usuario.email,
       perfil: usuario.perfil,
+      empresa: usuario.empresa,
       trocaSenhaObrigatoria: usuario.trocaSenhaObrigatoria,
       mfaAtivo: usuario.mfaAtivo,
       mfaPendente: usuario.mfaPendente,

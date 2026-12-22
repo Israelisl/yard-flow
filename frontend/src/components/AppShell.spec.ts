@@ -44,7 +44,7 @@ describe('AppShell', () => {
     const menuMatch = html.match(/<div id="menu-conta-painel"[\s\S]*?<\/div><\/div><\/header>/);
     expect(menuMatch).not.toBeNull();
     const menuHtml = menuMatch?.[0] ?? '';
-    expect(menuHtml).toContain('Admin Demo');
+    expect(menuHtml).toMatch(/Admin Demo<\/div><a[^>]*href="\/perfil"[^>]*>Meu perfil<\/a>/);
     expect(menuHtml).toContain('Cadastros');
     expect(menuHtml).toContain('Usuários');
     expect(menuHtml).toContain('Configurações');
@@ -79,6 +79,8 @@ describe('AppShell', () => {
     expect(menuMatch).not.toBeNull();
     const menuHtml = menuMatch?.[0] ?? '';
     expect(menuHtml).toContain('Operador Logística');
+    expect(menuHtml.match(/role="menuitem"/g)).toHaveLength(2);
+    expect(menuHtml).toContain('Meu perfil');
     expect(menuHtml).toContain('Sair');
     expect(menuHtml).not.toContain('Cadastros');
     expect(menuHtml).not.toContain('Usuários');
