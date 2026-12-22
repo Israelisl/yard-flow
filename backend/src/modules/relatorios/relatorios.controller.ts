@@ -6,7 +6,7 @@ import { Perfis } from '../../common/decorators/perfis.decorator';
 import type { UsuarioAutenticado } from '../auth/auth.types';
 import { ListarCacambasQuery } from '../cacambas/dto/listar-cacambas.query';
 import { ResumoQuery } from '../dashboard/dto/resumo.query';
-import { ListarMovimentacoesQuery } from '../movimentacoes/dto/listar-movimentacoes.query';
+import { ExportarMovimentacoesQuery } from '../movimentacoes/dto/listar-movimentacoes.query';
 import { RelatoriosService } from './relatorios.service';
 
 const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -42,9 +42,9 @@ export class RelatoriosController {
   @Header('Content-Type', XLSX_MIME)
   @Header('Content-Disposition', 'attachment; filename="movimentacoes.xlsx"')
   @Header('X-Content-Type-Options', 'nosniff')
-  @ApiOperation({ summary: 'Exporta histórico de movimentações em planilha .xlsx' })
+  @ApiOperation({ summary: 'Exporta as movimentações de um período (de/ate obrigatórios) em planilha .xlsx' })
   @ApiOkResponse({ description: 'Arquivo .xlsx' })
-  async movimentacoes(@Query() query: ListarMovimentacoesQuery, @CurrentUser() usuario: UsuarioAutenticado) {
+  async movimentacoes(@Query() query: ExportarMovimentacoesQuery, @CurrentUser() usuario: UsuarioAutenticado) {
     return new StreamableFile(await this.service.exportarMovimentacoes(query, usuario));
   }
 }

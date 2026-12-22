@@ -20,7 +20,11 @@ import { CacambasService } from '../cacambas/cacambas.service';
 import { SheetsMirrorService } from '../integracoes/sheets/sheets-mirror.service';
 import { CorrecaoNfDto } from './dto/correcao-nf.dto';
 import { EstornoDto } from './dto/estorno.dto';
-import { LIMITE_PADRAO, ListarMovimentacoesQuery } from './dto/listar-movimentacoes.query';
+import {
+  type ExportarMovimentacoesQuery,
+  LIMITE_PADRAO,
+  ListarMovimentacoesQuery,
+} from './dto/listar-movimentacoes.query';
 import { MovimentacaoInternaDto } from './dto/movimentacao-interna.dto';
 import { PreencherNfVendaDto } from './dto/preencher-nf-venda.dto';
 import { RetornoCheiaDto } from './dto/retorno-cheia.dto';
@@ -100,7 +104,7 @@ export class MovimentacoesService {
       .leftJoin(usuarioNfPreenchida, eq(movimentacoes.nfPreenchidaPorId, usuarioNfPreenchida.id));
   }
 
-  listar(f: ListarMovimentacoesQuery) {
+  listar(f: ListarMovimentacoesQuery & Partial<Pick<ExportarMovimentacoesQuery, 'de' | 'ate'>>) {
     return this.tenantDb.emTransacao((tx) =>
       this.consulta(tx)
         .where(
@@ -108,6 +112,12 @@ export class MovimentacoesService {
             f.cacambaId ? eq(movimentacoes.cacambaId, f.cacambaId) : undefined,
             f.subcontratadaId ? eq(movimentacoes.subcontratadaId, f.subcontratadaId) : undefined,
             f.tipoOperacao ? eq(movimentacoes.tipoOperacao, f.tipoOperacao) : undefined,
+            f.de
+              ? sql`${movimentacoes.dataHora} >= ${f.de}::date::timestamp at time zone 'America/Sao_Paulo'`
+              : undefined,
+            f.ate
+              ? sql`${movimentacoes.dataHora} < (${f.ate}::date + 1)::timestamp at time zone 'America/Sao_Paulo'`
+              : undefined,
           ),
         )
         .orderBy(desc(movimentacoes.dataHora), desc(movimentacoes.criadoEm), desc(movimentacoes.id))

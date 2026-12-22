@@ -113,7 +113,7 @@ export class CacambasService {
     }
   }
 
-  listar(f: ListarCacambasQuery) {
+  listar(f: ListarCacambasQuery, limite = 1000) {
     const busca = f.busca?.trim();
     return this.tenantDb.emTransacao((tx) =>
       this.consulta(tx)
@@ -142,7 +142,7 @@ export class CacambasService {
           ),
         )
         .orderBy(...ORDEM_NATURAL)
-        .limit(1000),
+        .limit(limite),
     );
   }
 

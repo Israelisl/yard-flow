@@ -69,7 +69,7 @@ describe('API de relatórios Excel (HTTP, banco de testes)', () => {
       }),
     });
 
-    const rMov = await fetch(`${base}/api/relatorios/movimentacoes.xlsx`, {
+    const rMov = await fetch(`${base}/api/relatorios/movimentacoes.xlsx?de=2026-01-01&ate=2099-12-31`, {
       headers: { authorization: `Bearer ${token}` },
     });
     expect(rMov.status).toBe(200);

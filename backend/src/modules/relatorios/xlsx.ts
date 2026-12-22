@@ -8,14 +8,26 @@ const PREFIXO_FORMULA = /^[=+\-@\t\r]/;
 
 export type ValorCelula = string | number | boolean | Date | null | undefined;
 
-export function neutralizarFormula(valor: ValorCelula): string {
+export function neutralizarFormula(valor: Exclude<ValorCelula, Date>): string {
   if (valor === null || valor === undefined) return '';
   // dado antigo ou importado pode ter controle que o XML proíbe: um só já impede de abrir a planilha
-  const texto = removerUnicodeInvisivel(valor instanceof Date ? valor.toISOString() : String(valor));
+  const texto = removerUnicodeInvisivel(String(valor));
   if (PREFIXO_FORMULA.test(texto) || PREFIXO_FORMULA.test(texto.trimStart())) {
     return `'${texto}`;
   }
   return texto;
+}
+
+/** Data como o Excel guarda: dias desde 1899-12-30, na hora de São Paulo. */
+function dataParaSerial(data: Date): number {
+  const local = data.toLocaleString('sv-SE', { timeZone: 'America/Sao_Paulo' }).replace(' ', 'T');
+  return Date.parse(`${local}Z`) / 86_400_000 + 25_569;
+}
+
+function gerarCelula(ref: string, valor: ValorCelula): string {
+  if (typeof valor === 'number' && Number.isFinite(valor)) return `<c r="${ref}"><v>${valor}</v></c>`;
+  if (valor instanceof Date) return `<c r="${ref}" s="1"><v>${dataParaSerial(valor)}</v></c>`;
+  return `<c r="${ref}" t="inlineStr"><is><t>${escaparXml(neutralizarFormula(valor))}</t></is></c>`;
 }
 
 function escaparXml(texto: string): string {
@@ -131,13 +143,7 @@ export function gerarXlsxEmMemoria(
   const xmlLinhas = todasLinhas
     .map((linha, rIdx) => {
       const numLinha = rIdx + 1;
-      const celulas = linha
-        .map((valor, cIdx) => {
-          const ref = `${nomeColuna(cIdx)}${numLinha}`;
-          const textoSeguro = escaparXml(neutralizarFormula(valor));
-          return `<c r="${ref}" t="inlineStr"><is><t>${textoSeguro}</t></is></c>`;
-        })
-        .join('');
+      const celulas = linha.map((valor, cIdx) => gerarCelula(`${nomeColuna(cIdx)}${numLinha}`, valor)).join('');
       return `<row r="${numLinha}">${celulas}</row>`;
     })
     .join('');
@@ -153,6 +159,17 @@ export function gerarXlsxEmMemoria(
     'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
     `<sheets><sheet name="${abaSegura}" sheetId="1" r:id="rId1"/></sheets></workbook>`;
 
+  // estilo 1 = data e hora (formato 22 do Excel, que segue o idioma de quem abre)
+  const stylesXml =
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+    '<fonts count="1"><font/></fonts>' +
+    '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>' +
+    '<borders count="1"><border/></borders>' +
+    '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+    '<cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
+    '<xf numFmtId="22" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs></styleSheet>';
+
   const contentTypesXml =
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
@@ -160,6 +177,7 @@ export function gerarXlsxEmMemoria(
     '<Default Extension="xml" ContentType="application/xml"/>' +
     '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
     '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' +
+    '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
     '</Types>';
 
   const rootRelsXml =
@@ -172,6 +190,7 @@ export function gerarXlsxEmMemoria(
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
     '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>' +
+    '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' +
     '</Relationships>';
 
   return empacotarZip([
@@ -179,6 +198,7 @@ export function gerarXlsxEmMemoria(
     { nome: '_rels/.rels', conteudo: Buffer.from(rootRelsXml, 'utf8') },
     { nome: 'xl/workbook.xml', conteudo: Buffer.from(workbookXml, 'utf8') },
     { nome: 'xl/_rels/workbook.xml.rels', conteudo: Buffer.from(wbRelsXml, 'utf8') },
+    { nome: 'xl/styles.xml', conteudo: Buffer.from(stylesXml, 'utf8') },
     { nome: 'xl/worksheets/sheet1.xml', conteudo: Buffer.from(sheetXml, 'utf8') },
   ]);
 }

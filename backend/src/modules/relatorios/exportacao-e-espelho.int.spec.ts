@@ -170,7 +170,7 @@ describe('Exportação .xlsx por empresa, cofre AES-256-GCM e fila do espelho (i
       const tokenAudA = await login(base, 'exp-a', 'aud@expa.local', senha);
 
       // AUDITOR exporta movimentacoes.xlsx -> vê Motorista 001, NUNCA vê nome real nem dados da empresa B
-      const resAud = await fetch(`${base}/api/relatorios/movimentacoes.xlsx`, {
+      const resAud = await fetch(`${base}/api/relatorios/movimentacoes.xlsx?de=2026-01-01&ate=2099-12-31`, {
         headers: { authorization: `Bearer ${tokenAudA}` },
       });
       expect(resAud.status).toBe(200);
@@ -182,13 +182,30 @@ describe('Exportação .xlsx por empresa, cofre AES-256-GCM e fila do espelho (i
       expect(xmlAud).not.toContain('Segredo Empresa B');
 
       // ADMIN exporta movimentacoes.xlsx -> vê nome real da empresa A e NUNCA vê empresa B
-      const resAdmin = await fetch(`${base}/api/relatorios/movimentacoes.xlsx`, {
+      const resAdmin = await fetch(`${base}/api/relatorios/movimentacoes.xlsx?de=2026-01-01&ate=2099-12-31`, {
         headers: { authorization: `Bearer ${tokenAdminA}` },
       });
       expect(resAdmin.status).toBe(200);
       const xmlAdmin = extrairTextoXlsx(Buffer.from(await resAdmin.arrayBuffer()));
       expect(xmlAdmin).toContain('Marcos Oliveira');
       expect(xmlAdmin).not.toContain('R999');
+
+      // 1.500 movimentações: a planilha traz todas, e não só a primeira página da listagem
+      const [modelo] = await banco.db.select().from(movimentacoes).where(eq(movimentacoes.tenantId, empA.id)).limit(1);
+      const emLote = (n: number, dataHora: Date) =>
+        Array.from({ length: n }, () => ({ ...modelo, id: undefined, dataHora, observacao: null }));
+      // 02:30 UTC do dia 11 ainda é dia 10 em São Paulo
+      await banco.db.insert(movimentacoes).values(emLote(1500, new Date('2026-03-11T02:30:00Z')));
+      const exportar = (qs: string) =>
+        fetch(`${base}/api/relatorios/movimentacoes.xlsx${qs}`, {
+          headers: { authorization: `Bearer ${tokenAdminA}` },
+        });
+      const contarLinhas = async (qs: string) =>
+        extrairTextoXlsx(Buffer.from(await (await exportar(qs)).arrayBuffer())).split('<row ').length - 2;
+      expect(await contarLinhas('?de=2026-03-10&ate=2026-03-10')).toBe(1500);
+      expect(await contarLinhas('?de=2026-03-11&ate=2026-03-11')).toBe(0);
+      expect((await exportar('')).status).toBe(400);
+      expect((await exportar('?de=2026-03-11&ate=2026-03-10')).status).toBe(422);
 
       // Teto de linhas configurável por empresa (limite = 0 -> 422 LIMITE_LINHAS_EXPORTACAO_EXCEDIDO)
       await banco.db
@@ -198,7 +215,7 @@ describe('Exportação .xlsx por empresa, cofre AES-256-GCM e fila do espelho (i
           target: configuracoesEmpresa.tenantId,
           set: { limiteLinhasExportacao: 0 },
         });
-      const resAcimaLimite = await fetch(`${base}/api/relatorios/movimentacoes.xlsx`, {
+      const resAcimaLimite = await fetch(`${base}/api/relatorios/movimentacoes.xlsx?de=2026-01-01&ate=2099-12-31`, {
         headers: { authorization: `Bearer ${tokenAdminA}` },
       });
       expect(resAcimaLimite.status).toBe(422);
