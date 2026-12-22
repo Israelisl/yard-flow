@@ -135,7 +135,7 @@ export default async function HomePage() {
               </Link>
             </nav>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <div className="hero-header-acoes">
               <ThemeToggle />
               <Link href={autenticado ? '/dashboard' : '/login'} className="btn-primary">
                 {autenticado ? 'Acessar painel' : 'Entrar'}
@@ -146,12 +146,14 @@ export default async function HomePage() {
 
         <div className="hero-content">
           <div className="hero-text-zone">
-            <span className="hero-eyebrow mono" style={{ color: '#fb923c' }}>
-              Controle de pátio · Balança · {VOCABULARIO.unidadesExternas}
-            </span>
-            <h1 id="titulo-hero" className="hero-title" style={{ color: '#f8f7f3' }}>
-              Rastreabilidade total das caçambas, do pátio à coleta.
-            </h1>
+            <div>
+              <h1 id="titulo-hero" className="hero-title" style={{ color: '#f8f7f3' }}>
+                Rastreabilidade total, do pátio à coleta.
+              </h1>
+              <span className="hero-eyebrow mono" style={{ color: '#fb923c' }}>
+                Controle de pátio · Balança · {VOCABULARIO.unidadesExternas}
+              </span>
+            </div>
             <div className="hero-actions">
               <Link href={autenticado ? '/dashboard' : '/login'} className="btn-primary">
                 Acessar painel
