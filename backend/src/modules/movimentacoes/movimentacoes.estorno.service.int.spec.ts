@@ -1,7 +1,7 @@
 import { ConflictException, HttpException, NotFoundException } from '@nestjs/common';
 import { count, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { cacambas, movimentacoes } from '../../db/schema';
+import { cacambas, movimentacoes, programacoesColeta } from '../../db/schema';
 import { abrirBancoDeTeste } from '../../test-utils/banco-teste';
 import { Cenario, criarCenario } from '../../test-utils/cenario';
 import { criarMovimentacoesService } from '../../test-utils/servicos';
@@ -258,6 +258,87 @@ describe('MovimentacoesService — estorno de movimentação (banco de testes)',
       expect(falhas[0].reason).toBeInstanceOf(ConflictException);
       expect((falhas[0].reason as HttpException).getResponse()).toMatchObject({ codigo: 'MOVIMENTACAO_JA_ESTORNADA' });
       expect(await totalMovimentacoes()).toBe(4);
+    });
+  });
+
+  describe('efeitos do estorno fora da caçamba', () => {
+    const agendar = async () =>
+      (
+        await banco.db
+          .insert(programacoesColeta)
+          .values({
+            tenantId: c.usuario.tenantId,
+            dataPrevista: '2026-12-20',
+            cacambaId: c.cacambas.cheia.id,
+            compradoraId: c.compradoras.A.id,
+            criadoPorId: c.usuario.id,
+          })
+          .returning()
+      )[0].id;
+    const lerProgramacao = async (id: number) =>
+      (await banco.db.select().from(programacoesColeta).where(eq(programacoesColeta.id, id)))[0];
+    const vender = (dataHora?: string) =>
+      service.registrarVendaColeta(
+        {
+          cacambaId: c.cacambas.cheia.id,
+          materialId: c.materiais.material1.id,
+          pesoBrutoKg: 12410,
+          dataHora,
+        },
+        c.usuario.id,
+      );
+
+    it('estornar a venda reabre a coleta que ela tinha concluído', async () => {
+      const id = await agendar();
+      const venda = await vender();
+      expect(await lerProgramacao(id)).toMatchObject({ status: 'CONCLUIDA' });
+
+      await service.estornarMovimentacao(venda.movimentacao.id, { justificativa: 'Venda errada' }, c.usuario.id);
+      expect(await lerProgramacao(id)).toMatchObject({ status: 'AGENDADA', concluidaPorMovimentacaoId: null });
+    });
+
+    it('estornar o retorno cancela a coleta agendada, pois a caçamba deixou de estar cheia', async () => {
+      await service.registrarSaidaVazia(
+        {
+          cacambaId: c.cacambas.r1.id,
+          subcontratadaId: c.subcontratadas.sub1.id,
+          materialId: c.materiais.material1.id,
+        },
+        c.usuario.id,
+      );
+      const retorno = await service.registrarRetornoCheia(
+        {
+          cacambaId: c.cacambas.r1.id,
+          pesoBrutoKg: 12400,
+          numeroNf: 'NF-1',
+          pesoNfKg: 10000,
+          localDestinoId: c.locais.cheias.id,
+        },
+        c.usuario.id,
+      );
+      const id = await agendar();
+      await banco.db
+        .update(programacoesColeta)
+        .set({ cacambaId: c.cacambas.r1.id })
+        .where(eq(programacoesColeta.id, id));
+
+      await service.estornarMovimentacao(retorno.movimentacao.id, { justificativa: 'Retorno errado' }, c.usuario.id);
+      expect(await lerProgramacao(id)).toMatchObject({ status: 'CANCELADA' });
+    });
+
+    it('venda estornada não recebe NF e pode ser relançada com o horário real', async () => {
+      const horarioReal = new Date(Date.now() - 6 * 60 * 60_000).toISOString();
+      const venda = await vender();
+      await service.estornarMovimentacao(venda.movimentacao.id, { justificativa: 'Horário errado' }, c.usuario.id);
+
+      await esperarErro(
+        service.preencherNfVenda(venda.movimentacao.id, { numeroNf: 'NF-9' }, c.usuario.id),
+        ConflictException,
+        'MOVIMENTACAO_JA_ESTORNADA',
+      );
+
+      const relancada = await vender(horarioReal);
+      expect(new Date(relancada.movimentacao.dataHora).toISOString()).toBe(horarioReal);
     });
   });
 });

@@ -641,6 +641,11 @@ export class MovimentacoesService {
           estado('MOVIMENTACAO_NAO_E_VENDA', 'Apenas movimentações de venda/coleta podem receber NF da venda.'),
         );
       }
+      if (await this.foiEstornada(tx, mov.id)) {
+        throw excecaoDaViolacao(
+          estado('MOVIMENTACAO_JA_ESTORNADA', `A movimentação ${movimentacaoId} foi estornada e não recebe NF.`),
+        );
+      }
       if (mov.numeroNf !== null) {
         throw excecaoDaViolacao(
           estado('NF_VENDA_JA_PREENCHIDA', `A movimentação ${movimentacaoId} já possui NF da venda preenchida.`),
@@ -697,12 +702,7 @@ export class MovimentacoesService {
         .for('update');
 
       for (const alvo of alvos) {
-        const [jaEstornada] = await tx
-          .select({ id: movimentacoes.id })
-          .from(movimentacoes)
-          .where(eq(movimentacoes.estornaMovimentacaoId, alvo.id))
-          .limit(1);
-        if (jaEstornada) {
+        if (await this.foiEstornada(tx, alvo.id)) {
           throw excecaoDaViolacao(
             estado('MOVIMENTACAO_JA_ESTORNADA', `A movimentação ${alvo.id} já foi estornada anteriormente.`),
           );
@@ -719,18 +719,7 @@ export class MovimentacoesService {
         const [ultimaValida] = await tx
           .select({ id: movimentacoes.id })
           .from(movimentacoes)
-          .where(
-            and(
-              eq(movimentacoes.cacambaId, alvo.cacambaId),
-              ne(movimentacoes.tipoOperacao, 'ESTORNO'),
-              notExists(
-                tx
-                  .select({ id: estornoRelacionado.id })
-                  .from(estornoRelacionado)
-                  .where(eq(estornoRelacionado.estornaMovimentacaoId, movimentacoes.id)),
-              ),
-            ),
-          )
+          .where(and(eq(movimentacoes.cacambaId, alvo.cacambaId), this.valida(tx)))
           .orderBy(desc(movimentacoes.dataHora), desc(movimentacoes.criadoEm), desc(movimentacoes.id))
           .limit(1);
 
@@ -779,6 +768,17 @@ export class MovimentacoesService {
           materialAtualId: anterior.materialAtualId,
           bloqueada: anterior.bloqueada,
         });
+
+        await tx
+          .update(programacoesColeta)
+          .set({ status: 'AGENDADA', concluidaPorMovimentacaoId: null, atualizadoEm: agora })
+          .where(eq(programacoesColeta.concluidaPorMovimentacaoId, alvo.id));
+        if (anterior.statusCarga !== 'CHEIA_P_VENDA' || anterior.bloqueada) {
+          await tx
+            .update(programacoesColeta)
+            .set({ status: 'CANCELADA', atualizadoEm: agora })
+            .where(and(eq(programacoesColeta.cacambaId, alvo.cacambaId), eq(programacoesColeta.status, 'AGENDADA')));
+        }
 
         criados.set(alvo.id, { movimentacaoId: estorno.id, cacambaId: alvo.cacambaId });
       }
@@ -835,8 +835,30 @@ export class MovimentacoesService {
     const [{ ultima }] = await tx
       .select({ ultima: max(movimentacoes.dataHora) })
       .from(movimentacoes)
-      .where(eq(movimentacoes.cacambaId, cacambaId));
+      .where(and(eq(movimentacoes.cacambaId, cacambaId), this.valida(tx)));
     return ultima;
+  }
+
+  /** Nem estorno nem estornada: o que foi desfeito não limita a data do relançamento. */
+  private valida(tx: Transacao) {
+    return and(
+      ne(movimentacoes.tipoOperacao, 'ESTORNO'),
+      notExists(
+        tx
+          .select({ id: estornoRelacionado.id })
+          .from(estornoRelacionado)
+          .where(eq(estornoRelacionado.estornaMovimentacaoId, movimentacoes.id)),
+      ),
+    );
+  }
+
+  private async foiEstornada(tx: Transacao, movimentacaoId: string) {
+    const [estorno] = await tx
+      .select({ id: movimentacoes.id })
+      .from(movimentacoes)
+      .where(eq(movimentacoes.estornaMovimentacaoId, movimentacaoId))
+      .limit(1);
+    return estorno !== undefined;
   }
 
   private async buscarSubcontratadaAtual(tx: Transacao, subcontratadaId: number | null) {
