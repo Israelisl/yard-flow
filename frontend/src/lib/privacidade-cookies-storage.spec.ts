@@ -2,9 +2,9 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
-import PrivacidadePage from '@/app/privacidade/page';
-import TermosPage from '@/app/termos/page';
+import { describe, expect, it, vi } from 'vitest';
+import PrivacidadePage, { dynamic as privacidadeDinamica } from '@/app/privacidade/page';
+import TermosPage, { dynamic as termosDinamica } from '@/app/termos/page';
 import {
   NOME_COOKIE_DISPOSITIVO_DEV,
   NOME_COOKIE_DISPOSITIVO_HOST,
@@ -91,7 +91,9 @@ describe('Inventário de cookies/storage e páginas legais (/privacidade e /term
     const html = renderToStaticMarkup(createElement(PrivacidadePage));
     expect(html).toContain('Minuta sujeita a revisão jurídica');
     expect(html).toContain('90 dias');
-    expect(html).toContain('14 dias');
+    // sem número: nada no sistema apaga backup vencido, então prometer prazo seria falso
+    expect(html).toContain('prazo de guarda é combinado em contrato');
+    expect(html).not.toContain('14 dias');
     expect(html).toContain('art. 18');
     expect(html).toContain('art. 48');
     for (const item of REGISTRO_COOKIES_E_STORAGE) {
@@ -104,6 +106,17 @@ describe('Inventário de cookies/storage e páginas legais (/privacidade e /term
     const html = renderToStaticMarkup(createElement(TermosPage));
     expect(html).toContain('Minuta sujeita a revisão jurídica');
     expect(html).toContain('apenas registra os dados de pesagem e de nota fiscal');
-    expect(html).toContain('[CIDADE/UF');
+    expect(html).toContain('[DEFINIR EM FORO_COMARCA]');
+  });
+
+  it('contato e foro vêm do ambiente a cada acesso, e o compose de produção os exige', () => {
+    vi.stubEnv('CONTATO_PRIVACIDADE_EMAIL', 'privacidade@exemplo.local');
+    vi.stubEnv('FORO_COMARCA', 'Cidade Exemplo/UF');
+    expect(renderToStaticMarkup(createElement(PrivacidadePage))).toContain('privacidade@exemplo.local');
+    expect(renderToStaticMarkup(createElement(TermosPage))).toContain('Cidade Exemplo/UF');
+    vi.unstubAllEnvs();
+    expect([privacidadeDinamica, termosDinamica]).toEqual(['force-dynamic', 'force-dynamic']);
+    const compose = readFileSync(join(import.meta.dirname, '../../../docker-compose.prod.yml'), 'utf8');
+    for (const nome of ['CONTATO_PRIVACIDADE_EMAIL', 'FORO_COMARCA']) expect(compose).toContain(`\${${nome}:?`);
   });
 });

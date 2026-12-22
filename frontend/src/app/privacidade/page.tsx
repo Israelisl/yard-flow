@@ -9,6 +9,9 @@ export const metadata: Metadata = {
   description: 'Política de privacidade e tratamento de dados do Yard Flow (minuta sujeita a revisão jurídica).',
 };
 
+// lê o contato a cada acesso: na build do Docker a variável ainda não existe
+export const dynamic = 'force-dynamic';
+
 export default function PrivacidadePage() {
   const contatoEmail = process.env.CONTATO_PRIVACIDADE_EMAIL?.trim() || '[DEFINIR EM CONTATO_PRIVACIDADE_EMAIL]';
 
@@ -75,8 +78,9 @@ export default function PrivacidadePage() {
               rastreabilidade técnica.
             </li>
             <li>
-              <strong>Cópias de segurança (backups):</strong> mantidas em ciclo de retenção de até{' '}
-              <strong>14 dias</strong>, sendo sobrescritas ou eliminadas ao fim do período.
+              <strong>Cópias de segurança (backups):</strong> cifradas e usadas só para recuperar o sistema em caso de
+              falha. O prazo de guarda é combinado em contrato com cada empresa e pode ser pedido pelo contato da seção
+              7.
             </li>
             <li>
               <strong>Dados operacionais e fiscais:</strong> mantidos enquanto durar o contrato com a empresa cliente e

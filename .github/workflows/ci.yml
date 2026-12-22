@@ -100,6 +100,8 @@ jobs:
           COFRE_CHAVE_V1: teste
           CORS_ORIGINS: https://exemplo.local
           APP_PUBLIC_ORIGIN: https://exemplo.local
+          CONTATO_PRIVACIDADE_EMAIL: privacidade@exemplo.local
+          FORO_COMARCA: Cidade Exemplo/UF
         run: docker compose -f docker-compose.prod.yml config > /dev/null
       - name: Build das imagens de produção (backend e frontend)
         run: |
@@ -207,6 +209,8 @@ jobs:
       DATABASE_URL_APP: postgresql://yard_flow_app:ci@postgres:5432/yard_flow
       CORS_ORIGINS: http://127.0.0.1:3001
       APP_PUBLIC_ORIGIN: http://127.0.0.1:3001
+      CONTATO_PRIVACIDADE_EMAIL: privacidade@exemplo.local
+      FORO_COMARCA: Cidade Exemplo/UF
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Preparar chaves descartáveis e funções

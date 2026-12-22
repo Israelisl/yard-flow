@@ -8,7 +8,12 @@ export const metadata: Metadata = {
   description: 'Termos de uso do Yard Flow (minuta sujeita a revisão jurídica).',
 };
 
+// lê o foro a cada acesso: na build do Docker a variável ainda não existe
+export const dynamic = 'force-dynamic';
+
 export default function TermosPage() {
+  const foro = process.env.FORO_COMARCA?.trim() || '[DEFINIR EM FORO_COMARCA]';
+
   return (
     <div className="shell" style={{ maxWidth: '860px' }}>
       <header className="header-bar">
@@ -82,7 +87,7 @@ export default function TermosPage() {
           <h2>5. Lei aplicável e foro</h2>
           <p>
             Estes termos são regidos pelas leis da República Federativa do Brasil (<strong>[LEI APLICÁVEL: REVISAR]</strong>
-            ), ficando eleito o foro da comarca de <strong>[CIDADE/UF: PREENCHER]</strong> para dirimir eventuais
+            ), ficando eleito o foro da comarca de <strong>{foro}</strong> para dirimir eventuais
             controvérsias.
           </p>
         </section>

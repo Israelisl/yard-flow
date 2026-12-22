@@ -57,6 +57,7 @@ FROM pg_stat_archiver;
 ## 5. Requisitos de nuvem (gatilho: primeiro cliente real)
 
 - VPS em São Paulo, TLS obrigatório na borda (proxy reverso ou Tailscale HTTPS) com `COOKIE_SECURE=true` e `APP_PUBLIC_ORIGIN` obrigatória no boot do frontend.
+- `CONTATO_PRIVACIDADE_EMAIL` e `FORO_COMARCA` (ex.: `Cidade Exemplo/UF`) são obrigatórias no Compose e aparecem em `/privacidade` e `/termos`.
 - `TRUST_PROXY` com o número inteiro exato de saltos confiáveis (nunca `true`; desligado sem proxy).
 - O BFF usa só o **último** item de `X-Forwarded-For` como IP do cliente. Deve haver exatamente um proxy na frente dele, que acrescente ou sobrescreva esse cabeçalho com o IP da conexão (Caddy, Nginx com `$proxy_add_x_forwarded_for` ou Tailscale). Com outro proxy ou CDN antes, configurar o de borda para repassar o IP real.
 - PostgreSQL restrito a `127.0.0.1:5432` e role `yard_flow_app` validada no boot (API recusa subir em produção com superusuário ou `BYPASSRLS`).
