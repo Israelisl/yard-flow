@@ -1,5 +1,5 @@
 import { Injectable, UnprocessableEntityException } from '@nestjs/common';
-import { and, asc, count, desc, eq, isNotNull, isNull, lte, notExists } from 'drizzle-orm';
+import { and, asc, count, desc, eq, isNotNull, isNull, lte, max, ne, notExists, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import {
   cacambas,
@@ -13,9 +13,42 @@ import {
   subcontratadas,
   transportadoras,
 } from '../../db/schema';
-import { TenantDbService } from '../../db/tenant-db.service';
+import { TenantDbService, type Transacao } from '../../db/tenant-db.service';
 import type { UsuarioAutenticado } from '../auth/auth.types';
 import { MotoristaMascaraService } from '../configuracoes/motorista-mascara.service';
+
+const movimento = alias(movimentacoes, 'movimento');
+const estornoDoMovimento = alias(movimentacoes, 'estorno_do_movimento');
+
+/** Total antes do `limit`: a lista é cortada, o número mostrado não. */
+export const totalSemCorte = sql<number>`count(*) over()`.mapWith(Number);
+
+export function separarTotal<T extends { totalSemCorte: number }>(linhas: T[]) {
+  return {
+    total: linhas[0]?.totalSemCorte ?? 0,
+    itens: linhas.map(({ totalSemCorte: _, ...item }) => item),
+  };
+}
+
+/** Última movimentação válida; editar o cadastro não conta. Sem movimentação, vale a data do cadastro. */
+export function paradaDesde(tx: Transacao) {
+  const ultima = tx
+    .select({ dataHora: max(movimento.dataHora) })
+    .from(movimento)
+    .where(
+      and(
+        eq(movimento.cacambaId, cacambas.id),
+        ne(movimento.tipoOperacao, 'ESTORNO'),
+        notExists(
+          tx
+            .select({ id: estornoDoMovimento.id })
+            .from(estornoDoMovimento)
+            .where(eq(estornoDoMovimento.estornaMovimentacaoId, movimento.id)),
+        ),
+      ),
+    );
+  return sql<Date>`coalesce(${ultima}, ${cacambas.dataAtualizacao})`.mapWith(cacambas.dataAtualizacao);
+}
 
 const ordemNatural = new Intl.Collator('pt-BR', { numeric: true, sensitivity: 'base' });
 
@@ -108,7 +141,7 @@ export class DashboardService {
 
     return {
       total: status.reduce((soma, s) => soma + s.quantidade, 0),
-      bloqueadas: comparacaoPesoAtiva ? bloqueadas : 0,
+      bloqueadas,
       comparacaoPesoAtiva,
       painelPatioInternoAtivo,
       emUnidadesExternas: emExternas,
@@ -208,24 +241,26 @@ export class DashboardService {
       }
 
       const corte = new Date(Date.now() - dias * 24 * 60 * 60 * 1000);
-      const itens = await tx
+      const desde = paradaDesde(tx);
+      const linhas = await tx
         .select({
+          totalSemCorte,
           numero: cacambas.numero,
           statusCarga: cacambas.statusCarga,
           local: locais.nome,
           unidadeExterna: subcontratadas.nome,
           material: materiais.nome,
-          ultimaAtualizacao: cacambas.dataAtualizacao,
+          ultimaAtualizacao: desde,
         })
         .from(cacambas)
         .leftJoin(locais, eq(cacambas.localId, locais.id))
         .leftJoin(subcontratadas, eq(cacambas.subcontratadaId, subcontratadas.id))
         .leftJoin(materiais, eq(cacambas.materialAtualId, materiais.id))
-        .where(lte(cacambas.dataAtualizacao, corte))
-        .orderBy(asc(cacambas.dataAtualizacao))
+        .where(and(ne(cacambas.statusCarga, 'COLETADA'), lte(desde, corte)))
+        .orderBy(asc(desde))
         .limit(100);
 
-      return { dias, tetoDiasParada, total: itens.length, itens };
+      return { dias, tetoDiasParada, ...separarTotal(linhas) };
     });
   }
 
@@ -234,6 +269,7 @@ export class DashboardService {
     const brutos = await this.tenantDb.emTransacao((tx) =>
       tx
         .select({
+          totalSemCorte,
           id: programacoesColeta.id,
           dataPrevista: programacoesColeta.dataPrevista,
           cacamba: cacambas.numero,
@@ -247,8 +283,8 @@ export class DashboardService {
         .orderBy(asc(programacoesColeta.dataPrevista), asc(cacambas.numero))
         .limit(100),
     );
-    const itens = await this.motoristaMascara.aplicarEmRegistros(usuario, brutos);
-    return { total: itens.length, itens };
+    const { total, itens } = separarTotal(brutos);
+    return { total, itens: await this.motoristaMascara.aplicarEmRegistros(usuario, itens) };
   }
 
   /** Métrica compartilhada: vendas/coletas sem NF preenchida (não estornadas), com motorista mascarado para AUDITOR. */
@@ -257,6 +293,7 @@ export class DashboardService {
     const brutos = await this.tenantDb.emTransacao((tx) =>
       tx
         .select({
+          totalSemCorte,
           id: movimentacoes.id,
           dataHora: movimentacoes.dataHora,
           cacamba: cacambas.numero,
@@ -282,50 +319,45 @@ export class DashboardService {
         .limit(100),
     );
 
-    const itens = await this.motoristaMascara.aplicarEmRegistros(usuario, brutos);
-    return { total: itens.length, itens };
+    const { total, itens } = separarTotal(brutos);
+    return { total, itens: await this.motoristaMascara.aplicarEmRegistros(usuario, itens) };
   }
 
-  /** Dashboard 4: pendências operacionais consolidadas (programações, vendas sem NF e bloqueios quando comparação ativa). */
+  /**
+   * Caçambas bloqueadas por divergência de NF. Desligar a comparação não libera as que já estavam bloqueadas,
+   * então elas continuam aparecendo; só fica oculto quando não há nenhuma.
+   */
+  async cacambasBloqueadas() {
+    return this.tenantDb.emTransacao(async (tx) => {
+      const [cfg] = await tx
+        .select({ comparacaoPesoAtiva: configuracoesEmpresa.comparacaoPesoAtiva })
+        .from(configuracoesEmpresa)
+        .limit(1);
+      const linhas = await tx
+        .select({
+          totalSemCorte,
+          numero: cacambas.numero,
+          local: locais.nome,
+          material: materiais.nome,
+          dataAtualizacao: cacambas.dataAtualizacao,
+        })
+        .from(cacambas)
+        .leftJoin(locais, eq(cacambas.localId, locais.id))
+        .leftJoin(materiais, eq(cacambas.materialAtualId, materiais.id))
+        .where(eq(cacambas.bloqueada, true))
+        .orderBy(asc(cacambas.dataAtualizacao))
+        .limit(50);
+      return { oculto: cfg?.comparacaoPesoAtiva === false && linhas.length === 0, ...separarTotal(linhas) };
+    });
+  }
+
+  /** Dashboard 4: pendências operacionais consolidadas (programações, vendas sem NF e bloqueios). */
   async pendenciasOperacionais(usuario: Pick<UsuarioAutenticado, 'perfil' | 'tenantId'>) {
-    const [programadas, semNf, cfgRes] = await Promise.all([
+    const [coletasProgramadas, coletadasSemNfVenda, divergenciasNf] = await Promise.all([
       this.coletasProgramadas(usuario),
       this.coletadasSemNfVenda(usuario),
-      this.tenantDb.emTransacao((tx) =>
-        tx
-          .select({ comparacaoPesoAtiva: configuracoesEmpresa.comparacaoPesoAtiva })
-          .from(configuracoesEmpresa)
-          .limit(1),
-      ),
+      this.cacambasBloqueadas(),
     ]);
-
-    const comparacaoPesoAtiva = cfgRes[0]?.comparacaoPesoAtiva ?? true;
-    const bloqueadas = comparacaoPesoAtiva
-      ? await this.tenantDb.emTransacao((tx) =>
-          tx
-            .select({
-              numero: cacambas.numero,
-              local: locais.nome,
-              material: materiais.nome,
-              dataAtualizacao: cacambas.dataAtualizacao,
-            })
-            .from(cacambas)
-            .leftJoin(locais, eq(cacambas.localId, locais.id))
-            .leftJoin(materiais, eq(cacambas.materialAtualId, materiais.id))
-            .where(eq(cacambas.bloqueada, true))
-            .orderBy(asc(cacambas.dataAtualizacao))
-            .limit(50),
-        )
-      : [];
-
-    return {
-      coletasProgramadas: programadas,
-      coletadasSemNfVenda: semNf,
-      divergenciasNf: {
-        oculto: !comparacaoPesoAtiva,
-        total: bloqueadas.length,
-        itens: bloqueadas,
-      },
-    };
+    return { coletasProgramadas, coletadasSemNfVenda, divergenciasNf };
   }
 }

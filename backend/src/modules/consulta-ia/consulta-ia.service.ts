@@ -1,9 +1,9 @@
 import { ForbiddenException, Injectable } from '@nestjs/common';
 import { asc, eq, isNotNull } from 'drizzle-orm';
-import { cacambas, configuracoesEmpresa, locais, materiais, subcontratadas } from '../../db/schema';
+import { cacambas, locais, materiais, subcontratadas } from '../../db/schema';
 import { TenantDbService } from '../../db/tenant-db.service';
 import type { UsuarioAutenticado } from '../auth/auth.types';
-import { DashboardService } from '../dashboard/dashboard.service';
+import { DashboardService, paradaDesde, separarTotal, totalSemCorte } from '../dashboard/dashboard.service';
 import { CATALOGO_CONSULTAS, classificarPergunta, type IntencaoConsulta } from './consulta-ia.guard';
 
 export interface RespostaConsultaIa {
@@ -11,6 +11,13 @@ export interface RespostaConsultaIa {
   bloqueada: boolean;
   resposta: string;
   dados: unknown;
+}
+
+const NUMEROS_NA_RESPOSTA = 10;
+
+function listarNumeros(itens: Array<{ numero: string }>, total: number) {
+  const numeros = itens.slice(0, NUMEROS_NA_RESPOSTA).map((c) => c.numero);
+  return numeros.join(', ') + (total > numeros.length ? ` e mais ${total - numeros.length}` : '');
 }
 
 @Injectable()
@@ -62,42 +69,20 @@ export class ConsultaIaService {
     }
 
     if (intencao === 'CACAMBAS_BLOQUEADAS') {
-      const [cfg] = await this.tenantDb.emTransacao((tx) =>
-        tx
-          .select({ comparacaoPesoAtiva: configuracoesEmpresa.comparacaoPesoAtiva })
-          .from(configuracoesEmpresa)
-          .limit(1),
-      );
-      if (cfg && !cfg.comparacaoPesoAtiva) {
+      const { oculto, total, itens } = await this.dashboardService.cacambasBloqueadas();
+      if (oculto) {
         return {
           ferramenta: intencao,
           bloqueada: false,
           resposta: 'A comparação de peso por NF está desligada na configuração da empresa.',
-          dados: { oculto: true, itens: [] },
+          dados: { oculto, itens },
         };
       }
-
-      const lista = await this.tenantDb.emTransacao((tx) =>
-        tx
-          .select({
-            numero: cacambas.numero,
-            local: locais.nome,
-            material: materiais.nome,
-            dataAtualizacao: cacambas.dataAtualizacao,
-          })
-          .from(cacambas)
-          .leftJoin(locais, eq(cacambas.localId, locais.id))
-          .leftJoin(materiais, eq(cacambas.materialAtualId, materiais.id))
-          .where(eq(cacambas.bloqueada, true))
-          .orderBy(asc(cacambas.dataAtualizacao))
-          .limit(50),
-      );
-
       const resposta =
-        lista.length === 0
+        total === 0
           ? 'Não há nenhuma caçamba bloqueada por divergência de NF no momento.'
-          : `Há ${lista.length} caçamba(s) bloqueada(s) por divergência de NF: ${lista.map((c) => c.numero).join(', ')}.`;
-      return { ferramenta: intencao, bloqueada: false, resposta, dados: lista };
+          : `Há ${total} caçamba(s) bloqueada(s) por divergência de NF: ${listarNumeros(itens, total)}.`;
+      return { ferramenta: intencao, bloqueada: false, resposta, dados: itens };
     }
 
     if (intencao === 'COLETAS_PROGRAMADAS') {
@@ -117,10 +102,7 @@ export class ConsultaIaService {
       const resposta =
         paradas.total === 0
           ? `Não há caçambas paradas há mais de ${paradas.dias} dia(s).`
-          : `Há ${paradas.total} caçamba(s) parada(s) há mais de ${paradas.dias} dia(s): ${paradas.itens
-              .slice(0, 10)
-              .map((c) => c.numero)
-              .join(', ')}.`;
+          : `Há ${paradas.total} caçamba(s) parada(s) há mais de ${paradas.dias} dia(s): ${listarNumeros(paradas.itens, paradas.total)}.`;
       return { ferramenta: intencao, bloqueada: false, resposta, dados: paradas };
     }
 
@@ -137,26 +119,29 @@ export class ConsultaIaService {
     }
 
     if (intencao === 'MAIS_TEMPO_FORA') {
-      const lista = await this.tenantDb.emTransacao((tx) =>
-        tx
+      const linhas = await this.tenantDb.emTransacao((tx) => {
+        const desde = paradaDesde(tx);
+        return tx
           .select({
+            totalSemCorte,
             numero: cacambas.numero,
             unidadeExterna: subcontratadas.nome,
             material: materiais.nome,
-            desde: cacambas.dataAtualizacao,
+            desde,
           })
           .from(cacambas)
           .innerJoin(subcontratadas, eq(cacambas.subcontratadaId, subcontratadas.id))
           .leftJoin(materiais, eq(cacambas.materialAtualId, materiais.id))
           .where(isNotNull(cacambas.subcontratadaId))
-          .orderBy(asc(cacambas.dataAtualizacao))
-          .limit(20),
-      );
+          .orderBy(asc(desde))
+          .limit(20);
+      });
+      const { total, itens: lista } = separarTotal(linhas);
 
       const resposta =
         lista.length === 0
           ? 'Nenhuma caçamba está em unidade externa no momento.'
-          : `Caçambas há mais tempo fora do pátio (${lista.length} exibida(s)): ${lista
+          : `Caçambas há mais tempo fora do pátio (${lista.length} de ${total}): ${lista
               .slice(0, 5)
               .map((c) => `${c.numero} (${c.unidadeExterna})`)
               .join(', ')}.`;
@@ -176,9 +161,10 @@ export class ConsultaIaService {
 
     if (intencao === 'CACAMBAS_VAZIAS' || intencao === 'CACAMBAS_CHEIAS') {
       const statusAlvo = intencao === 'CACAMBAS_VAZIAS' ? 'VAZIA' : 'CHEIA_P_VENDA';
-      const lista = await this.tenantDb.emTransacao((tx) =>
+      const linhas = await this.tenantDb.emTransacao((tx) =>
         tx
           .select({
+            totalSemCorte,
             numero: cacambas.numero,
             local: locais.nome,
             material: materiais.nome,
@@ -191,15 +177,13 @@ export class ConsultaIaService {
           .orderBy(asc(cacambas.numero))
           .limit(50),
       );
+      const { total, itens: lista } = separarTotal(linhas);
 
       const rotulo = statusAlvo === 'VAZIA' ? 'vazia(s) no pátio' : 'cheia(s) para venda';
       const resposta =
-        lista.length === 0
+        total === 0
           ? `Não há caçambas ${rotulo} no momento.`
-          : `Há ${lista.length} caçamba(s) ${rotulo}: ${lista
-              .slice(0, 10)
-              .map((c) => c.numero)
-              .join(', ')}.`;
+          : `Há ${total} caçamba(s) ${rotulo}: ${listarNumeros(lista, total)}.`;
       return { ferramenta: intencao, bloqueada: false, resposta, dados: lista };
     }
 
@@ -208,7 +192,7 @@ export class ConsultaIaService {
       `Resumo atual: ${resumo.total} caçamba(s) cadastrada(s) — ` +
       `${resumo.porStatus.VAZIA} vazia(s), ${resumo.porStatus.EM_ENCHIMENTO} em enchimento, ` +
       `${resumo.porStatus.CHEIA_P_VENDA} cheia(s) para venda` +
-      (resumo.comparacaoPesoAtiva ? ` (${resumo.bloqueadas} bloqueada(s))` : '') +
+      (resumo.comparacaoPesoAtiva || resumo.bloqueadas > 0 ? ` (${resumo.bloqueadas} bloqueada(s))` : '') +
       ` e ${resumo.porStatus.COLETADA} coletada(s).`;
     return { ferramenta: 'RESUMO_GERAL', bloqueada: false, resposta, dados: resumo };
   }
