@@ -31,7 +31,7 @@ describe('MenuAcoesLinha', () => {
     (painel().props.ref as { current: unknown }).current = no;
     (gatilho.props.onClick as () => void)();
     await tela.assentar();
-    expect(painel().props.style).toEqual({ position: 'fixed', right: '20px', top: 'auto', ...esperado });
+    expect(painel().props.style).toEqual({ position: 'fixed', right: '20px', ...esperado });
   });
 
   it('renderiza botão acessível de 3 pontinhos e itens de ação e link', () => {
