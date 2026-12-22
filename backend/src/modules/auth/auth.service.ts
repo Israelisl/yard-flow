@@ -155,7 +155,10 @@ export class AuthService {
     await this.limparFalhasConta(chaveConta);
 
     const resposta = await this.tenantDb.emTransacao(async (tx) => {
-      return this.criarSessao(tx, usuario, ipLimpo);
+      // a senha foi conferida fora desta transação: se mudou nesse meio-tempo, a sessão nasceria depois da revogação
+      const atual = await this.travarUsuario(tx, usuario.id);
+      if (atual.senhaHash !== usuario.senhaHash || !atual.ativo) throw new UnauthorizedException(MSG_LOGIN_INVALIDO);
+      return this.criarSessao(tx, atual, ipLimpo);
     }, empresa.id);
 
     this.logger.log(formatarLogEstruturado('info', 'auth.login_ok', { usuarioId: usuario.id, ip: ipLimpo }));

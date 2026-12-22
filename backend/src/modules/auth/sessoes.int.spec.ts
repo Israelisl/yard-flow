@@ -241,6 +241,49 @@ describe('Sessões revogáveis, expirações, TRUST_PROXY e faxina em lotes (int
     }
   });
 
+  it('login em andamento com a senha antiga não abre sessão depois que a senha é trocada', async () => {
+    const { app, base } = await criarAppDeTeste(urlRuntime);
+    const troca = await banco.pool.connect();
+    try {
+      const [emp] = await banco.db
+        .insert(empresas)
+        .values({ codigo: 'cor-a', nome: 'Corrida A', estado: 'ATIVA' })
+        .returning();
+      const senhaAntiga = 'SenhaAntigaVazada1!';
+      const [u] = await banco.db
+        .insert(usuarios)
+        .values({
+          tenantId: emp.id,
+          nome: 'Operador Corrida',
+          email: 'op@cor.local',
+          senhaHash: await hashSenha(senhaAntiga),
+          perfil: 'LOGISTICA',
+        })
+        .returning();
+      const novoHash = await hashSenha('SenhaNovaSegura456!');
+
+      // A troca já gravou o hash novo, mas ainda não commitou quando o login lê e confere o antigo
+      await troca.query('BEGIN');
+      await troca.query('UPDATE usuarios SET senha_hash = $1 WHERE id = $2', [novoHash, u.id]);
+      let respondeu = false;
+      const login = fetch(`${base}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ codigoEmpresa: 'cor-a', email: 'op@cor.local', senha: senhaAntiga }),
+      }).finally(() => (respondeu = true));
+      await new Promise((r) => setTimeout(r, 2_500));
+      expect(respondeu).toBe(false);
+      await troca.query('COMMIT');
+
+      expect((await login).status).toBe(401);
+      expect(await banco.db.select().from(sessoes)).toHaveLength(0);
+    } finally {
+      await troca.query('ROLLBACK');
+      troca.release();
+      await app.close();
+    }
+  });
+
   it('faxina em lotes com role de manutenção apaga sessões > 30 dias, preserva recentes/ativas e mantém auditoria íntegra', async () => {
     const [emp] = await banco.db
       .insert(empresas)
