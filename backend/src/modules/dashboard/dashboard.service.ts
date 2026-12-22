@@ -230,8 +230,8 @@ export class DashboardService {
   }
 
   /** Métrica compartilhada: coletas programadas em aberto. */
-  async coletasProgramadas() {
-    const itens = await this.tenantDb.emTransacao((tx) =>
+  async coletasProgramadas(usuario: Pick<UsuarioAutenticado, 'perfil' | 'tenantId'>) {
+    const brutos = await this.tenantDb.emTransacao((tx) =>
       tx
         .select({
           id: programacoesColeta.id,
@@ -247,6 +247,7 @@ export class DashboardService {
         .orderBy(asc(programacoesColeta.dataPrevista), asc(cacambas.numero))
         .limit(100),
     );
+    const itens = await this.motoristaMascara.aplicarEmRegistros(usuario, brutos);
     return { total: itens.length, itens };
   }
 
@@ -288,7 +289,7 @@ export class DashboardService {
   /** Dashboard 4: pendências operacionais consolidadas (programações, vendas sem NF e bloqueios quando comparação ativa). */
   async pendenciasOperacionais(usuario: Pick<UsuarioAutenticado, 'perfil' | 'tenantId'>) {
     const [programadas, semNf, cfgRes] = await Promise.all([
-      this.coletasProgramadas(),
+      this.coletasProgramadas(usuario),
       this.coletadasSemNfVenda(usuario),
       this.tenantDb.emTransacao((tx) =>
         tx

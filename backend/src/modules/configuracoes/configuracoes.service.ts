@@ -45,25 +45,32 @@ export class ConfiguracoesService {
   }
 
   async atualizar(admin: UsuarioAutenticado, dto: AtualizarConfiguracoesDto) {
-    const atual = await this.garantirLinha(admin.tenantId);
-
-    if (dto.diasCacambaParada !== undefined && dto.diasCacambaParada > atual.tetoDiasParada) {
-      throw new UnprocessableEntityException({
-        message: `Dias de caçamba parada não pode ultrapassar o teto configurado (${atual.tetoDiasParada}).`,
-        codigo: 'DIAS_PARADA_ACIMA_TETO',
-      });
-    }
-
-    const novosRotulos: RotulosPerfis = dto.rotulosPerfis
-      ? {
-          ADMIN: dto.rotulosPerfis.ADMIN?.trim() || atual.rotulosPerfis.ADMIN,
-          CONTROLE: dto.rotulosPerfis.CONTROLE?.trim() || atual.rotulosPerfis.CONTROLE,
-          LOGISTICA: dto.rotulosPerfis.LOGISTICA?.trim() || atual.rotulosPerfis.LOGISTICA,
-          AUDITOR: dto.rotulosPerfis.AUDITOR?.trim() || atual.rotulosPerfis.AUDITOR,
-        }
-      : atual.rotulosPerfis;
+    await this.garantirLinha(admin.tenantId);
 
     const atualizado = await this.db.emTransacao(async (tx) => {
+      // lê com trava: sem ela, dois admins salvando juntos desfazem a mudança um do outro
+      const [atual] = await tx
+        .select()
+        .from(configuracoesEmpresa)
+        .where(eq(configuracoesEmpresa.tenantId, admin.tenantId))
+        .for('update');
+
+      if (dto.diasCacambaParada !== undefined && dto.diasCacambaParada > atual.tetoDiasParada) {
+        throw new UnprocessableEntityException({
+          message: `Dias de caçamba parada não pode ultrapassar o teto configurado (${atual.tetoDiasParada}).`,
+          codigo: 'DIAS_PARADA_ACIMA_TETO',
+        });
+      }
+
+      const novosRotulos: RotulosPerfis = dto.rotulosPerfis
+        ? {
+            ADMIN: dto.rotulosPerfis.ADMIN?.trim() || atual.rotulosPerfis.ADMIN,
+            CONTROLE: dto.rotulosPerfis.CONTROLE?.trim() || atual.rotulosPerfis.CONTROLE,
+            LOGISTICA: dto.rotulosPerfis.LOGISTICA?.trim() || atual.rotulosPerfis.LOGISTICA,
+            AUDITOR: dto.rotulosPerfis.AUDITOR?.trim() || atual.rotulosPerfis.AUDITOR,
+          }
+        : atual.rotulosPerfis;
+
       const [linha] = await tx
         .update(configuracoesEmpresa)
         .set({

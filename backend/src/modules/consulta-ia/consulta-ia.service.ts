@@ -101,7 +101,7 @@ export class ConsultaIaService {
     }
 
     if (intencao === 'COLETAS_PROGRAMADAS') {
-      const prog = await this.dashboardService.coletasProgramadas();
+      const prog = await this.dashboardService.coletasProgramadas(usuario);
       const resposta =
         prog.total === 0
           ? 'Não há coletas programadas em aberto no momento.'

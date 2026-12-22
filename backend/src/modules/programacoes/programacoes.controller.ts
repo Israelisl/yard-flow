@@ -13,6 +13,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Perfis } from '../../common/decorators/perfis.decorator';
 import { IdParam } from '../../common/dto/id-param.dto';
 import type { UsuarioAutenticado } from '../auth/auth.types';
+import { MotoristaMascaraService } from '../configuracoes/motorista-mascara.service';
 import { CriarProgramacaoDto } from './dto/criar-programacao.dto';
 import { ListarProgramacoesQuery } from './dto/listar-programacoes.query';
 import { ProgramacaoResponseDto } from './dto/programacao-response.dto';
@@ -21,13 +22,16 @@ import { ProgramacoesService } from './programacoes.service';
 @ApiTags('programacoes')
 @Controller('programacoes')
 export class ProgramacoesController {
-  constructor(private readonly service: ProgramacoesService) {}
+  constructor(
+    private readonly service: ProgramacoesService,
+    private readonly motoristaMascara: MotoristaMascaraService,
+  ) {}
 
   @Get()
   @ApiOperation({ summary: 'Lista a programação diária de coletas, com filtros opcionais' })
   @ApiOkResponse({ type: ProgramacaoResponseDto, isArray: true })
-  listar(@Query() query: ListarProgramacoesQuery) {
-    return this.service.listar(query);
+  async listar(@Query() query: ListarProgramacoesQuery, @CurrentUser() usuario: UsuarioAutenticado) {
+    return this.motoristaMascara.aplicarEmRegistros(usuario, await this.service.listar(query));
   }
 
   @Post()

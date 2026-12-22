@@ -1,10 +1,11 @@
 import { Module } from '@nestjs/common';
 import { DatabaseModule } from '../../db/db.module';
+import { ConfiguracoesModule } from '../configuracoes/configuracoes.module';
 import { ProgramacoesController } from './programacoes.controller';
 import { ProgramacoesService } from './programacoes.service';
 
 @Module({
-  imports: [DatabaseModule],
+  imports: [DatabaseModule, ConfiguracoesModule],
   controllers: [ProgramacoesController],
   providers: [ProgramacoesService],
   exports: [ProgramacoesService],

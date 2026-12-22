@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatarPseudonimo, mascararNomeEmTexto, normalizarChaveMotorista } from './motorista-mascara.service';
+import { criarMascaradorDeNomes, formatarPseudonimo, normalizarChaveMotorista } from './motorista-mascara.service';
 
 describe('motorista-mascara helpers', () => {
   it('normaliza acentos, caixa e espaços extras e formata pseudônimo com 3 dígitos', () => {
@@ -9,13 +9,18 @@ describe('motorista-mascara helpers', () => {
     expect(formatarPseudonimo(14)).toBe('Motorista 014');
   });
 
-  it('mascara ocorrências do nome real em justificativa e observação ignorando acento e caixa', () => {
-    expect(mascararNomeEmTexto('Entregue por João Silva no pátio', 'Joao Silva', 'Motorista 007')).toBe(
-      'Entregue por Motorista 007 no patio',
+  it('mascara nomes em texto livre ignorando acento e caixa, sem tocar em outras palavras', () => {
+    const mascarar = criarMascaradorDeNomes(
+      new Map([
+        ['ana', 'Motorista 001'],
+        ['joao silva', 'Motorista 007'],
+        ['joao', 'Motorista 008'],
+      ]),
     );
-    expect(mascararNomeEmTexto('Sem menção ao motorista', 'Joao Silva', 'Motorista 007')).toBe(
-      'Sem menção ao motorista',
-    );
-    expect(mascararNomeEmTexto(null, 'Joao Silva', 'Motorista 007')).toBeNull();
+    expect(mascarar('Entregue por João  SILVA no pátio')).toBe('Entregue por Motorista 007 no patio');
+    expect(mascarar('João e Ana, na outra semana')).toBe('Motorista 008 e Motorista 001, na outra semana');
+    expect(mascarar('Sem menção ao motorista')).toBe('Sem menção ao motorista');
+    expect(mascarar(null)).toBeNull();
+    expect(criarMascaradorDeNomes(new Map())('Texto livre')).toBe('Texto livre');
   });
 });
