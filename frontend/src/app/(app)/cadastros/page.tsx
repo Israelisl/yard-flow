@@ -739,7 +739,7 @@ export default function CadastrosPage() {
       ) : null}
 
       {alvoExclusao ? (
-        <Janela rotulo="Confirmar exclusão" larguraMaxima="440px" aoFechar={() => setAlvoExclusao(null)}>
+        <Janela rotulo="Confirmar exclusão" larguraMaxima="440px" fecharAoClicarFora aoFechar={() => setAlvoExclusao(null)}>
           <h2 style={{ margin: 0, fontSize: '1.2rem' }}>Confirmar exclusão</h2>
           <p style={{ margin: 0, color: 'var(--text-muted)' }}>
             Deseja excluir <strong>{alvoExclusao.nome}</strong>? Se houver caçambas ou movimentações vinculadas, o

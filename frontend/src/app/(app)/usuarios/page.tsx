@@ -394,6 +394,7 @@ export default function UsuariosPage() {
       {acao ? (
         <Janela
           rotulo={TEXTOS[acao.tipo].titulo}
+          fecharAoClicarFora={!pedirSenha && acao.tipo !== 'editar'}
           larguraMaxima="440px"
           aoFechar={() => {
             if (!enviando) fecharAcao();

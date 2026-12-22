@@ -7,11 +7,14 @@ export function Janela({
   rotulo,
   larguraMaxima = '560px',
   aoFechar,
+  fecharAoClicarFora = false,
   children,
 }: {
   rotulo: string;
   larguraMaxima?: string;
   aoFechar: () => void;
+  /** Só em janela de confirmação: com formulário, o clique fora perderia o que foi digitado. */
+  fecharAoClicarFora?: boolean;
   children: React.ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -38,7 +41,7 @@ export function Janela({
         if (!ref.current?.open) aoFechar();
       }}
       onClick={(e) => {
-        if (e.target === e.currentTarget) aoFechar();
+        if (fecharAoClicarFora && e.target === e.currentTarget) aoFechar();
       }}
     >
       <div className="card modal-card">{children}</div>

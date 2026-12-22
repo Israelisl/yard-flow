@@ -520,7 +520,7 @@ function CacambasConteudo() {
       ) : null}
 
       {alvoExclusao ? (
-        <Janela rotulo="Confirmar exclusão de caçamba" larguraMaxima="440px" aoFechar={() => setAlvoExclusao(null)}>
+        <Janela rotulo="Confirmar exclusão de caçamba" larguraMaxima="440px" fecharAoClicarFora aoFechar={() => setAlvoExclusao(null)}>
           <h2 style={{ margin: 0, fontSize: '1.2rem' }}>Confirmar exclusão</h2>
           <p style={{ margin: 0, color: 'var(--text-muted)' }}>
             Deseja excluir a caçamba <strong>{alvoExclusao.numero}</strong>? Se houver movimentações ou programações
