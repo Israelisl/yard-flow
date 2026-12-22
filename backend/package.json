@@ -62,5 +62,13 @@
     "typescript-eslint": "^8.76.0",
     "unplugin-swc": "^2.0.0",
     "vitest": "^5.0.5"
+  },
+  "overrides": {
+    "@nestjs/cli": {
+      "minimatch": "^11.0.21"
+    },
+    "@esbuild-kit/core-utils": {
+      "esbuild": "^0.25.12"
+    }
   }
 }
