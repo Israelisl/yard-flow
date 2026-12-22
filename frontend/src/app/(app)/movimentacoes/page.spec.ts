@@ -133,3 +133,16 @@ describe('fixa substituída no retorno da compradora', () => {
     expect(tela.porId('mov-fixa').props.value).toBe('');
   });
 });
+
+it('separa as caçambas que servem para a aba das outras, sem esconder nenhuma', async () => {
+  const { tela } = await abrir();
+  const grupos = () =>
+    tela
+      .elementos()
+      .filter((el) => el.type === 'optgroup')
+      .map((el) => [el.props.label, (el.props.children as { key: string }[]).map((o) => o.key)]);
+  expect(grupos()).toEqual([
+    ['Servem para esta operação', ['11']],
+    ['Outras', ['10']],
+  ]);
+});

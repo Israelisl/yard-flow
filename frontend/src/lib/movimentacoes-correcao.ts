@@ -1,4 +1,4 @@
-import type { Movimentacao } from './tipos';
+import type { Cacamba, Movimentacao } from './tipos';
 
 export type AbaMovimentacao =
   | 'SAIDA_VAZIA'
@@ -7,6 +7,29 @@ export type AbaMovimentacao =
   | 'VENDA_COLETA'
   | 'RETORNO_COMPRADORA'
   | 'MOVIMENTACAO_INTERNA';
+
+/** Só organiza a lista (a situação pode ter mudado desde que a tela abriu): quem recusa é a API. */
+export function cacambaServeParaAba(aba: AbaMovimentacao, c: Cacamba): boolean {
+  switch (aba) {
+    case 'SAIDA_VAZIA':
+      return c.statusCarga === 'VAZIA' && !c.subcontratada && c.perfilUso !== 'SOMENTE_FIXA';
+    case 'RETORNO_CHEIA':
+      return c.statusCarga === 'EM_ENCHIMENTO' && !!c.subcontratada;
+    case 'CORRECAO_NF':
+      return c.bloqueada;
+    case 'VENDA_COLETA':
+      return (
+        !c.subcontratada &&
+        !c.bloqueada &&
+        c.statusCarga !== 'COLETADA' &&
+        !(c.statusCarga === 'VAZIA' && c.perfilUso === 'SOMENTE_FIXA')
+      );
+    case 'RETORNO_COMPRADORA':
+      return c.statusCarga === 'COLETADA';
+    case 'MOVIMENTACAO_INTERNA':
+      return !c.subcontratada && c.statusCarga !== 'COLETADA';
+  }
+}
 
 const ABAS_CORRIGIVEIS: ReadonlySet<string> = new Set<AbaMovimentacao>([
   'SAIDA_VAZIA',

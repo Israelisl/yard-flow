@@ -15,6 +15,7 @@ import {
   rotuloTipoOperacao,
 } from '@/lib/erros-api';
 import {
+  cacambaServeParaAba,
   dataHoraDoCampo,
   prepararFormularioParaCorrecao,
   type AbaMovimentacao,
@@ -91,6 +92,10 @@ function MovimentacoesConteudo() {
   const [exportarAte, setExportarAte] = useState(() => hojeEmSaoPaulo());
 
   const cacambaSelecionada = cacambas.find((c) => String(c.id) === cacambaId) ?? null;
+  const gruposCacambas = [
+    ['Servem para esta operação', cacambas.filter((c) => cacambaServeParaAba(aba, c))],
+    ['Outras', cacambas.filter((c) => !cacambaServeParaAba(aba, c))],
+  ] as const;
   const localDestinoSelecionado = locais.find((l) => String(l.id) === localDestinoId) ?? null;
   const precisaMaterialInterna =
     aba === 'MOVIMENTACAO_INTERNA' &&
@@ -407,12 +412,18 @@ function MovimentacoesConteudo() {
                   }}
                 >
                   <option value="">Selecione...</option>
-                  {cacambas.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.numero} ({rotuloStatusCarga(c.statusCarga)}
-                      {c.bloqueada ? ' · Bloqueada' : ''})
-                    </option>
-                  ))}
+                  {gruposCacambas.map(([rotulo, itens]) =>
+                    itens.length > 0 ? (
+                      <optgroup key={rotulo} label={rotulo}>
+                        {itens.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.numero} ({rotuloStatusCarga(c.statusCarga)}
+                            {c.bloqueada ? ' · Bloqueada' : ''})
+                          </option>
+                        ))}
+                      </optgroup>
+                    ) : null,
+                  )}
                 </select>
               </div>
 
