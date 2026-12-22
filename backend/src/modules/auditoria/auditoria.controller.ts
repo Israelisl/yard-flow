@@ -20,7 +20,7 @@ export class AuditoriaController {
   @ApiOperation({ summary: 'Trilha de auditoria da empresa, da mais recente para a mais antiga (ADMIN e AUDITOR)' })
   async listar(@Query() query: ListarAuditoriaQuery, @CurrentUser() usuario: UsuarioAutenticado) {
     const { total, itens } = await this.service.listar(query);
-    // o motivo é texto livre e pode citar um motorista, que o AUDITOR vê com pseudônimo
+    // o motivo é texto livre e pode citar um motorista, que o AUDITOR não pode identificar
     const mascarados = await this.motoristaMascara.aplicarEmRegistros(
       usuario,
       itens.map(({ motivo, ...item }) => ({ ...item, justificativa: motivo })),

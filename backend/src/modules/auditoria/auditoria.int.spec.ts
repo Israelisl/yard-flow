@@ -165,7 +165,7 @@ describe('Auditoria append-only, request_id e proteção contra cache entre empr
       );
       await banco.db.update(usuarios).set({ perfil: 'AUDITOR' }).where(eq(usuarios.id, c.usuario.id));
       const doAuditor = await chamar('GET', '/auditoria?acao=TESTE_MOTIVO');
-      expect(doAuditor.corpo.itens[0].motivo).toBe('Pedido de Motorista 001');
+      expect(doAuditor.corpo.itens[0].motivo).toBe('Texto oculto para este perfil');
       await banco.db.update(usuarios).set({ perfil: 'CONTROLE' }).where(eq(usuarios.id, c.usuario.id));
       expect((await chamar('GET', '/auditoria')).status).toBe(403);
     } finally {

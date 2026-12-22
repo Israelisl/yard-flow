@@ -1,42 +1,15 @@
-import { Body, Controller, Get, Param, Patch } from '@nestjs/common';
+import { Body, Controller, Get, Patch } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Perfis } from '../../common/decorators/perfis.decorator';
-import { IdParam } from '../../common/dto/id-param.dto';
 import type { UsuarioAutenticado } from '../auth/auth.types';
 import { ConfiguracoesService } from './configuracoes.service';
-import {
-  AlterarComparacaoPesoDto,
-  ApelidosMotoristaDto,
-  AtualizarConfiguracoesDto,
-} from './dto/atualizar-configuracoes.dto';
-import { MotoristaMascaraService } from './motorista-mascara.service';
+import { AlterarComparacaoPesoDto, AtualizarConfiguracoesDto } from './dto/atualizar-configuracoes.dto';
 
 @ApiTags('configuracoes')
 @Controller('configuracoes')
 export class ConfiguracoesController {
-  constructor(
-    private readonly service: ConfiguracoesService,
-    private readonly motoristas: MotoristaMascaraService,
-  ) {}
-
-  @Get('motoristas')
-  @Perfis('ADMIN')
-  @ApiOperation({ summary: 'Lista os motoristas já lançados com pseudônimo e apelidos (somente ADMIN)' })
-  listarMotoristas(@CurrentUser() admin: UsuarioAutenticado) {
-    return this.motoristas.listarMotoristas(admin.tenantId);
-  }
-
-  @Patch('motoristas/:id')
-  @Perfis('ADMIN')
-  @ApiOperation({ summary: 'Define os apelidos de um motorista, mascarados nas justificativas vistas pelo AUDITOR' })
-  definirApelidos(
-    @CurrentUser() admin: UsuarioAutenticado,
-    @Param() { id }: IdParam,
-    @Body() dto: ApelidosMotoristaDto,
-  ) {
-    return this.service.definirApelidos(admin, id, dto.apelidos);
-  }
+  constructor(private readonly service: ConfiguracoesService) {}
 
   @Get()
   @ApiOperation({ summary: 'Retorna as configurações da empresa ativa e permissões de cada perfil' })

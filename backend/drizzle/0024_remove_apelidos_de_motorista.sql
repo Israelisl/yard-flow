@@ -1,0 +1,1 @@
+ALTER TABLE "motorista_pseudonimos" DROP COLUMN "apelidos";

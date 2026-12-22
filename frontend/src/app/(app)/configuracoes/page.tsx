@@ -13,88 +13,6 @@ interface ConfiguracoesEmpresaDados {
   comparacaoPesoAtiva: boolean;
 }
 
-interface MotoristaApelidos {
-  id: number;
-  nome: string;
-  pseudonimo: string;
-  apelidos: string[];
-}
-
-function ApelidosMotoristas() {
-  const [lista, setLista] = useState<MotoristaApelidos[] | null>(null);
-  const [textos, setTextos] = useState<Record<number, string>>({});
-  const [erro, setErro] = useState<string | null>(null);
-  const [aviso, setAviso] = useState<string | null>(null);
-  const [salvando, setSalvando] = useState(false);
-
-  const carregar = useCallback(async () => {
-    setErro(null);
-    const res = await chamarProxyCliente<MotoristaApelidos[]>('/configuracoes/motoristas');
-    if (!res.ok) {
-      setErro(res.mensagem);
-      return;
-    }
-    setLista(res.dados);
-    setTextos(Object.fromEntries(res.dados.map((m) => [m.id, m.apelidos.join(', ')])));
-  }, []);
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    void carregar();
-  }, [carregar]);
-
-  async function salvar(e: React.FormEvent, m: MotoristaApelidos) {
-    e.preventDefault();
-    setErro(null);
-    setAviso(null);
-    setSalvando(true);
-    const apelidos = (textos[m.id] ?? '')
-      .split(',')
-      .map((a) => a.trim())
-      .filter(Boolean);
-    const res = await chamarProxyCliente(`/configuracoes/motoristas/${m.id}`, { metodo: 'PATCH', corpo: { apelidos } });
-    setSalvando(false);
-    if (res.ok) setAviso(`Apelidos de ${m.nome} salvos.`);
-    else setErro(res.mensagem);
-  }
-
-  return (
-    <section className="card" aria-labelledby="titulo-apelidos" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-      <h2 id="titulo-apelidos" style={{ margin: 0, fontSize: '1.2rem' }}>
-        Apelidos dos motoristas
-      </h2>
-      <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--text-muted)' }}>
-        O auditor vê um código no lugar do nome e não vê as observações. Cadastre os apelidos usados nas justificativas
-        para que também sejam ocultados. Separe por vírgula.
-      </p>
-      {erro ? <EstadoErro mensagem={erro} aoTentarNovamente={() => void carregar()} /> : null}
-      {aviso ? (
-        <div className="alert alert-ok" role="status">
-          {aviso}
-        </div>
-      ) : null}
-      {lista?.length === 0 ? <p style={{ margin: 0 }}>Nenhum motorista lançado ainda.</p> : null}
-      {lista?.map((m) => (
-        <form key={m.id} onSubmit={(e) => void salvar(e, m)} className="form-grid" style={{ alignItems: 'end' }}>
-          <div className="field">
-            <label htmlFor={`apelidos-${m.id}`}>
-              <span style={{ textTransform: 'capitalize' }}>{m.nome}</span> ({m.pseudonimo})
-            </label>
-            <input
-              id={`apelidos-${m.id}`}
-              value={textos[m.id] ?? ''}
-              onChange={(e) => setTextos({ ...textos, [m.id]: e.target.value })}
-            />
-          </div>
-          <button type="submit" className="btn-secondary" disabled={salvando} aria-label={`Salvar apelidos de ${m.nome}`}>
-            Salvar
-          </button>
-        </form>
-      ))}
-    </section>
-  );
-}
-
 export default function ConfiguracoesPage() {
   const [cfg, setCfg] = useState<ConfiguracoesEmpresaDados | null>(null);
   const [carregando, setCarregando] = useState(true);
@@ -259,7 +177,7 @@ export default function ConfiguracoesPage() {
                 checked={cfg.auditorVerMotoristaReal}
                 onChange={(e) => setCfg({ ...cfg, auditorVerMotoristaReal: e.target.checked })}
               />
-              <span>Permitir que o perfil AUDITOR veja o nome real do motorista e as observações (por padrão vê pseudônimo)</span>
+              <span>Permitir que o perfil AUDITOR veja o nome real do motorista e os textos livres: observação, justificativa e motivo (por padrão ficam ocultos)</span>
             </label>
 
             <label style={{ display: 'inline-flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}>
@@ -333,8 +251,6 @@ export default function ConfiguracoesPage() {
               </button>
             </div>
           </form>
-
-          <ApelidosMotoristas />
         </>
       )}
     </div>

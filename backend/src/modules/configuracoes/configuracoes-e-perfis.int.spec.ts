@@ -19,7 +19,7 @@ import {
 import { criarAppDeTeste } from '../../test-utils/app-teste';
 import { abrirBancoDeTeste } from '../../test-utils/banco-teste';
 import { hashSenha } from '../auth/senha';
-import { OBSERVACAO_OCULTA } from './motorista-mascara.service';
+import { TEXTO_OCULTO } from './motorista-mascara.service';
 
 const SENHA_RUNTIME_TESTE = 'runtime_teste_config_2026';
 const SENHA_MANUTENCAO_TESTE = 'manutencao_teste_config_2026';
@@ -52,7 +52,7 @@ describe('Cadastros configuráveis, rótulos de perfil, pseudônimo de motorista
     return ((await res.json()) as { accessToken: string }).accessToken;
   }
 
-  it('mascara motorista com pseudônimo estável para AUDITOR (inclusive na justificativa), oculta a observação, libera via ADMIN auditado e mantém nome real para LOGISTICA', async () => {
+  it('mascara motorista com pseudônimo estável para AUDITOR e textos livres ocultos, libera via ADMIN auditado e mantém nome real para LOGISTICA', async () => {
     const { app, base } = await criarAppDeTeste(urlRuntime);
     try {
       const [emp] = await banco.db
@@ -136,10 +136,10 @@ describe('Cadastros configuráveis, rótulos de perfil, pseudônimo de motorista
       expect(movsAud1).toHaveLength(3);
       expect(movsAud1.map((m) => m.motorista).sort()).toEqual(['Motorista 001', 'Motorista 001', null]);
       expect(JSON.stringify(movsAud1).toLowerCase()).not.toMatch(/c[aá]rlos pereira/);
-      expect(movsAud1.map((m) => m.observacao).sort()).toEqual([OBSERVACAO_OCULTA, OBSERVACAO_OCULTA, null]);
-      expect(movsAud1.some((m) => m.justificativa === 'Conferido com Motorista 001 na portaria')).toBe(true);
+      expect(movsAud1.map((m) => m.observacao).sort()).toEqual([TEXTO_OCULTO, TEXTO_OCULTO, null]);
+      expect(movsAud1.map((m) => m.justificativa).sort()).toEqual([TEXTO_OCULTO, TEXTO_OCULTO, null]);
 
-      // A programação não tem motorista, mas a observação pode citar alguém, até por apelido não cadastrado
+      // A programação não tem motorista, mas a observação pode citar alguém, até por apelido
       const [compradora] = await banco.db
         .insert(compradoras)
         .values({ tenantId: emp.id, nome: 'Compradora A', transportadoraId: t.id })
@@ -155,40 +155,9 @@ describe('Cadastros configuráveis, rótulos de perfil, pseudônimo de motorista
       for (const rota of ['programacoes', 'dashboard/pendencias-operacionais']) {
         const res = await fetch(`${base}/api/${rota}`, { headers: { authorization: `Bearer ${tokenAud}` } });
         const texto = await res.text();
-        expect(texto).toContain(OBSERVACAO_OCULTA);
+        expect(texto).toContain(TEXTO_OCULTO);
         expect(texto).not.toMatch(/Carlos Pereira|Grandão/);
       }
-
-      // apelido cadastrado pelo ADMIN também some para o AUDITOR, e a trilha não o revela
-      const comToken = (t: string, rota: string, init: RequestInit = {}) =>
-        fetch(`${base}/api${rota}`, {
-          ...init,
-          headers: { 'content-type': 'application/json', authorization: `Bearer ${t}` },
-        });
-      const motoristas = (await (await comToken(tokenAdmin, '/configuracoes/motoristas')).json()) as Array<{
-        id: number;
-        nome: string;
-      }>;
-      const carlos = motoristas.find((m) => m.nome === 'carlos pereira')!;
-      const definir = (t: string, id: number, apelidos: unknown) =>
-        comToken(t, `/configuracoes/motoristas/${id}`, { method: 'PATCH', body: JSON.stringify({ apelidos }) });
-      expect((await definir(tokenAud, carlos.id, ['Baixinho'])).status).toBe(403);
-      expect((await comToken(tokenAud, '/configuracoes/motoristas')).status).toBe(403);
-      expect((await definir(tokenAdmin, 999_999, ['Baixinho'])).status).toBe(404);
-      expect((await definir(tokenAdmin, carlos.id, [' '])).status).toBe(400);
-      expect((await definir(tokenAdmin, carlos.id, ['Baixinho'])).status).toBe(200);
-      const [comApelido] = await banco.db
-        .select()
-        .from(movimentacoes)
-        .where(eq(movimentacoes.motorista, 'Carlos Pereira'));
-      await banco.db
-        .update(movimentacoes)
-        .set({ justificativa: 'Baixinho atrasou' })
-        .where(eq(movimentacoes.id, comApelido.id));
-      const vistoPeloAuditor = await (await comToken(tokenAud, '/movimentacoes')).text();
-      expect(vistoPeloAuditor).toContain('Motorista 001 atrasou');
-      expect(vistoPeloAuditor).not.toContain('Baixinho');
-      expect(await (await comToken(tokenAud, '/auditoria')).text()).not.toContain('Baixinho');
 
       // Primeira leitura simultânea não dá o mesmo pseudônimo a motoristas diferentes
       await banco.db.delete(motoristaPseudonimos);
@@ -230,6 +199,7 @@ describe('Cadastros configuráveis, rótulos de perfil, pseudônimo de motorista
       const resAud2 = await fetch(`${base}/api/movimentacoes`, { headers: { authorization: `Bearer ${tokenAud}` } });
       const movsAud2 = (await resAud2.json()) as Array<{ motorista: string }>;
       expect(movsAud2.some((m) => m.motorista === 'Carlos Pereira')).toBe(true);
+      expect(JSON.stringify(movsAud2)).toContain('Conferido com Carlos Pereira na portaria');
 
       const auds = await banco.db.select().from(auditoria).where(eq(auditoria.acao, 'AUDITOR_MOTORISTA_REAL_ALTERADO'));
       expect(auds).toHaveLength(1);

@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Transform, Type } from 'class-transformer';
+import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
@@ -91,20 +91,6 @@ export class AtualizarConfiguracoesDto {
   @Min(1)
   @Max(365)
   diasCacambaParada?: number;
-}
-
-export class ApelidosMotoristaDto {
-  @ApiProperty({ example: ['Baixinho'], description: 'Substitui a lista; vazia apaga os apelidos' })
-  @IsArray()
-  @ArrayMaxSize(10)
-  @Transform(({ value }: { value: unknown }) =>
-    Array.isArray(value) ? value.map((v: unknown) => (typeof v === 'string' ? v.trim() : v)) : value,
-  )
-  @Matches(/^[\p{L}\d][\p{L}\d .'-]{1,39}$/u, {
-    each: true,
-    message: 'Cada apelido deve ter de 2 a 40 letras ou números.',
-  })
-  apelidos!: string[];
 }
 
 export class AlterarComparacaoPesoDto {
