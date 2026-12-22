@@ -1,6 +1,6 @@
-import { Injectable, UnprocessableEntityException } from '@nestjs/common';
+import { Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
-import { configuracoesEmpresa, ROTULOS_PERFIS_PADRAO, type RotulosPerfis } from '../../db/schema';
+import { configuracoesEmpresa, motoristaPseudonimos, ROTULOS_PERFIS_PADRAO, type RotulosPerfis } from '../../db/schema';
 import { TenantDbService } from '../../db/tenant-db.service';
 import { AuditoriaService } from '../auditoria/auditoria.service';
 import { exigirReautenticacaoRecente } from '../auth/auth.service';
@@ -177,6 +177,31 @@ export class ConfiguracoesService {
       comparacaoPesoAtiva: atualizado.comparacaoPesoAtiva,
       atualizadoEm: atualizado.atualizadoEm,
     };
+  }
+
+  async definirApelidos(admin: UsuarioAutenticado, id: number, apelidos: string[]) {
+    return this.db.emTransacao(async (tx) => {
+      const [linha] = await tx
+        .update(motoristaPseudonimos)
+        .set({ apelidos: [...new Set(apelidos)] })
+        .where(eq(motoristaPseudonimos.id, id))
+        .returning({ id: motoristaPseudonimos.id, apelidos: motoristaPseudonimos.apelidos });
+      if (!linha) throw new NotFoundException('Motorista não encontrado.');
+      await this.auditoria.registrar(
+        {
+          tenantId: admin.tenantId,
+          autorUsuarioId: admin.id,
+          autorTipo: 'USUARIO',
+          acao: 'MOTORISTA_APELIDOS_ALTERADOS',
+          alvoTipo: 'motorista_pseudonimos',
+          alvoId: String(id),
+          // o AUDITOR lê esta trilha: os apelidos não podem aparecer nela
+          estadoNovo: { quantidade: linha.apelidos.length },
+        },
+        tx,
+      );
+      return linha;
+    }, admin.tenantId);
   }
 
   private async garantirLinha(tenantId: string) {

@@ -162,6 +162,13 @@
       "when": 1797961717943,
       "tag": "0022_idempotencia_de_lancamentos",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797965939008,
+      "tag": "0023_apelidos_de_motorista",
+      "breakpoints": true
     }
   ]
 }

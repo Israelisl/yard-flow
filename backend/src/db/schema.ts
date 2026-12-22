@@ -554,6 +554,10 @@ export const motoristaPseudonimos = pgTable(
       .references(() => empresas.id),
     chaveMotorista: varchar('chave_motorista', { length: 120 }).notNull(),
     codigo: integer('codigo').notNull(),
+    apelidos: text('apelidos')
+      .array()
+      .default(sql`'{}'::text[]`)
+      .notNull(),
     criadoEm: timestamp('criado_em', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [

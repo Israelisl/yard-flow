@@ -35,5 +35,23 @@ describe('motorista-mascara helpers', () => {
     );
     expect(mascarar('Carlos atrasou, Pedro cobriu')).toBe('Motorista 001 atrasou, Motorista cobriu');
     expect(mascarar('Carga de ferro; o motorista esperou')).toBe('Carga de ferro; o motorista esperou');
+    expect(mascarar('Ferro atrasou, alves cobriu')).toBe('Motorista 001 atrasou, Motorista 002 cobriu');
+    expect(mascarar('Usada a caçamba reserva')).toBe('Usada a caçamba reserva');
+  });
+
+  it('mascara apelido cadastrado e não aponta a pessoa quando ele é de dois', () => {
+    const mascarar = criarMascaradorDeNomes(
+      new Map([
+        ['carlos pereira', 'Motorista 001'],
+        ['pedro alves', 'Motorista 002'],
+      ]),
+      new Map([
+        ['Motorista 001', ['Baixinho', 'Alemão']],
+        ['Motorista 002', ['alemao', 'Zé do Pátio']],
+      ]),
+    );
+    expect(mascarar('baixinho saiu; ALEMÃO ficou; Zé do  Pátio voltou')).toBe(
+      'Motorista 001 saiu; Motorista ficou; Motorista 002 voltou',
+    );
   });
 });

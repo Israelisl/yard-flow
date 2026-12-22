@@ -156,6 +156,37 @@ describe('Cadastros configuráveis, rótulos de perfil, pseudônimo de motorista
         expect(texto).not.toContain('Carlos Pereira');
       }
 
+      // apelido cadastrado pelo ADMIN também some para o AUDITOR, e a trilha não o revela
+      const comToken = (t: string, rota: string, init: RequestInit = {}) =>
+        fetch(`${base}/api${rota}`, {
+          ...init,
+          headers: { 'content-type': 'application/json', authorization: `Bearer ${t}` },
+        });
+      const motoristas = (await (await comToken(tokenAdmin, '/configuracoes/motoristas')).json()) as Array<{
+        id: number;
+        nome: string;
+      }>;
+      const carlos = motoristas.find((m) => m.nome === 'carlos pereira')!;
+      const definir = (t: string, id: number, apelidos: unknown) =>
+        comToken(t, `/configuracoes/motoristas/${id}`, { method: 'PATCH', body: JSON.stringify({ apelidos }) });
+      expect((await definir(tokenAud, carlos.id, ['Baixinho'])).status).toBe(403);
+      expect((await comToken(tokenAud, '/configuracoes/motoristas')).status).toBe(403);
+      expect((await definir(tokenAdmin, 999_999, ['Baixinho'])).status).toBe(404);
+      expect((await definir(tokenAdmin, carlos.id, [' '])).status).toBe(400);
+      expect((await definir(tokenAdmin, carlos.id, ['Baixinho'])).status).toBe(200);
+      const [comApelido] = await banco.db
+        .select()
+        .from(movimentacoes)
+        .where(eq(movimentacoes.motorista, 'Carlos Pereira'));
+      await banco.db
+        .update(movimentacoes)
+        .set({ observacao: 'Baixinho atrasou' })
+        .where(eq(movimentacoes.id, comApelido.id));
+      const vistoPeloAuditor = await (await comToken(tokenAud, '/movimentacoes')).text();
+      expect(vistoPeloAuditor).toContain('Motorista 001 atrasou');
+      expect(vistoPeloAuditor).not.toContain('Baixinho');
+      expect(await (await comToken(tokenAud, '/auditoria')).text()).not.toContain('Baixinho');
+
       // Primeira leitura simultânea não dá o mesmo pseudônimo a motoristas diferentes
       await banco.db.delete(motoristaPseudonimos);
       await banco.db.update(movimentacoes).set({ motorista: 'Bruno Souza' }).where(isNull(movimentacoes.motorista));
