@@ -48,3 +48,44 @@ describe('comparação de peso', () => {
     expect(html).not.toContain('Nenhuma operação');
   });
 });
+
+describe('parâmetros sensíveis', () => {
+  it('pede a senha quando a API exige e repete o salvamento', async () => {
+    let confirmada = false;
+    const { tela, envios } = await abrir({
+      'POST /auth/reautenticar': () => {
+        confirmada = true;
+        return Response.json({});
+      },
+      'PATCH /configuracoes': () =>
+        confirmada
+          ? Response.json({ ...configuracoes, toleranciaPesoPercent: 6 })
+          : Response.json({ codigo: 'REAUTENTICACAO_OBRIGATORIA', message: 'Confirme sua senha.' }, { status: 403 }),
+    });
+    await tela.digitar('tolerancia', '6');
+    await tela.enviar('tolerancia');
+    await tela.digitar('cfgSenha', 'senha-de-teste');
+    await tela.enviar('cfgSenha');
+    expect(envios.map((e) => e.rota)).toEqual([
+      'PATCH /configuracoes',
+      'POST /auth/reautenticar',
+      'PATCH /configuracoes',
+    ]);
+    expect(envios[2].corpo).toMatchObject({ toleranciaPesoPercent: 6 });
+    expect(tela.elementos().some((el) => el.props.id === 'cfgSenha')).toBe(false);
+    expect(tela.html()).toContain('Configurações atualizadas');
+  });
+
+  it('com senha errada, mantém a janela aberta e não salva', async () => {
+    const { tela, envios } = await abrir({
+      'POST /auth/reautenticar': () => Response.json({ message: 'Senha incorreta.' }, { status: 403 }),
+      'PATCH /configuracoes': () => Response.json({ codigo: 'REAUTENTICACAO_OBRIGATORIA' }, { status: 403 }),
+    });
+    await tela.enviar('tolerancia');
+    await tela.digitar('cfgSenha', 'errada');
+    await tela.enviar('cfgSenha');
+    expect(envios).toHaveLength(2);
+    expect(tela.porId('cfgSenha').props.value).toBe('errada');
+    expect(tela.html()).toContain('Senha incorreta.');
+  });
+});
