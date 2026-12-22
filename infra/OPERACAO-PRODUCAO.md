@@ -48,7 +48,10 @@ FROM pg_stat_archiver;
 
 - **Criptografia autenticada (`age`):** gerar o par de chaves com `age-keygen -o chave-privada.txt`. Apenas a **chave pública** (`age1...`) vai para o servidor em `BACKUP_AGE_PUBLIC_KEY`. A **chave privada** fica offline fora do PC/servidor. **Perder a chave privada equivale a perder definitivamente o backup.**
 - **Backup base diário:** `infra/scripts/backup-criptografado.sh` gera `base_YYYYMMDDTHHMMSSZ.tar.gz.age` com `pg_basebackup | age -r`.
-- **Envio de WAL (a cada 5 min):** `infra/scripts/enviar-wal.sh` copia apenas WALs novos para `WAL_DESTINO` sem sobrescrever nem apagar.
+- **Envio de WAL (a cada 5 min):** `infra/scripts/enviar-wal.sh` cifra com a mesma `BACKUP_AGE_PUBLIC_KEY` e copia apenas WALs novos (`.age`) para `WAL_DESTINO`, sem sobrescrever. Cópias antigas em claro no destino não são apagadas: remover à mão depois de conferir que a versão `.age` existe.
+- **Espaço em disco:** com `WAL_RETENCAO_DIAS=7`, o envio apaga do diretório local só os WALs já presentes no destino e com mais de 7 dias. Sem essa variável, o volume `postgres_wal_archive` cresce sem limite e pode parar o banco.
+- **Restauração com WAL cifrado:** `restaurar-banco.sh` decifra os `.age` de `WAL_ARCHIVE_DIR` para `<pgdata>_wal`. Apagar essa pasta depois de conferir a restauração.
+- **`COFRE_CHAVE_V1`:** guardar uma cópia fora do servidor, separada do backup. O backup sozinho não recupera o segredo do MFA: se a chave for perdida ou trocada, todos precisam recadastrar o autenticador.
 
 ## 5. Requisitos de nuvem (gatilho: primeiro cliente real)
 

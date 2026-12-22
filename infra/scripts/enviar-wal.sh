@@ -2,49 +2,78 @@
 set -euo pipefail
 
 # Envio incremental de arquivos WAL arquivados (agendar a cada 5 minutos).
-# Copia APENAS arquivos novos para um segundo local (outro disco, Drive montado ou bucket S3),
-# sem nunca apagar nem sobrescrever arquivos já presentes no destino.
+# Cifra com age (o WAL contém os dados de todas as empresas) e copia APENAS arquivos novos para um
+# segundo local (outro disco, Drive montado ou bucket S3), sem sobrescrever o que já está no destino.
 #
 # Variáveis obrigatórias:
-#   WAL_ARCHIVE_DIR  - diretório local onde o PostgreSQL arquiva os WALs
-#   WAL_DESTINO      - pasta de destino (ex.: /mnt/disco2/yard-flow-wal) OU URI s3://bucket/prefixo
+#   WAL_ARCHIVE_DIR        - diretório local onde o PostgreSQL arquiva os WALs
+#   WAL_DESTINO            - pasta de destino (ex.: /mnt/disco2/yard-flow-wal) OU URI s3://bucket/prefixo
+#   BACKUP_AGE_PUBLIC_KEY  - chave pública age (age1...), a mesma do backup base
+# Variável opcional:
+#   WAL_RETENCAO_DIAS      - apaga do diretório LOCAL os WALs já enviados há mais de N dias (padrão: não apaga)
 
 : "${WAL_ARCHIVE_DIR:?Defina WAL_ARCHIVE_DIR com o diretório de WAL arquivado}"
 : "${WAL_DESTINO:?Defina WAL_DESTINO (caminho local em outro disco ou s3://bucket/prefixo)}"
+: "${BACKUP_AGE_PUBLIC_KEY:?Defina BACKUP_AGE_PUBLIC_KEY (chave pública age1...)}"
+
+if ! command -v age > /dev/null 2>&1; then
+  echo "[wal] comando 'age' não encontrado. Instale o pacote age antes de executar." >&2
+  exit 1
+fi
 
 if [[ ! -d "${WAL_ARCHIVE_DIR}" ]]; then
   echo "[wal] diretório de origem não encontrado: ${WAL_ARCHIVE_DIR}" >&2
   exit 1
 fi
 
-COPIADOS=0
-IGNORADOS=0
-
-if [[ "${WAL_DESTINO}" == s3://* ]]; then
-  DESTINO_LIMPO="${WAL_DESTINO%/}"
-  for arq in "${WAL_ARCHIVE_DIR}"/*; do
-    [[ -f "${arq}" ]] || continue
-    nome="$(basename "${arq}")"
-    if aws s3 ls "${DESTINO_LIMPO}/${nome}" > /dev/null 2>&1; then
-      IGNORADOS=$((IGNORADOS + 1))
-      continue
-    fi
-    aws s3 cp "${arq}" "${DESTINO_LIMPO}/${nome}" --only-show-errors
-    COPIADOS=$((COPIADOS + 1))
-  done
-else
-  mkdir -p "${WAL_DESTINO}"
-  for arq in "${WAL_ARCHIVE_DIR}"/*; do
-    [[ -f "${arq}" ]] || continue
-    nome="$(basename "${arq}")"
-    destino_arq="${WAL_DESTINO%/}/${nome}"
-    if [[ -e "${destino_arq}" ]]; then
-      IGNORADOS=$((IGNORADOS + 1))
-      continue
-    fi
-    cp -n -- "${arq}" "${destino_arq}"
-    COPIADOS=$((COPIADOS + 1))
-  done
+if [[ -n "${WAL_RETENCAO_DIAS:-}" && ! "${WAL_RETENCAO_DIAS}" =~ ^[1-9][0-9]*$ ]]; then
+  echo "[wal] WAL_RETENCAO_DIAS deve ser um número inteiro de dias maior que zero." >&2
+  exit 1
 fi
 
-echo "[wal] concluído: copiados=${COPIADOS}, ja_existentes=${IGNORADOS}"
+umask 077
+DESTINO="${WAL_DESTINO%/}"
+TEMP="$(mktemp)"
+trap 'rm -f -- "${TEMP}"' EXIT
+COPIADOS=0
+IGNORADOS=0
+REMOVIDOS=0
+
+ja_enviado() {
+  if [[ "${DESTINO}" == s3://* ]]; then
+    aws s3 ls "${DESTINO}/$1" > /dev/null 2>&1
+  else
+    [[ -e "${DESTINO}/$1" ]]
+  fi
+}
+
+enviar() {
+  age -r "${BACKUP_AGE_PUBLIC_KEY}" -o "${TEMP}" "$1"
+  if [[ "${DESTINO}" == s3://* ]]; then
+    aws s3 cp "${TEMP}" "${DESTINO}/$2" --only-show-errors
+  else
+    # o nome final só aparece com o arquivo completo: uma cópia interrompida é refeita na próxima vez
+    cp -- "${TEMP}" "${DESTINO}/$2.tmp"
+    mv -- "${DESTINO}/$2.tmp" "${DESTINO}/$2"
+  fi
+}
+
+[[ "${DESTINO}" == s3://* ]] || mkdir -p "${DESTINO}"
+
+for arq in "${WAL_ARCHIVE_DIR}"/*; do
+  # .tmp é um WAL que o PostgreSQL ainda está gravando
+  [[ -f "${arq}" && "${arq}" != *.tmp ]] || continue
+  nome="$(basename "${arq}").age"
+  if ja_enviado "${nome}"; then
+    IGNORADOS=$((IGNORADOS + 1))
+    if [[ -n "${WAL_RETENCAO_DIAS:-}" && -n "$(find "${arq}" -mtime "+${WAL_RETENCAO_DIAS}")" ]]; then
+      rm -- "${arq}"
+      REMOVIDOS=$((REMOVIDOS + 1))
+    fi
+    continue
+  fi
+  enviar "${arq}" "${nome}"
+  COPIADOS=$((COPIADOS + 1))
+done
+
+echo "[wal] concluído: copiados=${COPIADOS}, ja_existentes=${IGNORADOS}, removidos_do_local=${REMOVIDOS}"

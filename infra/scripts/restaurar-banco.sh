@@ -52,6 +52,16 @@ age -d -i "${BACKUP_AGE_IDENTITY_FILE}" "${ARQUIVO_AGE}" \
 
 if [[ -n "${RECOVERY_TARGET_TIME:-}" ]]; then
   : "${WAL_ARCHIVE_DIR:?Para PITR, informe WAL_ARCHIVE_DIR com os arquivos WAL}"
+  # WALs vindos do segundo local estão cifrados (.age): decifra para uma pasta ao lado do PGDATA
+  if compgen -G "${WAL_ARCHIVE_DIR}/*.age" > /dev/null; then
+    WAL_DECIFRADO="${DESTINO_PGDATA%/}_wal"
+    mkdir -m 700 "${WAL_DECIFRADO}"
+    for arq in "${WAL_ARCHIVE_DIR}"/*.age; do
+      age -d -i "${BACKUP_AGE_IDENTITY_FILE}" -o "${WAL_DECIFRADO}/$(basename "${arq}" .age)" "${arq}"
+    done
+    WAL_ARCHIVE_DIR="${WAL_DECIFRADO}"
+    echo "[restauracao] WALs decifrados em ${WAL_DECIFRADO}. Apague essa pasta depois de conferir a restauração."
+  fi
   if [[ "${WAL_ARCHIVE_DIR}" == *"'"* || "${WAL_ARCHIVE_DIR}" == *'"'* ]]; then
     echo "[restauracao] WAL_ARCHIVE_DIR não pode conter aspas simples ou duplas." >&2
     exit 1

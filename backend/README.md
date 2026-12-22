@@ -74,6 +74,8 @@ Copie `.env.example` para `.env`. A API recusa iniciar se uma variável obrigat�
 | `PORT` | Não | `3000` | Porta da API |
 | `GOOGLE_APPS_SCRIPT_URL` | Não | | URL `https://script.google.com/macros/s/...` do espelho assíncrono no Google Sheets |
 | `GOOGLE_WEBHOOK_TOKEN` | Não | | Token enviado no cabeçalho `X-Yard-Flow-Token` para autenticar o espelho no Apps Script |
+| `GOOGLE_ESPELHO_EMPRESA_ID` | Com o espelho | | Id da única empresa cujas movimentações vão para a planilha |
+| `COFRE_CHAVE_V1` | Em produção | | 32 bytes em hexadecimal; cifra o segredo do MFA e as credenciais de integração |
 
 ## Scripts
 

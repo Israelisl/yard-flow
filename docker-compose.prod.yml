@@ -1,3 +1,9 @@
+x-log: &log
+  driver: json-file
+  options:
+    max-size: 20m
+    max-file: "5"
+
 services:
   wal-init:
     image: postgres:16-alpine
@@ -15,6 +21,8 @@ services:
     image: postgres:16-alpine
     container_name: yard-flow-db-prod
     restart: unless-stopped
+    logging: *log
+    networks: [dados]
     depends_on:
       wal-init:
         condition: service_completed_successfully
@@ -31,7 +39,8 @@ services:
       - -c
       - archive_timeout=300
       - -c
-      - archive_command=test ! -f /var/lib/postgresql/wal_archive/%f && cp %p /var/lib/postgresql/wal_archive/%f
+      # nome final só aparece completo (mv é atômico); reenvio do mesmo WAL após queda é aceito se for idêntico
+      - archive_command=if test -f /var/lib/postgresql/wal_archive/%f; then cmp -s %p /var/lib/postgresql/wal_archive/%f; else cp %p /var/lib/postgresql/wal_archive/%f.tmp && sync && mv /var/lib/postgresql/wal_archive/%f.tmp /var/lib/postgresql/wal_archive/%f; fi
     ports:
       - "127.0.0.1:5432:5432"
     volumes:
@@ -49,6 +58,10 @@ services:
       dockerfile: Dockerfile
     container_name: yard-flow-api-prod
     restart: unless-stopped
+    logging: *log
+    networks: [dados, app]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     depends_on:
       postgres:
         condition: service_healthy
@@ -71,6 +84,10 @@ services:
       dockerfile: Dockerfile
     container_name: yard-flow-web-prod
     restart: unless-stopped
+    logging: *log
+    networks: [app]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     depends_on:
       api:
         condition: service_healthy
@@ -81,6 +98,11 @@ services:
       APP_PUBLIC_ORIGIN: ${APP_PUBLIC_ORIGIN:?defina APP_PUBLIC_ORIGIN}
     ports:
       - "127.0.0.1:3001:3001"
+
+# web não alcança o banco: só a api está nas duas redes
+networks:
+  dados:
+  app:
 
 volumes:
   postgres_prod_data:

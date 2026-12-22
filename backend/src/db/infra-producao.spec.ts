@@ -17,6 +17,7 @@ describe('Invariantes de segurança da infraestrutura de produção', () => {
     expect(compose).toContain('archive_timeout=300');
     expect(compose).not.toMatch(/TRUST_PROXY:\s*["']?true["']?/i);
     expect(compose).toContain('COOKIE_SECURE: "true"');
+    expect(compose).toContain('API_URL: http://api:3000/api');
   });
 
   it('scripts de backup usam criptografia autenticada (age), envio separado de WAL e teste versionado de imutabilidade', () => {
@@ -32,6 +33,7 @@ describe('Invariantes de segurança da infraestrutura de produção', () => {
     expect(restaurar).toContain('não pode conter aspas');
     expect(restaurar).toContain('cp \\"${WAL_ARCHIVE_DIR}/%f\\" \\"%p\\"');
     expect(enviarWal).toContain('WAL_DESTINO');
+    expect(enviarWal).toContain('age -r');
     expect(imut).toContain('delete-object');
     expect(imut).toContain('--version-id');
     expect(imut).toContain('list-object-versions');
