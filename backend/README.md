@@ -55,7 +55,7 @@ Exceto `login` e `health`, todas exigem o cabeçalho `Authorization: Bearer <acc
 | `POST /api/consulta-ia` | Consulta em linguagem natural (somente leitura, catálogo fechado de consultas, `15/min`) |
 | `GET /api/locais`, `/materiais`, `/compradoras`, `/subcontratadas`, `/transportadoras` | Listam os cadastros (e `/:id` busca um) |
 
-Filtros de `GET /api/cacambas`: `statusCarga`, `perfilUso`, `tipoRecipiente`, `proprietarioId`, `localId`, `subcontratadaId`, `materialId`, `semMaterial` e `busca` (parte do número). Os dois endpoints do painel aceitam `proprietarioId`. As listas de cadastros aceitam `ativo`, e `/materiais` também `compradoraId`.
+Filtros de `GET /api/cacambas`: `statusCarga`, `perfilUso`, `tipoRecipiente`, `proprietarioId`, `localId`, `subcontratadaId`, `materialId`, `semMaterial` e `busca` (parte do número). A listagem de caçambas e a de programações aceitam `limite` (padrão e máximo 1.000) e `deslocamento`. Os dois endpoints do painel aceitam `proprietarioId`. As listas de cadastros aceitam `ativo`, e `/materiais` também `compradoraId`.
 
 Filtros de `GET /api/movimentacoes`: `cacambaId`, `subcontratadaId`, `tipoOperacao`, `limite` (padrão 50, máximo 200) e `deslocamento`.
 

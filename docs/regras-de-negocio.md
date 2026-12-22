@@ -370,6 +370,7 @@ Muda a caçamba de um local para outro do pátio (`POST /api/movimentacoes/inter
 
 - Movimentações **nunca são apagadas** (`DELETE`). O estorno grava uma nova movimentação do tipo `ESTORNO` vinculada via `estornaMovimentacaoId` (com índice único impedindo estorno duplo) e justificativa obrigatória (5–1000 caracteres).
 - Apenas a **última movimentação não estornada** da caçamba pode ser estornada (`409` `APENAS_ULTIMA_MOVIMENTACAO_PODE_SER_ESTORNADA`, `MOVIMENTACAO_JA_ESTORNADA`, `MOVIMENTACAO_E_ESTORNO`).
+- O estorno é recusado (`409` `ESTORNO_DESTINO_INDISPONIVEL`) se o local ou a unidade para onde a caçamba voltaria foi desativado, ou se o local mudou para uma função incompatível: reative ou ajuste o cadastro antes.
 - Estornar a venda reabre a programação de coleta que ela concluiu; se a caçamba deixar de estar cheia e liberada, a coleta agendada é cancelada.
 - Movimentação estornada não recebe NF e não limita a data do relançamento.
 - Restaura exatamente o estado anterior da caçamba (`localId`, `subcontratadaId`, `statusCarga`, `materialAtualId`, `bloqueada`) a partir do snapshot `estadoAnteriorCacamba` gravado na movimentação original e incrementa `versaoBackend`.

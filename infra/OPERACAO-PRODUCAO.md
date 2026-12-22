@@ -22,6 +22,7 @@ docker compose -f docker-compose.prod.yml run --rm \
 docker compose -f docker-compose.prod.yml run --rm \
   -e DATABASE_URL_MIGRACAO -e SENHA_ROLE_APP -e SENHA_ROLE_MANUTENCAO \
   api node dist/db/cli/roles.js
+# Repita esta etapa ao atualizar a versão: é ela que ajusta os privilégios de quem já está em produção.
 
 # 3. Provisionar empresa e administrador inicial (imprime senha temporária de 72h uma única vez)
 docker compose -f docker-compose.prod.yml run --rm \
