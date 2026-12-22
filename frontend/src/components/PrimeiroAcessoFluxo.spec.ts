@@ -24,6 +24,9 @@ describe('PrimeiroAcessoFluxo', () => {
     );
     expect(html).toContain('Definir nova senha');
     expect(html).toContain('Senha temporária atual');
+    // os três campos começam ocultos e cada um tem o seu botão de mostrar
+    expect(html.match(/type="password"/g)).toHaveLength(3);
+    expect(html.match(/aria-label="Mostrar [^"]*senha[^"]*" aria-pressed="false"/g)).toHaveLength(3);
   });
 
   it('exibe configuração de MFA quando senha já foi trocada e mfaAtivo=false', () => {

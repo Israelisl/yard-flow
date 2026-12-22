@@ -87,7 +87,7 @@ export async function validarSenhaContraVazamentos(
 ): Promise<string | null> {
   const status = await verificarSenhaVazada(senha, opcoes);
   if (status === 'VAZADA') {
-    return 'Esta senha apareceu em vazamentos conhecidos. Escolha outra senha.';
+    return 'Use uma senha mais forte.';
   }
   if (status === 'INDISPONIVEL') {
     await opcoes.aoIndisponivel();
