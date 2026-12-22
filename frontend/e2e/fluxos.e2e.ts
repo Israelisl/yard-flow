@@ -134,7 +134,10 @@ test('comparação de peso: senha errada não muda nada nem derruba a sessão; a
 test('corrigir lançamento: estorna, recarrega os dados e registra de novo', async ({ page }) => {
   await entrarPelaPrimeiraVez(page, 'CONTROLE');
   await page.goto('/movimentacoes');
-  await linhaDoHistorico(page, 'Retorno cheia', 'R007').getByRole('button', { name: 'Ações da movimentação R007' }).click();
+  const acoes = linhaDoHistorico(page, 'Retorno cheia', 'R007').getByRole('button', { name: 'Ações da movimentação R007' });
+  // rolar fecha o menu: a rolagem precisa terminar antes do clique
+  await acoes.scrollIntoViewIfNeeded();
+  await acoes.click();
   await page.getByRole('button', { name: 'Corrigir lançamento' }).click();
   await page.getByLabel('Justificativa para corrigir lançamento').fill('Peso da NF digitado errado');
   await page.getByRole('button', { name: 'Estornar e editar' }).click();
