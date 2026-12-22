@@ -15,8 +15,8 @@
   --accent: #b83b0a;
   --accent-hover: #962f07;
   --accent-contrast: #ffffff;
-  --btn-primary-bg: #16181a;
-  --btn-primary-hover: #2c3035;
+  --btn-primary-bg: #536b78;
+  --btn-primary-hover: #455964;
   --btn-primary-text: #ffffff;
 
   --ok: #156e34;
@@ -57,9 +57,9 @@
     --accent: #f97316;
     --accent-hover: #fb923c;
     --accent-contrast: #0f1114;
-    --btn-primary-bg: #edece8;
-    --btn-primary-hover: #ffffff;
-    --btn-primary-text: #0f1114;
+    --btn-primary-bg: #536b78;
+    --btn-primary-hover: #5f7987;
+    --btn-primary-text: #ffffff;
 
     --ok: #4ade80;
     --ok-bg: #12281a;
@@ -88,9 +88,9 @@
   --accent: #f97316;
   --accent-hover: #fb923c;
   --accent-contrast: #0f1114;
-  --btn-primary-bg: #edece8;
-  --btn-primary-hover: #ffffff;
-  --btn-primary-text: #0f1114;
+  --btn-primary-bg: #536b78;
+  --btn-primary-hover: #5f7987;
+  --btn-primary-text: #ffffff;
 
   --ok: #4ade80;
   --ok-bg: #12281a;
@@ -589,17 +589,6 @@ h2 {
 
 .hero-btn-ghost:hover {
   background: rgba(15, 17, 20, 0.72);
-  border-color: #ffffff;
-}
-
-.hero-full .btn-primary {
-  background: #f4f2ec;
-  color: #16181a;
-  border-color: #f4f2ec;
-}
-
-.hero-full .btn-primary:hover {
-  background: #ffffff;
   border-color: #ffffff;
 }
 
