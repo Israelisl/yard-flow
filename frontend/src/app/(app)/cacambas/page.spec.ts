@@ -41,3 +41,12 @@ describe('tara da caçamba', () => {
     expect(tela.html()).toContain('tara maior que zero');
   });
 });
+
+it('caçamba nova começa sem local, unidade nem proprietário escolhidos', async () => {
+  const { tela, envios } = await abrirNovaCacamba();
+  expect(tela.porId('cac-prop').props).toMatchObject({ value: '', required: true });
+  expect(tela.porId('cac-local').props.value).toBe(''); // vazio é "Padrão de vazias"
+  await tela.digitar('cac-onde', 'unidade');
+  expect(tela.porId('cac-unidade').props).toMatchObject({ value: '', required: true });
+  expect(envios).toEqual([]);
+});

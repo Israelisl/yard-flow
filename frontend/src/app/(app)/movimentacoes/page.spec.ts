@@ -105,3 +105,31 @@ describe('corrigir lançamento', () => {
     expect(tela.elementos().some((el) => el.props.id === 'mov-tara')).toBe(false);
   });
 });
+
+describe('fixa substituída no retorno da compradora', () => {
+  async function comFixaEscolhida() {
+    const { tela, envios } = await abrir({
+      'GET /movimentacoes/retorno-compradora/fixas-substituiveis': [cacamba(20, 'F020', 'EM_ENCHIMENTO')],
+      'POST /movimentacoes/retorno-compradora': registrada,
+    });
+    await tela.clicar('Retorno compradora');
+    await tela.digitar('mov-cacamba', '10');
+    await tela.digitar('mov-fixa', '20');
+    expect(tela.porId('mov-fixa').props.value).toBe('20');
+    return { tela, envios };
+  }
+
+  it('é esquecida ao trocar de caçamba', async () => {
+    const { tela, envios } = await comFixaEscolhida();
+    await tela.digitar('mov-cacamba', '11');
+    await tela.enviar('mov-fixa');
+    expect(envios[0].corpo).not.toHaveProperty('cacambaSubstituidaId');
+  });
+
+  it('é esquecida ao trocar de aba', async () => {
+    const { tela } = await comFixaEscolhida();
+    await tela.clicar('Saída vazia');
+    await tela.clicar('Retorno compradora');
+    expect(tela.porId('mov-fixa').props.value).toBe('');
+  });
+});

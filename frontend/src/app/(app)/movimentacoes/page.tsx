@@ -339,6 +339,7 @@ function MovimentacoesConteudo() {
         setDataHora(dados.dataHora);
         setDataHoraOriginal(m.dataHora);
         setTaraKg(dados.taraKg);
+        setCacambaSubstituidaId('');
         setRetornoOp({
           tipo: 'ok',
           mensagem: `Lançamento estornado para manter o histórico íntegro. Os dados da caçamba ${m.cacamba.numero} foram carregados acima: ajuste o que precisar e registre novamente.`,
@@ -382,6 +383,7 @@ function MovimentacoesConteudo() {
                 className={aba === item.id ? 'btn-primary' : 'btn-secondary'}
                 onClick={() => {
                   setAba(item.id);
+                  setCacambaSubstituidaId('');
                   setRetornoOp(null);
                 }}
               >
@@ -400,6 +402,7 @@ function MovimentacoesConteudo() {
                   value={cacambaId}
                   onChange={(e) => {
                     setCacambaId(e.target.value);
+                    setCacambaSubstituidaId('');
                     setTaraKg(null);
                   }}
                 >

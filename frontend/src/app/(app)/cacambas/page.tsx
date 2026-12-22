@@ -125,10 +125,10 @@ function CacambasConteudo() {
     setTipoRecipiente('ROLL_ON_RETA');
     setPerfilUso('GIRO_SUBCONTRATADA');
     setTaraPadraoKg('2400');
-    setProprietarioId(transportadoras[0] ? String(transportadoras[0].id) : '');
+    setProprietarioId('');
     setOndeInicia('local');
-    setLocalId(locais[0] ? String(locais[0].id) : '');
-    setSubcontratadaId(unidades[0] ? String(unidades[0].id) : '');
+    setLocalId('');
+    setSubcontratadaId('');
     setMaterialPadraoId('');
     setModalAberto(true);
   }
