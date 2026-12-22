@@ -1,5 +1,6 @@
 import { deflateRawSync } from 'node:zlib';
 import { BadRequestException } from '@nestjs/common';
+import { removerUnicodeInvisivel } from '../../common/pipes/sanitizar-unicode.pipe';
 
 export const TETO_LINHAS_EXPORTACAO = 5_000;
 
@@ -9,7 +10,8 @@ export type ValorCelula = string | number | boolean | Date | null | undefined;
 
 export function neutralizarFormula(valor: ValorCelula): string {
   if (valor === null || valor === undefined) return '';
-  const texto = valor instanceof Date ? valor.toISOString() : String(valor);
+  // dado antigo ou importado pode ter controle que o XML proíbe: um só já impede de abrir a planilha
+  const texto = removerUnicodeInvisivel(valor instanceof Date ? valor.toISOString() : String(valor));
   if (PREFIXO_FORMULA.test(texto) || PREFIXO_FORMULA.test(texto.trimStart())) {
     return `'${texto}`;
   }

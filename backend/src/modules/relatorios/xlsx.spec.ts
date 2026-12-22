@@ -22,6 +22,8 @@ describe('geração segura de XLSX (anti Formula Injection)', () => {
     ['\t=1+1', "'\t=1+1"],
     ['\r=1+1', "'\r=1+1"],
     ['  =HYPERLINK("http://evil")', '\'  =HYPERLINK("http://evil")'],
+    ['\u0001\u200B=1+1', "'=1+1"],
+    ['obs\u0000\u000B ok', 'obs ok'],
   ])('neutraliza payload de formula injection: %s', (entrada, esperado) => {
     expect(neutralizarFormula(entrada)).toBe(esperado);
   });
