@@ -150,7 +150,7 @@ export default async function HomePage() {
               Controle de pátio · Balança · {VOCABULARIO.unidadesExternas}
             </span>
             <h1 id="titulo-hero" className="hero-title" style={{ color: '#f8f7f3' }}>
-              Rastreabilidade total das caçambas, do pátio à coleta.
+              Rastreabilidade total, do pátio à coleta.
             </h1>
             <div className="hero-actions">
               <Link href={autenticado ? '/dashboard' : '/login'} className="btn-primary">
