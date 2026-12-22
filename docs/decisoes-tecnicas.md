@@ -21,13 +21,13 @@ Pesos usam `numeric(10,2)`, sem arredondamento de ponto flutuante.
 
 O schema é código TypeScript e cada mudança gera uma migração SQL revisável, guardada em `backend/drizzle/`. Migrações já aplicadas não são editadas. Mudar valores de um enum com dados existentes exige ajuste manual do SQL (a migração `0003` é o exemplo).
 
-## NestJS 12, Node 22.12 ou superior
+## NestJS 12, Node 26.15.1 ou superior
 
-Os pacotes do NestJS 12 são ESM. O aplicativo é compilado para CommonJS com `module` e `moduleResolution` em `nodenext`, e o Node 22.12 em diante carrega pacotes ESM com `require` sem opções adicionais. Por isso a versão mínima do Node está fixada em `engines`.
+Os pacotes do NestJS 12 são ESM. O aplicativo é compilado para CommonJS com `module` e `moduleResolution` em `nodenext`, e o Node 26.15.1 (assim como o 22.12 em diante) carrega pacotes ESM com `require` sem opções adicionais. A versão mínima está fixada em `>=26.15.1` em `engines` por conta das correções de segurança da linha 26.
 
 ## Vitest em vez de Jest
 
-O Jest 30 com `ts-jest` não carrega os pacotes ESM do NestJS 12 no Node 22. O Vitest, com o compilador SWC (que preserva os metadados dos decorators), executa testes que montam módulos do Nest com injeção de dependência.
+O Jest 30 com `ts-jest` não carrega os pacotes ESM do NestJS 12 nessa configuração. O Vitest, com o compilador SWC (que preserva os metadados dos decorators), executa testes que montam módulos do Nest com injeção de dependência.
 
 ## Autenticação
 

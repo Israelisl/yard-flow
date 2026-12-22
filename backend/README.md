@@ -110,7 +110,7 @@ Os pesos são armazenados em `numeric(10,2)` e as regras de integridade mais imp
 
 Os testes usam [Vitest](https://vitest.dev) e ficam ao lado do código, em arquivos `*.spec.ts`. Eles e a pasta `src/test-utils` não entram no build (`tsconfig.build.json`).
 
-O Jest não foi adotado porque não carrega os pacotes do NestJS 12 (ESM) no Node 22. O Vitest executa inclusive testes que montam módulos do Nest com injeção de dependência.
+O Jest não foi adotado porque não carrega os pacotes do NestJS 12 (ESM) nessa configuração. O Vitest executa inclusive testes que montam módulos do Nest com injeção de dependência.
 
 Há dois tipos de teste:
 
