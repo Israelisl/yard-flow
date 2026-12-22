@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   chamarProxyCliente,
+  encerrarSessao,
   formatarDataSomentePtBr,
   formatarKgPtBr,
   hojeEmSaoPaulo,
@@ -92,4 +93,21 @@ describe('lerNumeroPtBr', () => {
   it.each(['', 'abc', '2.40.0', '1,234.5', '10,123', '-5', '1e3'])('recusa %j', (texto) =>
     expect(lerNumeroPtBr(texto)).toBeNull(),
   );
+});
+
+describe('encerrarSessao', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each([
+    ['confirmado', async () => Response.json({ ok: true, revogada: true }), '/login'],
+    ['sem confirmação da API', async () => Response.json({ ok: true, revogada: false }), '/login?motivo=saida-incompleta'],
+    ['recusado', async () => Response.json({}, { status: 403 }), '/login?motivo=saida-incompleta'],
+    ['sem rede', async () => Promise.reject(new TypeError('sem rede')), '/login?motivo=saida-incompleta'],
+  ])('%s leva ao login com o aviso certo', async (_nome, api, destino) => {
+    const assign = vi.fn();
+    vi.stubGlobal('window', { location: { assign } });
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(api));
+    await encerrarSessao();
+    expect(assign).toHaveBeenCalledExactlyOnceWith(destino);
+  });
 });

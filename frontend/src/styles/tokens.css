@@ -883,6 +883,11 @@ h2 {
   background: var(--ok-bg);
 }
 
+.alert-warn {
+  color: var(--warn);
+  background: var(--warn-bg);
+}
+
 .alert-danger {
   color: var(--danger);
   background: var(--danger-bg);

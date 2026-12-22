@@ -7,9 +7,17 @@ import { ThemeToggle } from '@/components/ThemeToggle';
 import { YardFlowLogoHorizontal } from '@/components/YardFlowMarca';
 import { sanitizarRetornoLogin } from '@/lib/proxy-allowlist';
 
+const AVISOS = new Map([
+  [
+    'saida-incompleta',
+    'Você saiu, mas o servidor não confirmou o encerramento da sessão. Se este aparelho não é seu, entre de novo e troque a senha: isso encerra as outras sessões.',
+  ],
+]);
+
 function FormularioLogin() {
   const router = useRouter();
   const params = useSearchParams();
+  const aviso = AVISOS.get(params.get('motivo') ?? '');
   const [codigoEmpresa, setCodigoEmpresa] = useState('');
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
@@ -71,6 +79,11 @@ function FormularioLogin() {
           Entrar no sistema
         </h1>
 
+        {aviso && !erro ? (
+          <div className="alert alert-warn" role="status">
+            {aviso}
+          </div>
+        ) : null}
         {erro ? (
           <div className="alert alert-danger" role="alert">
             {erro}

@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { CanalSuporteFeedback } from '@/components/CanalSuporteFeedback';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { YardFlowLogoHorizontal } from '@/components/YardFlowMarca';
+import { encerrarSessao } from '@/lib/erros-api';
 import type { Usuario } from '@/lib/tipos';
 
 const ITENS_NAV = [
@@ -60,9 +61,7 @@ export function AppShell({ usuario, children }: { usuario: Usuario; children?: R
   async function sair() {
     setMenuAberto(false);
     setSaindo(true);
-    await fetch('/api/sessao/logout', { method: 'POST' }).catch(() => undefined);
-    // navegação completa: router.replace manteria na memória a conversa e os dados deste usuário
-    window.location.assign('/login');
+    await encerrarSessao();
   }
 
   // o menu da conta do AUDITOR só tem Meu perfil e Sair

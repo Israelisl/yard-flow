@@ -1,15 +1,28 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import EsqueciSenhaPage from '../esqueci-senha/page';
 import LoginPage from './page';
 
+const busca = vi.hoisted(() => ({ valor: '' }));
+
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(busca.valor),
 }));
 
 describe('tela de login', () => {
+  afterEach(() => {
+    busca.valor = '';
+  });
+
+  it('avisa quando a saída não foi confirmada e ignora motivo desconhecido', () => {
+    busca.valor = 'motivo=saida-incompleta';
+    expect(renderToStaticMarkup(createElement(LoginPage))).toContain('não confirmou o encerramento da sessão');
+    busca.valor = 'motivo=constructor';
+    expect(renderToStaticMarkup(createElement(LoginPage))).not.toContain('role="status"');
+  });
+
   it('envia por POST se o JavaScript não carregar, para a senha nunca ir para a URL', () => {
     const html = renderToStaticMarkup(createElement(LoginPage));
     expect(html).toContain('name="senha"');
