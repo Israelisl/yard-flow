@@ -54,7 +54,7 @@ Legenda: ✅ real (verificado na `yard-flow-api`) | ⚙️ configurável no setu
 ### Estilo escolhido
 - **Esqueleto:** **Design Suíço + Minimalismo** — grade rígida, alinhamento à esquerda, hierarquia por tamanho e peso, sem sombras decorativas nem glassmorfismo.
 - **Tempero:** **Brutalismo funcional nos dados** — bordas finas de `1px`, superfícies chapadas e fonte monoespaçada com `tabular-nums` para códigos de caçamba (`R001`), pesos (`12.430,00 kg`), divergências (`4,00%`) e números de NF.
-- **Anti-aparência de IA:** zero degradê roxo/azul, zero glow neon, zero emoji como ícone de interface, fundo off-white mineral (`#F5F4F0`) em vez de branco puro estéril.
+- **Anti-aparência genérica:** zero degradê roxo/azul, zero glow neon, zero emoji como ícone de interface, fundo off-white mineral (`#F5F4F0`) em vez de branco puro estéril.
 
 ### Direções avaliadas
 1. **Escolhida — Grafite Quente + Laranja Industrial (Aço & Sinalização):** convenção real de pátio/logística industrial, alto contraste sob luz solar direta, neutros minerais levemente aquecidos.
