@@ -1,17 +1,17 @@
 import { HttpException, HttpStatus, Logger, UnauthorizedException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import type { Database } from '../../db/db.types';
-import { EMPRESA_DEMO_ID, empresas, sessoes, tentativasLogin, usuarios } from '../../db/schema';
+import { EMPRESA_DEMO_ID, empresas, sessoes, usuarios } from '../../db/schema';
 import { TenantDbService } from '../../db/tenant-db.service';
 import type { AuditoriaService } from '../auditoria/auditoria.service';
 import {
   AuthService,
-  chaveTentativaLogin,
   MSG_LOGIN_INVALIDO,
   MSG_SESSAO_INVALIDA,
   resumoLogEmail,
   sanitizarLogTexto,
 } from './auth.service';
+import { chaveTentativaLogin, dispositivoConhecido, renovarDispositivo } from './dispositivo-login';
 import { compararEmTempoConstante, erroDeSenhaNova, hashSenha } from './senha';
 import {
   gerarTokenSessao,
@@ -52,13 +52,11 @@ function criarDbFalso(opcoes: {
             }),
           }),
           where: () => ({
+            then: (resolver: (linhas: unknown[]) => void) =>
+              resolver([...estado.tentativas].filter(([, t]) => t.bloqueadoAte).map(([chave]) => ({ chave }))),
             limit: () => {
               if (tabela === empresas) return Promise.resolve(estado.empresa ? [estado.empresa] : []);
               if (tabela === usuarios) return Promise.resolve(estado.usuario ? [estado.usuario] : []);
-              if (tabela === tentativasLogin) {
-                const reg = estado.tentativas.get(ultimaChaveConsultada);
-                return Promise.resolve(reg ? [reg] : []);
-              }
               return Promise.resolve([]);
             },
           }),
@@ -66,17 +64,26 @@ function criarDbFalso(opcoes: {
       },
     }),
     insert: (tabela: unknown) => ({
-      values: (val: { chaveConta?: string; falhas?: number; bloqueadoAte?: Date | null }) => ({
-        onConflictDoUpdate: () => {
-          if (tabela === tentativasLogin && val.chaveConta) {
-            ultimaChaveConsultada = val.chaveConta;
-            estado.tentativas.set(val.chaveConta, { falhas: val.falhas ?? 1, bloqueadoAte: val.bloqueadoAte ?? null });
-          }
-          return Promise.resolve();
-        },
+      values: (val: { chaveConta?: string }) => ({
+        onConflictDoUpdate: () => ({
+          returning: () => {
+            ultimaChaveConsultada = val.chaveConta ?? 'default';
+            const falhas = (estado.tentativas.get(ultimaChaveConsultada)?.falhas ?? 0) + 1;
+            estado.tentativas.set(ultimaChaveConsultada, { falhas, bloqueadoAte: null });
+            return Promise.resolve([{ falhas }]);
+          },
+        }),
         returning: () => {
           if (tabela === sessoes) return Promise.resolve([{ id: '33333333-3333-4333-8333-333333333333' }]);
           return Promise.resolve([]);
+        },
+      }),
+    }),
+    update: () => ({
+      set: ({ bloqueadoAte }: { bloqueadoAte: Date }) => ({
+        where: () => {
+          estado.tentativas.get(ultimaChaveConsultada)!.bloqueadoAte = bloqueadoAte;
+          return Promise.resolve();
         },
       }),
     }),
@@ -135,6 +142,62 @@ describe('senha e contrato do token de sessão', () => {
   });
 });
 
+describe('comprovante de navegador conhecido', () => {
+  const cofre = 'ab'.repeat(32);
+  const [ana, bia] = ['ana@exemplo.com', 'bia@exemplo.com'].map((e) => chaveTentativaLogin('demo', e));
+
+  it('vale só para a conta que entrou, convive com outras no mesmo navegador e vence', () => {
+    const deAna = renovarDispositivo(undefined, ana, 1_000, cofre)!;
+    const deAmbas = renovarDispositivo(deAna, bia, 2_000, cofre)!;
+    const id = dispositivoConhecido(deAmbas, ana, 3_000, cofre);
+    expect(id).toBeTruthy();
+    expect(dispositivoConhecido(deAmbas, bia, 3_000, cofre)).not.toBe(id);
+    expect(dispositivoConhecido(deAna, bia, 3_000, cofre)).toBeNull();
+    expect(dispositivoConhecido(deAna, ana, 181 * 86_400_000, cofre)).toBeNull();
+
+    expect(renovarDispositivo(deAmbas, ana, 4_000, cofre)!.split('~')).toHaveLength(2);
+  });
+
+  it('recusa comprovante alterado, de outra chave ou lixo, e limita quantos guarda', () => {
+    const valido = renovarDispositivo(undefined, ana, 1_000, cofre)!;
+    const [emitido, id, assinatura] = valido.split('.');
+    for (const ruim of [`${emitido}x.${id}.${assinatura}`, `${emitido}.outro.${assinatura}`, 'a.b', '~~', { a: 1 }]) {
+      expect(dispositivoConhecido(ruim, ana, 2_000, cofre)).toBeNull();
+    }
+    expect(dispositivoConhecido(valido, ana, 2_000, 'cd'.repeat(32))).toBeNull();
+    expect(dispositivoConhecido(valido, ana, 2_000, '')).toBeNull();
+
+    let muitos = '<script>~';
+    for (let i = 0; i < 30; i++) muitos = renovarDispositivo(muitos, `conta-${i}`, 1_000, cofre)!;
+    expect(muitos.split('~')).toHaveLength(20);
+    expect(muitos).not.toContain('<');
+    expect(muitos.length).toBeLessThan(2_000);
+  });
+});
+
+describe('LimitadorFalhasSessaoIp', () => {
+  it('no teto de IPs descarta só o mais antigo, sem zerar os bloqueios vigentes', () => {
+    const limitador = new LimitadorFalhasSessaoIp(1, 60_000);
+    for (let i = 0; i <= LimitadorFalhasSessaoIp.MAXIMO_IPS; i++) limitador.registrarFalha(`ip-${i}`, 1_000);
+    expect(limitador.estaBloqueado('ip-0', 1_001)).toBe(false);
+    expect(limitador.estaBloqueado('ip-1', 1_001)).toBe(true);
+    expect(limitador.estaBloqueado(`ip-${LimitadorFalhasSessaoIp.MAXIMO_IPS}`, 1_001)).toBe(true);
+  });
+});
+
+describe('LimitadorFalhasSessaoIp — sessões conhecidas', () => {
+  it('no teto esquece só a sessão usada há mais tempo', () => {
+    const limitador = new LimitadorFalhasSessaoIp();
+    for (let i = 0; i < LimitadorFalhasSessaoIp.MAXIMO_IPS; i++) limitador.lembrarSessao(`s-${i}`);
+    limitador.lembrarSessao('s-0');
+    limitador.lembrarSessao('nova');
+    expect(limitador.conheceSessao('s-0')).toBe(true);
+    expect(limitador.conheceSessao('s-1')).toBe(false);
+    limitador.esquecerSessao('nova');
+    expect(limitador.conheceSessao('nova')).toBe(false);
+  });
+});
+
 describe('AuthService — hardening, parser sem banco e rate limit de 401 por IP', () => {
   it('recusa token com formato inválido com 401 sem tocar no banco e bloqueia excesso de falhas por IP', async () => {
     const { db, auditoria, estado } = criarDbFalso({});
@@ -185,12 +248,13 @@ describe('AuthService — hardening, parser sem banco e rate limit de 401 por IP
     warnSpy.mockRestore();
   });
 
-  it('bloqueia a conta com 429 após 5 falhas consecutivas mesmo mudando de IP', async () => {
+  it('bloqueia a conta com 429 após 20 falhas somadas de IPs diferentes', async () => {
     const warnSpy = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
-    const { db, auditoria } = criarDbFalso({ usuario: null });
+    const { db, auditoria, estado } = criarDbFalso({ usuario: null });
     const service = new AuthService(db, auditoria);
 
-    for (let i = 1; i <= 5; i++) {
+    estado.tentativas.set(chaveTentativaLogin('demo', 'alvo@exemplo.com'), { falhas: 15, bloqueadoAte: null });
+    for (let i = 16; i <= 20; i++) {
       await expect(service.login('demo', 'alvo@exemplo.com', 'errada-123456', `198.51.100.${i}`)).rejects.toThrow(
         UnauthorizedException,
       );
@@ -198,12 +262,28 @@ describe('AuthService — hardening, parser sem banco e rate limit de 401 por IP
 
     try {
       await service.login('demo', 'alvo@exemplo.com', 'errada-123456', '198.51.100.99');
-      expect.unreachable('Deveria bloquear na 6ª tentativa');
+      expect.unreachable('Deveria bloquear na 21ª tentativa');
     } catch (err) {
       expect(err).toBeInstanceOf(HttpException);
       expect((err as HttpException).getStatus()).toBe(HttpStatus.TOO_MANY_REQUESTS);
     }
     warnSpy.mockRestore();
+  });
+
+  it('barra com 429 a 6ª falha do mesmo IP no minuto, mesmo trocando de conta', async () => {
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const { db, auditoria } = criarDbFalso({ usuario: null });
+    const service = new AuthService(db, auditoria);
+    const status = await Promise.all(
+      Array.from({ length: 7 }, (_, i) =>
+        service.login('demo', `alvo${i}@exemplo.com`, 'errada-123456', '198.51.100.7').then(
+          () => 200,
+          (e: HttpException) => e.getStatus(),
+        ),
+      ),
+    );
+    expect(status).toEqual([401, 401, 401, 401, 401, 429, 429]);
+    vi.restoreAllMocks();
   });
 
   it('hashSenha gera hash válido e diferente da senha original', async () => {

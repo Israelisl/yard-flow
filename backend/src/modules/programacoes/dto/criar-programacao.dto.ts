@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsOptional, IsString, Matches, MaxLength } from 'class-validator';
+import { IsISO8601, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
 import { IdObrigatorio } from '../../../common/decorators/id-obrigatorio.decorator';
 import { aparar } from '../../../common/dto/entrada';
 
@@ -14,6 +14,7 @@ export class CriarProgramacaoDto {
   @ApiProperty({ example: '2026-12-20', description: 'Data prevista da coleta no formato YYYY-MM-DD' })
   @IsString({ message: 'dataPrevista deve ser uma data YYYY-MM-DD' })
   @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'dataPrevista deve estar no formato YYYY-MM-DD' })
+  @IsISO8601({ strict: true }, { message: 'dataPrevista deve ser uma data que existe no calendário' })
   dataPrevista: string;
 
   @ApiPropertyOptional({ maxLength: 1000 })

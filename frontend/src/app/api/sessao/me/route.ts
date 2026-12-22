@@ -20,6 +20,9 @@ export async function GET(req: NextRequest) {
     token,
     ipCliente: extrairIpCliente(req.headers),
   });
+  if (!res.ok && res.status !== 401) {
+    return NextResponse.json(res.erro, { status: res.status, headers: CABECALHOS_PRIVADOS });
+  }
   if (!res.ok) {
     const resposta = NextResponse.json({ message: 'Sessão expirada.' }, { status: 401, headers: CABECALHOS_PRIVADOS });
     resposta.cookies.set(nomeCookie, '', { ...opcoesCookieSessao(), maxAge: 0 });

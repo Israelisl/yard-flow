@@ -26,14 +26,16 @@ PGUSER="${PGUSER:-postgres}"
 TIMESTAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 ARQUIVO_FINAL="${BACKUP_DIR}/base_${TIMESTAMP}.tar.gz.age"
 
-mkdir -p "${BACKUP_DIR}"
 umask 077
+mkdir -p "${BACKUP_DIR}"
 
 echo "[backup] iniciando pg_basebackup autenticado (age) em ${TIMESTAMP}"
 
 docker exec "${POSTGRES_CONTAINER}" \
   pg_basebackup -U "${PGUSER}" -D - -Ft -z -X fetch \
-  | age -r "${BACKUP_AGE_PUBLIC_KEY}" -o "${ARQUIVO_FINAL}"
+  | age -r "${BACKUP_AGE_PUBLIC_KEY}" -o "${ARQUIVO_FINAL}.tmp"
+# falha no meio deixa só o .tmp: um backup parcial nunca aparece com nome de backup pronto
+mv -- "${ARQUIVO_FINAL}.tmp" "${ARQUIVO_FINAL}"
 
 echo "[backup] arquivo criptografado gerado: $(basename "${ARQUIVO_FINAL}")"
 

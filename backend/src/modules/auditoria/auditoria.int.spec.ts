@@ -1,14 +1,17 @@
+import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { executarComRequestId } from '../../common/logging/request-context';
 import { garantirRolesBanco, ROLE_RUNTIME, urlComoRole } from '../../db/roles';
 import * as schema from '../../db/schema';
-import { empresas, locais, usuarios } from '../../db/schema';
+import { EMPRESA_DEMO_ID, empresas, locais, usuarios } from '../../db/schema';
 import { executarComTenant, TenantDbService } from '../../db/tenant-db.service';
 import { criarAppDeTeste } from '../../test-utils/app-teste';
 import { abrirBancoDeTeste } from '../../test-utils/banco-teste';
+import { criarCenario } from '../../test-utils/cenario';
 import { hashSenha } from '../auth/senha';
+import { gerarTokenSessao } from '../auth/sessao-token';
 import { AuditoriaService } from './auditoria.service';
 
 const SENHA_RUNTIME_TESTE = 'runtime_teste_auditoria_2026';
@@ -86,8 +89,7 @@ describe('Auditoria append-only, request_id e proteção contra cache entre empr
 
     // Empresa A só enxerga sua própria auditoria
     const listaA = await executarComTenant(empA.id, () => auditoriaService.listar());
-    expect(listaA).toHaveLength(1);
-    expect(listaA[0].acao).toBe('CONFIG_ALTERADA');
+    expect(listaA).toMatchObject({ total: 1, itens: [{ acao: 'CONFIG_ALTERADA', autor: { nome: 'Admin A' } }] });
 
     // Role de runtime NÃO pode executar UPDATE nem DELETE na tabela auditoria (42501 permission denied)
     const client = await poolRuntime.connect();
@@ -107,6 +109,67 @@ describe('Auditoria append-only, request_id e proteção contra cache entre empr
       await client.query('ROLLBACK');
     } finally {
       client.release();
+    }
+  });
+
+  it('GET /auditoria: só ADMIN e AUDITOR, com filtros, paginação, motorista mascarado e as ações do pátio', async () => {
+    const token = gerarTokenSessao(EMPRESA_DEMO_ID);
+    const c = await criarCenario(banco.db, token);
+    const { app, base } = await criarAppDeTeste(urlRuntime);
+    try {
+      const chamar = async (metodo: string, caminho: string, corpo?: unknown) => {
+        const r = await fetch(`${base}/api${caminho}`, {
+          method: metodo,
+          headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+          body: corpo === undefined ? undefined : JSON.stringify(corpo),
+        });
+        return { status: r.status, corpo: await r.json() };
+      };
+      const cacambaId = c.cacambas.cheia.id;
+      const prog = await chamar('POST', '/programacoes', {
+        cacambaId,
+        compradoraId: c.compradoras.A.id,
+        dataPrevista: '2026-12-30',
+      });
+      expect((await chamar('PATCH', `/programacoes/${prog.corpo.id}/cancelar`)).status).toBe(200);
+      const venda = await chamar('POST', '/movimentacoes/venda-coleta', {
+        cacambaId,
+        materialId: c.materiais.material1.id,
+        pesoBrutoKg: 12410,
+        motorista: 'Carlos Pereira',
+      });
+      const idVenda = venda.corpo.movimentacao.id;
+      expect((await chamar('PATCH', `/movimentacoes/${idVenda}/nf-venda`, { numeroNf: '777' })).status).toBe(200);
+
+      const trilha = await chamar('GET', '/auditoria?limite=2');
+      expect(trilha.corpo.total).toBe(3);
+      expect(trilha.corpo.itens).toMatchObject([
+        { acao: 'NF_VENDA_PREENCHIDA', alvoId: idVenda, estadoNovo: { numeroNf: '777' }, autor: { id: c.usuario.id } },
+        { acao: 'PROGRAMACAO_CANCELADA', estadoNovo: { status: 'CANCELADA' } },
+      ]);
+      const resto = await chamar('GET', '/auditoria?limite=2&deslocamento=2');
+      expect(resto.corpo.itens.map((i: { acao: string }) => i.acao)).toEqual(['PROGRAMACAO_CRIADA']);
+      expect((await chamar('GET', '/auditoria?acao=PROGRAMACAO_CRIADA&de=2020-01-01&ate=2020-01-02')).corpo.total).toBe(
+        0,
+      );
+      expect((await chamar('GET', '/auditoria?limite=9999')).status).toBe(400);
+
+      await executarComTenant(c.empresa.id, () =>
+        auditoriaService.registrar({
+          autorTipo: 'SISTEMA',
+          acao: 'TESTE_MOTIVO',
+          alvoTipo: 'teste',
+          alvoId: '1',
+          motivo: 'Pedido de Carlos Pereira',
+        }),
+      );
+      await banco.db.update(usuarios).set({ perfil: 'AUDITOR' }).where(eq(usuarios.id, c.usuario.id));
+      const doAuditor = await chamar('GET', '/auditoria?acao=TESTE_MOTIVO');
+      expect(doAuditor.corpo.itens[0].motivo).toBe('Texto oculto para este perfil');
+      await banco.db.update(usuarios).set({ perfil: 'CONTROLE' }).where(eq(usuarios.id, c.usuario.id));
+      expect((await chamar('GET', '/auditoria')).status).toBe(403);
+    } finally {
+      await app.close();
     }
   });
 

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { desc, eq } from 'drizzle-orm';
+import { chaveReutilizada, travarChave } from '../../common/idempotencia';
 import { obterRequestIdAtual } from '../../common/logging/request-context';
 import { suporteRegistros } from '../../db/schema';
 import { TenantDbService } from '../../db/tenant-db.service';
@@ -14,8 +15,23 @@ export class SuporteService {
     private readonly auditoria: AuditoriaService,
   ) {}
 
-  async abrirChamado(admin: UsuarioAutenticado, dto: AbrirChamadoDto) {
+  async abrirChamado(admin: UsuarioAutenticado, dto: AbrirChamadoDto, chave?: string) {
     return this.db.emTransacao(async (tx) => {
+      if (chave) {
+        await travarChave(tx, chave);
+        const [anterior] = await tx
+          .select()
+          .from(suporteRegistros)
+          .where(eq(suporteRegistros.chaveIdempotencia, chave));
+        if (anterior) {
+          const mesmoEnvio =
+            anterior.autorUsuarioId === admin.id &&
+            anterior.assunto === dto.assunto &&
+            anterior.mensagem === dto.mensagem;
+          if (!mesmoEnvio) throw chaveReutilizada();
+          return anterior;
+        }
+      }
       const [criado] = await tx
         .insert(suporteRegistros)
         .values({
@@ -27,6 +43,7 @@ export class SuporteService {
           assunto: dto.assunto,
           mensagem: dto.mensagem,
           requestId: obterRequestIdAtual() ?? null,
+          chaveIdempotencia: chave ?? null,
         })
         .returning();
 

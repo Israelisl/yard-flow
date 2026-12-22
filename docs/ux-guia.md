@@ -19,8 +19,8 @@ Documento analítico de UX, identidade visual, tokens e arquitetura de seguranç
 
 | Persona | Papel (`perfil`) | Dispositivo e ambiente | Dor principal | O que a faz confiar no sistema |
 |---|---|---|---|---|
-| **Operador de Pátio** | `CAMPO` | Celular/tablet no pátio aberto (sol forte, luvas, conexão instável) | Registrar saída vazia, retorno de compradora ou movimentação interna rápido sem errar o número da caçamba | Botões grandes (>= 44 px), alto contraste sob sol, lista filtrada só com caçambas válidas |
-| **Operador de Balança** | `BALANCA` | Desktop próximo à balança rodoviária (sessões longas, alta densidade) | Pesagem de retorno/venda, divergência de NF que bloqueia caçamba e preenchimento posterior de NF pendente | Números tabulares monoespaçados, avisos claros sem perder o formulário, atalho rápido para bloqueadas/NF pendente |
+| **Operador de Pátio** | `LOGISTICA` | Celular/tablet no pátio aberto (sol forte, luvas, conexão instável) | Registrar saída vazia, retorno de compradora ou movimentação interna rápido sem errar o número da caçamba | Botões grandes (>= 44 px), alto contraste sob sol, lista filtrada só com caçambas válidas |
+| **Operador de Balança** | `CONTROLE` | Desktop próximo à balança rodoviária (sessões longas, alta densidade) | Pesagem de retorno/venda, divergência de NF que bloqueia caçamba e preenchimento posterior de NF pendente | Números tabulares monoespaçados, avisos claros sem perder o formulário, atalho rápido para bloqueadas/NF pendente |
 | **Gestor / Coordenador** | `ADMIN` | Desktop no escritório e celular em deslocamento | Visão imediata de estoque em subcontratadas, caçambas bloqueadas e desfazer lançamentos errados com auditoria | Painel objetivo sem ruído, trilha imutável de movimentações e confirmação clara em "Desfazer lançamento" |
 
 ### Regra do pico-fim nos fluxos críticos
@@ -33,11 +33,12 @@ Documento analítico de UX, identidade visual, tokens e arquitetura de seguranç
 
 Legenda: ✅ real (verificado na `yard-flow-api`) | ⚙️ configurável no setup | ❌ não faz ainda
 
-- ✅ Login JWT com bloqueio progressivo, troca de senha e controle por perfil (`ADMIN`, `BALANCA`, `CAMPO`)
+- ✅ Login por sessão revogável com bloqueio progressivo, MFA para `ADMIN`, troca de senha e controle por perfil (`ADMIN`, `CONTROLE`, `LOGISTICA`, `AUDITOR`)
 - ✅ Consulta de caçambas com filtros, painel resumo e estoque por subcontratada
 - ✅ Saída vazia, retorno cheia (com cálculo de divergência e bloqueio), correção de NF, venda/coleta, preenchimento de NF da venda, retorno da compradora, troca de fixas (com lista fechada de substituíveis), movimentação interna e estorno ("Desfazer lançamento")
 - ⚙️ Tolerância percentual de divergência de peso (`TOLERANCIA_PESO_PERCENT`) e cadastros iniciais (locais, materiais, subcontratadas, transportadoras, compradoras)
-- ❌ Programação diária de coletas, espelho Google Sheets, exportação Excel e consulta em linguagem natural (próximas entregas planejadas)
+- ✅ Programação diária de coletas, exportação Excel, consulta em linguagem natural e trilha de auditoria (API)
+- ❌ Espelho Google Sheets em produção: a fila existe, mas nada a consome ainda
 
 ---
 
@@ -53,7 +54,7 @@ Legenda: ✅ real (verificado na `yard-flow-api`) | ⚙️ configurável no setu
 ### Estilo escolhido
 - **Esqueleto:** **Design Suíço + Minimalismo** — grade rígida, alinhamento à esquerda, hierarquia por tamanho e peso, sem sombras decorativas nem glassmorfismo.
 - **Tempero:** **Brutalismo funcional nos dados** — bordas finas de `1px`, superfícies chapadas e fonte monoespaçada com `tabular-nums` para códigos de caçamba (`R001`), pesos (`12.430,00 kg`), divergências (`4,00%`) e números de NF.
-- **Anti-aparência de IA:** zero degradê roxo/azul, zero glow neon, zero emoji como ícone de interface, fundo off-white mineral (`#F5F4F0`) em vez de branco puro estéril.
+- **Anti-aparência genérica:** zero degradê roxo/azul, zero glow neon, zero emoji como ícone de interface, fundo off-white mineral (`#F5F4F0`) em vez de branco puro estéril.
 
 ### Direções avaliadas
 1. **Escolhida — Grafite Quente + Laranja Industrial (Aço & Sinalização):** convenção real de pátio/logística industrial, alto contraste sob luz solar direta, neutros minerais levemente aquecidos.
@@ -95,7 +96,7 @@ Todas as razões abaixo foram calculadas por script (exigência mínima WCAG 2.2
 
 ## 6. Segurança como parte da UX e registro de decisões
 
-- **Decisão 0001 (Sessão via BFF + cookie `HttpOnly`):** o login passa por Route Handlers do Next.js (`/api/sessao/*`), gravando o JWT em cookie `HttpOnly`, `SameSite=Lax`, `Path=/` e `Secure` (em produção). O token nunca vai para `localStorage` nem fica acessível a scripts no navegador.
+- **Decisão 0001 (Sessão via BFF + cookie `HttpOnly`):** o login passa por Route Handlers do Next.js (`/api/sessao/*`), gravando o token de sessão em cookie `HttpOnly`, `SameSite=Lax`, `Path=/` e `Secure` (em produção). O token nunca vai para `localStorage` nem fica acessível a scripts no navegador.
 - **Decisão 0002 (Zero segredos em `NEXT_PUBLIC_*`):** a URL interna da API (`API_URL`) existe apenas no servidor Next.js; o cliente só chama `'self'`.
 - **Decisão 0003 (CSP sem `unsafe-eval` em produção):** `default-src 'self'`, `object-src 'none'`, `base-uri 'self'`, `frame-ancestors 'none'`, `form-action 'self'`, além de `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` e `Referrer-Policy: strict-origin-when-cross-origin`.
-- **Decisão 0004 (Microcopy operacional):** na interface, a operação `estorno` da API será apresentada como **"Desfazer lançamento"** (exclusiva para `ADMIN`), com confirmação explícita e justificativa obrigatória.
+- **Decisão 0004 (Microcopy operacional):** na interface, a operação `estorno` da API será apresentada como **"Desfazer lançamento"** (`ADMIN` e `CONTROLE`), com confirmação explícita e justificativa obrigatória.

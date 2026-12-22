@@ -1,9 +1,19 @@
+import type { HttpException } from '@nestjs/common';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { garantirRolesBanco, ROLE_RUNTIME, urlComoRole } from '../db/roles';
 import { auditoria, empresas, usuarios } from '../db/schema';
+import { executarComTenant } from '../db/tenant-db.service';
 import { criarAppDeTeste } from '../test-utils/app-teste';
 import { abrirBancoDeTeste } from '../test-utils/banco-teste';
+import { criarCenario } from '../test-utils/cenario';
+import { criarMovimentacoesService, criarTenantDbDeTeste } from '../test-utils/servicos';
+import { AuditoriaService } from './auditoria/auditoria.service';
 import { hashSenha } from './auth/senha';
+import { CacambasService } from './cacambas/cacambas.service';
+import type { AtualizarCacambaDto, CriarCacambaDto } from './cacambas/dto/cacamba-mutacao.dto';
+import type { AtualizarLocalDto } from './locais/dto/local-mutacao.dto';
+import { LocaisService } from './locais/locais.service';
+import { SubcontratadasService } from './subcontratadas/subcontratadas.service';
 
 const SENHA_RUNTIME_TESTE = 'runtime_teste_crud_2026';
 const SENHA_MANUTENCAO_TESTE = 'manutencao_teste_crud_2026';
@@ -162,7 +172,7 @@ describe('CRUD ADMIN de cadastros e caçambas com auditoria e isolamento (integr
       const local = (await rLocal.json()) as { id: number; funcao: string };
       const rLocal2 = await requisitar(base, tAdmin, 'POST', '/locais', {
         nome: 'Baia Cheias',
-        funcao: 'CHEIAS_VENDA',
+        funcao: 'MISTO',
       });
       expect(rLocal2.status).toBe(201);
       const local2 = (await rLocal2.json()) as { id: number };
@@ -404,7 +414,7 @@ describe('CRUD ADMIN de cadastros e caçambas com auditoria e isolamento (integr
         tipoRecipiente: 'ROLL_ON_RETA',
         perfilUso: 'SOMENTE_FIXA',
         taraPadraoKg: 2500,
-        proprietarioId: transp.id,
+        proprietarioId: transp2.id, // o material é de uma compradora que atende esta transportadora
         localId: localFixas.id,
         materialPadraoId: mat.id,
       });
@@ -553,6 +563,86 @@ describe('CRUD ADMIN de cadastros e caçambas com auditoria e isolamento (integr
       ).toBe(422);
     } finally {
       await app.close();
+    }
+  });
+
+  it('cadastro segue as regras das movimentações: não contorna local, unidade externa, material nem caçamba em uso', async () => {
+    const c = await criarCenario(banco.db);
+    const tenantDb = criarTenantDbDeTeste(banco.db);
+    const auditoriaService = new AuditoriaService(tenantDb);
+    const servicoCacambas = new CacambasService(tenantDb, auditoriaService);
+    const servicoLocais = new LocaisService(tenantDb, auditoriaService);
+    const servicoUnidades = new SubcontratadasService(tenantDb, auditoriaService);
+    const naEmpresa = <T>(fn: () => Promise<T>) => executarComTenant(c.empresa.id, fn);
+    const codigo = (fn: () => Promise<unknown>) =>
+      naEmpresa(fn).then(
+        () => 'ACEITO',
+        (e: HttpException) => (e.getResponse() as { codigo: string }).codigo,
+      );
+    let n = 0;
+    const criar = (mudancas: Partial<CriarCacambaDto>) =>
+      codigo(() =>
+        servicoCacambas.criar(
+          {
+            numero: `N${++n}`,
+            tipoRecipiente: 'POLI_ECOLOGICA',
+            perfilUso: 'GIRO_SUBCONTRATADA',
+            taraPadraoKg: 900,
+            proprietarioId: c.transportadoras.A.id,
+            ...mudancas,
+          },
+          c.usuario.id,
+        ),
+      );
+    const { vazias, fixas, cheias, misto, fora } = c.locais;
+    const { material1, material3, materialRollOn, materialInativo } = c.materiais;
+
+    expect(await criar({ localId: misto.id })).toBe('ACEITO');
+    expect(await criar({ localId: cheias.id })).toBe('LOCAL_INADEQUADO');
+    expect(await criar({ localId: fora.id })).toBe('LOCAL_INADEQUADO');
+    expect(await criar({ localId: fixas.id })).toBe('MATERIAL_OBRIGATORIO');
+    expect(await criar({ localId: fixas.id, materialPadraoId: materialInativo.id })).toBe('MATERIAL_INATIVO');
+    expect(await criar({ localId: fixas.id, materialPadraoId: material3.id })).toBe('MATERIAL_DE_OUTRO_PROPRIETARIO');
+    expect(await criar({ localId: fixas.id, materialPadraoId: materialRollOn.id })).toBe('MATERIAL_SO_ROLL_ON');
+    expect(await criar({ localId: fixas.id, materialPadraoId: material1.id })).toBe('ACEITO');
+    expect(await criar({ subcontratadaId: c.subcontratadas.inativa.id })).toBe('SUBCONTRATADA_INATIVA');
+    expect(await criar({ subcontratadaId: c.subcontratadas.sub1.id, perfilUso: 'SOMENTE_FIXA' })).toBe(
+      'CACAMBA_SOMENTE_FIXA',
+    );
+
+    const editar = (id: number, dto: AtualizarCacambaDto) =>
+      codigo(() => servicoCacambas.atualizar(id, dto, c.usuario.id));
+    const { r1, cheia, naSub } = c.cacambas;
+    expect(await editar(cheia.id, { proprietarioId: c.transportadoras.B.id })).toBe('CACAMBA_EM_USO');
+    expect(await editar(naSub.id, { perfilUso: 'SOMENTE_FIXA' })).toBe('CACAMBA_EM_USO');
+    // o formulário reenvia todos os campos: valor igual ao atual não é mudança
+    expect(await editar(cheia.id, { tipoRecipiente: cheia.tipoRecipiente, taraPadraoKg: 2500 })).toBe('ACEITO');
+    expect(await editar(r1.id, { tipoRecipiente: 'POLI_ECOLOGICA' })).toBe('ACEITO');
+
+    const local = (id: number, dto: AtualizarLocalDto) => codigo(() => servicoLocais.atualizar(id, dto, c.usuario.id));
+    expect(await local(vazias.id, { ativo: false })).toBe('LOCAL_EM_USO');
+    expect(await local(vazias.id, { funcao: 'CHEIAS_VENDA' })).toBe('LOCAL_EM_USO');
+    expect(await local(vazias.id, { funcao: 'MISTO', ativo: true })).toBe('ACEITO');
+    const unidade = (id: number) => codigo(() => servicoUnidades.atualizar(id, { ativo: false }, c.usuario.id));
+    expect(await unidade(c.subcontratadas.sub1.id)).toBe('UNIDADE_EXTERNA_EM_USO');
+    expect(await unidade(c.subcontratadas.sub2.id)).toBe('ACEITO');
+
+    // corrida: o local é desativado enquanto a movimentação para ele está em andamento
+    const conexao = await banco.pool.connect();
+    try {
+      await conexao.query('BEGIN');
+      await conexao.query('UPDATE locais SET ativo = false WHERE id = $1', [cheias.id]);
+      const mover = codigo(() =>
+        criarMovimentacoesService(banco.db).registrarMovimentacaoInterna(
+          { cacambaId: cheia.id, localDestinoId: cheias.id },
+          c.usuario.id,
+        ),
+      );
+      await new Promise((r) => setTimeout(r, 300));
+      await conexao.query('COMMIT');
+      expect(await mover).toBe('LOCAL_INATIVO');
+    } finally {
+      conexao.release();
     }
   });
 });

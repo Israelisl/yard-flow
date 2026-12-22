@@ -1,0 +1,1 @@
+ALTER TABLE "motorista_pseudonimos" ADD COLUMN "apelidos" text[] DEFAULT '{}'::text[] NOT NULL;

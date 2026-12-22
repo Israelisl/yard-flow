@@ -14,7 +14,7 @@ import type { UsuarioAutenticado } from '../auth/auth.types';
 import { CacambasService } from './cacambas.service';
 import { AtualizarCacambaDto, CriarCacambaDto } from './dto/cacamba-mutacao.dto';
 import { CacambaResponseDto } from './dto/cacamba-response.dto';
-import { ListarCacambasQuery } from './dto/listar-cacambas.query';
+import { ListarCacambasPaginadasQuery } from './dto/listar-cacambas.query';
 
 @ApiTags('cacambas')
 @Controller('cacambas')
@@ -24,8 +24,8 @@ export class CacambasController {
   @Get()
   @ApiOperation({ summary: 'Lista as caçambas com local, material e proprietário, com filtros opcionais' })
   @ApiOkResponse({ type: CacambaResponseDto, isArray: true })
-  listar(@Query() query: ListarCacambasQuery) {
-    return this.service.listar(query);
+  listar(@Query() { limite, deslocamento, ...filtro }: ListarCacambasPaginadasQuery) {
+    return this.service.listar(filtro, limite, deslocamento);
   }
 
   @Get(':id')

@@ -1,7 +1,7 @@
 import { ConflictException, HttpException, NotFoundException } from '@nestjs/common';
 import { count, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { cacambas, movimentacoes } from '../../db/schema';
+import { cacambas, locais, movimentacoes, programacoesColeta, subcontratadas } from '../../db/schema';
 import { abrirBancoDeTeste } from '../../test-utils/banco-teste';
 import { Cenario, criarCenario } from '../../test-utils/cenario';
 import { criarMovimentacoesService } from '../../test-utils/servicos';
@@ -87,6 +87,55 @@ describe('MovimentacoesService — estorno de movimentação (banco de testes)',
     expect(await totalMovimentacoes()).toBe(2);
     const historico = await service.listar({ cacambaId: c.cacambas.r1.id });
     expect(historico.map((m) => m.tipoOperacao)).toEqual(['ESTORNO', 'SAIDA_VAZIA']);
+  });
+
+  it('recusa devolver a caçamba a local que foi desativado ou mudou de função depois do lançamento', async () => {
+    const saida = await service.registrarSaidaVazia(
+      {
+        cacambaId: c.cacambas.r1.id,
+        subcontratadaId: c.subcontratadas.sub1.id,
+        materialId: c.materiais.material1.id,
+      },
+      c.usuario.id,
+    );
+    const estornar = () =>
+      service.estornarMovimentacao(saida.movimentacao.id, { justificativa: 'Lançada por engano' }, c.usuario.id);
+    const mudarLocal = (dados: Partial<typeof locais.$inferInsert>) =>
+      banco.db.update(locais).set(dados).where(eq(locais.id, c.locais.vazias.id));
+
+    await mudarLocal({ ativo: false });
+    await esperarErro(estornar(), ConflictException, 'ESTORNO_DESTINO_INDISPONIVEL');
+    await mudarLocal({ ativo: true, funcao: 'CHEIAS_VENDA' });
+    await esperarErro(estornar(), ConflictException, 'ESTORNO_DESTINO_INDISPONIVEL');
+    expect(await totalMovimentacoes()).toBe(1);
+
+    await mudarLocal({ funcao: 'VAZIAS_GIRO' });
+    expect((await estornar()).cacamba.statusCarga).toBe('VAZIA');
+  });
+
+  it('recusa devolver a caçamba a unidade externa que foi desativada', async () => {
+    const enviada = {
+      cacambaId: c.cacambas.r1.id,
+      subcontratadaId: c.subcontratadas.sub1.id,
+      materialId: c.materiais.material1.id,
+    };
+    await service.registrarSaidaVazia(enviada, c.usuario.id);
+    const retorno = await service.registrarRetornoCheia(
+      {
+        cacambaId: enviada.cacambaId,
+        pesoBrutoKg: 12400,
+        numeroNf: 'NF-101',
+        pesoNfKg: 10000,
+        localDestinoId: c.locais.cheias.id,
+      },
+      c.usuario.id,
+    );
+    await banco.db.update(subcontratadas).set({ ativo: false }).where(eq(subcontratadas.id, enviada.subcontratadaId));
+    await esperarErro(
+      service.estornarMovimentacao(retorno.movimentacao.id, { justificativa: 'Lançada por engano' }, c.usuario.id),
+      ConflictException,
+      'ESTORNO_DESTINO_INDISPONIVEL',
+    );
   });
 
   it('recusa estornar movimentação que não é a última válida, mas permite após estornar a mais recente', async () => {
@@ -258,6 +307,87 @@ describe('MovimentacoesService — estorno de movimentação (banco de testes)',
       expect(falhas[0].reason).toBeInstanceOf(ConflictException);
       expect((falhas[0].reason as HttpException).getResponse()).toMatchObject({ codigo: 'MOVIMENTACAO_JA_ESTORNADA' });
       expect(await totalMovimentacoes()).toBe(4);
+    });
+  });
+
+  describe('efeitos do estorno fora da caçamba', () => {
+    const agendar = async () =>
+      (
+        await banco.db
+          .insert(programacoesColeta)
+          .values({
+            tenantId: c.usuario.tenantId,
+            dataPrevista: '2026-12-20',
+            cacambaId: c.cacambas.cheia.id,
+            compradoraId: c.compradoras.A.id,
+            criadoPorId: c.usuario.id,
+          })
+          .returning()
+      )[0].id;
+    const lerProgramacao = async (id: number) =>
+      (await banco.db.select().from(programacoesColeta).where(eq(programacoesColeta.id, id)))[0];
+    const vender = (dataHora?: string) =>
+      service.registrarVendaColeta(
+        {
+          cacambaId: c.cacambas.cheia.id,
+          materialId: c.materiais.material1.id,
+          pesoBrutoKg: 12410,
+          dataHora,
+        },
+        c.usuario.id,
+      );
+
+    it('estornar a venda reabre a coleta que ela tinha concluído', async () => {
+      const id = await agendar();
+      const venda = await vender();
+      expect(await lerProgramacao(id)).toMatchObject({ status: 'CONCLUIDA' });
+
+      await service.estornarMovimentacao(venda.movimentacao.id, { justificativa: 'Venda errada' }, c.usuario.id);
+      expect(await lerProgramacao(id)).toMatchObject({ status: 'AGENDADA', concluidaPorMovimentacaoId: null });
+    });
+
+    it('estornar o retorno cancela a coleta agendada, pois a caçamba deixou de estar cheia', async () => {
+      await service.registrarSaidaVazia(
+        {
+          cacambaId: c.cacambas.r1.id,
+          subcontratadaId: c.subcontratadas.sub1.id,
+          materialId: c.materiais.material1.id,
+        },
+        c.usuario.id,
+      );
+      const retorno = await service.registrarRetornoCheia(
+        {
+          cacambaId: c.cacambas.r1.id,
+          pesoBrutoKg: 12400,
+          numeroNf: 'NF-1',
+          pesoNfKg: 10000,
+          localDestinoId: c.locais.cheias.id,
+        },
+        c.usuario.id,
+      );
+      const id = await agendar();
+      await banco.db
+        .update(programacoesColeta)
+        .set({ cacambaId: c.cacambas.r1.id })
+        .where(eq(programacoesColeta.id, id));
+
+      await service.estornarMovimentacao(retorno.movimentacao.id, { justificativa: 'Retorno errado' }, c.usuario.id);
+      expect(await lerProgramacao(id)).toMatchObject({ status: 'CANCELADA' });
+    });
+
+    it('venda estornada não recebe NF e pode ser relançada com o horário real', async () => {
+      const horarioReal = new Date(Date.now() - 6 * 60 * 60_000).toISOString();
+      const venda = await vender();
+      await service.estornarMovimentacao(venda.movimentacao.id, { justificativa: 'Horário errado' }, c.usuario.id);
+
+      await esperarErro(
+        service.preencherNfVenda(venda.movimentacao.id, { numeroNf: 'NF-9' }, c.usuario.id),
+        ConflictException,
+        'MOVIMENTACAO_JA_ESTORNADA',
+      );
+
+      const relancada = await vender(horarioReal);
+      expect(new Date(relancada.movimentacao.dataHora).toISOString()).toBe(horarioReal);
     });
   });
 });

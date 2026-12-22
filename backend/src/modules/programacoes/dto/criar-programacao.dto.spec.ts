@@ -12,7 +12,7 @@ describe('CriarProgramacaoDto', () => {
     expect(r.dto).toMatchObject({ ...minimo, observacao: 'Retirar pela manhã' });
   });
 
-  it.each(['20/12/2026', '2026-12-20T10:00:00Z', 'amanha', ''])(
+  it.each(['20/12/2026', '2026-12-20T10:00:00Z', 'amanha', '', '2026-02-31', '2026-13-01'])(
     'recusa dataPrevista inválida: %s',
     async (dataPrevista) => {
       const { erros } = await validar({ ...minimo, dataPrevista });

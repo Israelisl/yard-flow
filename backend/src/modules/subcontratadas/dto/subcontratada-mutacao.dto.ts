@@ -1,5 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsBoolean, IsIn, IsOptional } from 'class-validator';
+import { IsBoolean, IsIn } from 'class-validator';
+import { Omitivel } from '../../../common/decorators/omitivel.decorator';
 import { NomeDeCadastro } from '../../../common/cadastro/nome';
 import { TIPOS_PARCEIRO } from './listar-subcontratadas.query';
 
@@ -8,7 +9,7 @@ export class CriarSubcontratadaDto {
   nome!: string;
 
   @ApiPropertyOptional({ enum: TIPOS_PARCEIRO, default: 'UNIDADE_EXTERNA' })
-  @IsOptional()
+  @Omitivel()
   @IsIn(TIPOS_PARCEIRO, { message: 'tipoParceiro inválido' })
   tipoParceiro?: (typeof TIPOS_PARCEIRO)[number];
 }
@@ -18,12 +19,12 @@ export class AtualizarSubcontratadaDto {
   nome?: string;
 
   @ApiPropertyOptional({ enum: TIPOS_PARCEIRO })
-  @IsOptional()
+  @Omitivel()
   @IsIn(TIPOS_PARCEIRO, { message: 'tipoParceiro inválido' })
   tipoParceiro?: (typeof TIPOS_PARCEIRO)[number];
 
   @ApiPropertyOptional({ description: 'Ativa ou desativa a unidade externa' })
-  @IsOptional()
+  @Omitivel()
   @IsBoolean({ message: 'ativo deve ser true ou false' })
   ativo?: boolean;
 }

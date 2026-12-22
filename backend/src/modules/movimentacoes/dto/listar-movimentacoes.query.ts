@@ -1,6 +1,7 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, OmitType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsIn, IsInt, IsOptional, Max, Min } from 'class-validator';
+import { IsIn, IsInt, IsISO8601, IsOptional, Matches, Max, Min } from 'class-validator';
+import { INT4_MAX } from '../../../common/dto/id-param.dto';
 import { IdOpcional } from '../../../common/decorators/id-opcional.decorator';
 import { tipoOperacaoEnum } from '../../../db/schema';
 
@@ -32,5 +33,22 @@ export class ListarMovimentacoesQuery {
   @Type(() => Number)
   @IsInt({ message: 'deslocamento deve ser um número inteiro' })
   @Min(0, { message: 'deslocamento não pode ser negativo' })
+  @Max(INT4_MAX, { message: 'deslocamento fora do intervalo permitido' })
   deslocamento?: number;
+}
+
+/** Exportação: sem paginação e com período obrigatório, em dias do calendário de São Paulo. */
+export class ExportarMovimentacoesQuery extends OmitType(ListarMovimentacoesQuery, [
+  'limite',
+  'deslocamento',
+] as const) {
+  @ApiProperty({ example: '2026-12-01', description: 'Primeiro dia do período (YYYY-MM-DD)' })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'de deve estar no formato YYYY-MM-DD' })
+  @IsISO8601({ strict: true }, { message: 'de deve ser uma data que existe no calendário' })
+  de: string;
+
+  @ApiProperty({ example: '2026-12-31', description: 'Último dia do período, incluído (YYYY-MM-DD)' })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'ate deve estar no formato YYYY-MM-DD' })
+  @IsISO8601({ strict: true }, { message: 'ate deve ser uma data que existe no calendário' })
+  ate: string;
 }

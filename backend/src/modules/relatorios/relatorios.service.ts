@@ -1,12 +1,14 @@
 import { Injectable, UnprocessableEntityException } from '@nestjs/common';
+import { erroNegocio } from '../../common/cadastro/erro-negocio';
 import { configuracoesEmpresa } from '../../db/schema';
 import { TenantDbService } from '../../db/tenant-db.service';
+import { AuditoriaService } from '../auditoria/auditoria.service';
 import type { UsuarioAutenticado } from '../auth/auth.types';
 import { CacambasService } from '../cacambas/cacambas.service';
 import { ListarCacambasQuery } from '../cacambas/dto/listar-cacambas.query';
 import { MotoristaMascaraService } from '../configuracoes/motorista-mascara.service';
 import { DashboardService } from '../dashboard/dashboard.service';
-import { ListarMovimentacoesQuery } from '../movimentacoes/dto/listar-movimentacoes.query';
+import type { ExportarMovimentacoesQuery } from '../movimentacoes/dto/listar-movimentacoes.query';
 import { MovimentacoesService } from '../movimentacoes/movimentacoes.service';
 import { gerarXlsxEmMemoria, type ValorCelula } from './xlsx';
 
@@ -18,7 +20,21 @@ export class RelatoriosService {
     private readonly dashboardService: DashboardService,
     private readonly movimentacoesService: MovimentacoesService,
     private readonly motoristaMascara: MotoristaMascaraService,
+    private readonly auditoria: AuditoriaService,
   ) {}
+
+  /** Saída de dados em massa deixa rastro: sem o registro, a planilha não é entregue. */
+  private async auditarExportacao(usuario: UsuarioAutenticado, relatorio: string, filtros: object, linhas: number) {
+    await this.auditoria.registrar({
+      tenantId: usuario.tenantId,
+      autorUsuarioId: usuario.id,
+      autorTipo: 'USUARIO',
+      acao: 'RELATORIO_EXPORTADO',
+      alvoTipo: 'relatorios',
+      alvoId: relatorio,
+      estadoNovo: { linhas, filtros },
+    });
+  }
 
   private async obterLimiteLinhas(tenantId: string): Promise<number> {
     const [cfg] = await this.db.emTransacao(
@@ -38,10 +54,9 @@ export class RelatoriosService {
   }
 
   async exportarCacambas(filtro: ListarCacambasQuery, usuario: UsuarioAutenticado): Promise<Buffer> {
-    const [lista, limite] = await Promise.all([
-      this.cacambasService.listar(filtro),
-      this.obterLimiteLinhas(usuario.tenantId),
-    ]);
+    const limite = await this.obterLimiteLinhas(usuario.tenantId);
+    // uma linha a mais revela o excesso: sem ela a planilha sairia cortada sem aviso
+    const lista = await this.cacambasService.listar(filtro, limite + 1);
     this.verificarTetoLinhas(lista.length, limite);
 
     const linhas = lista.map((c) => [
@@ -53,12 +68,14 @@ export class RelatoriosService {
       c.local?.nome ?? '',
       c.subcontratada?.nome ?? '',
       c.materialAtual?.nome ?? '',
-      c.taraPadraoKg,
+      Number(c.taraPadraoKg),
     ]);
+    await this.auditarExportacao(usuario, 'cacambas', filtro, linhas.length);
     return gerarXlsxEmMemoria(
       'Cacambas',
       ['Número', 'Tipo', 'Perfil', 'Situação', 'Bloqueada', 'Local', 'Subcontratada', 'Material', 'Tara (kg)'],
       linhas,
+      limite,
     );
   }
 
@@ -75,18 +92,21 @@ export class RelatoriosService {
     }
     this.verificarTetoLinhas(linhas.length, limite);
 
+    await this.auditarExportacao(usuario, 'estoque-subcontratadas', { proprietarioId }, linhas.length);
     return gerarXlsxEmMemoria(
       'Estoque Subcontratadas',
       ['Subcontratada', 'Material', 'Quantidade', 'Caçambas'],
       linhas,
+      limite,
     );
   }
 
-  async exportarMovimentacoes(filtro: ListarMovimentacoesQuery, usuario: UsuarioAutenticado): Promise<Buffer> {
-    const [listaBruta, limite] = await Promise.all([
-      this.movimentacoesService.listar(filtro),
-      this.obterLimiteLinhas(usuario.tenantId),
-    ]);
+  async exportarMovimentacoes(filtro: ExportarMovimentacoesQuery, usuario: UsuarioAutenticado): Promise<Buffer> {
+    if (filtro.de > filtro.ate) {
+      throw erroNegocio(422, 'PERIODO_INVALIDO', 'A data inicial não pode ser posterior à data final.');
+    }
+    const limite = await this.obterLimiteLinhas(usuario.tenantId);
+    const listaBruta = await this.movimentacoesService.listar({ ...filtro, limite: limite + 1 });
     this.verificarTetoLinhas(listaBruta.length, limite);
 
     const lista = await this.motoristaMascara.aplicarEmRegistros(usuario, listaBruta);
@@ -98,15 +118,16 @@ export class RelatoriosService {
       m.localDestino?.nome ?? '',
       m.subcontratada?.nome ?? '',
       m.material?.nome ?? '',
-      m.taraKg,
-      m.pesoBrutoKg ?? '',
-      m.pesoLiquidoKg ?? '',
+      Number(m.taraKg),
+      m.pesoBrutoKg === null ? null : Number(m.pesoBrutoKg),
+      m.pesoLiquidoKg === null ? null : Number(m.pesoLiquidoKg),
       m.numeroNf ?? '',
       m.usuario.nome,
       m.motorista ?? '',
       m.justificativa ?? '',
       m.observacao ?? '',
     ]);
+    await this.auditarExportacao(usuario, 'movimentacoes', filtro, linhas.length);
     return gerarXlsxEmMemoria(
       'Movimentacoes',
       [
@@ -127,6 +148,7 @@ export class RelatoriosService {
         'Observação',
       ],
       linhas,
+      limite,
     );
   }
 }

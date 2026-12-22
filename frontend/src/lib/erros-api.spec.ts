@@ -1,7 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  chamarProxyCliente,
   formatarDataSomentePtBr,
   formatarKgPtBr,
+  hojeEmSaoPaulo,
   rotuloFuncaoLocal,
   rotuloPerfilUso,
   rotuloStatusCarga,
@@ -10,7 +12,39 @@ import {
   rotuloTipoRecipiente,
 } from './erros-api';
 
+describe('envio de lançamentos', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('repete a mesma chave enquanto não há resposta e troca depois de confirmado', async () => {
+    const chaves: (string | undefined)[] = [];
+    const respostas = [new TypeError('sem rede'), 503, 201, 201];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(async (_url: string, init: { headers: Record<string, string> }) => {
+        chaves.push(init.headers['idempotency-key']);
+        const r = respostas.shift();
+        if (r instanceof Error) throw r;
+        return Response.json({}, { status: r as number });
+      }),
+    );
+    const enviar = () => chamarProxyCliente('/movimentacoes/saida-vazia', { metodo: 'POST', corpo: { cacambaId: 1 } });
+    for (let i = 0; i < 4; i++) await enviar();
+    expect(chaves[0]).toMatch(/^[\w-]{8,64}$/);
+    expect(chaves.slice(1, 3)).toEqual([chaves[0], chaves[0]]);
+    expect(chaves[3]).not.toBe(chaves[0]);
+
+    respostas.push(200);
+    await chamarProxyCliente('/auth/reautenticar', { metodo: 'POST', corpo: { senha: 'x' } });
+    expect(chaves[4]).toBeUndefined();
+  });
+});
+
 describe('erros-api helpers de formatação', () => {
+  it('usa o dia de São Paulo, não o de UTC', () => {
+    expect(hojeEmSaoPaulo(new Date('2026-12-22T01:30:00Z'))).toBe('2026-12-21');
+    expect(hojeEmSaoPaulo(new Date('2026-12-22T12:00:00Z'))).toBe('2026-12-22');
+  });
+
   it('formata datas ISO YYYY-MM-DD para pt-BR sem deslocamento de fuso', () => {
     expect(formatarDataSomentePtBr('2026-12-21')).toBe('21/12/2026');
     expect(formatarDataSomentePtBr('2026-01-05T00:00:00Z')).toBe('05/01/2026');

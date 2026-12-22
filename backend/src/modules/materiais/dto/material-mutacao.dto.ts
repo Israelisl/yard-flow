@@ -1,5 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsBoolean, IsInt, IsOptional, Max, Min, ValidateIf } from 'class-validator';
+import { Omitivel } from '../../../common/decorators/omitivel.decorator';
 import { NomeDeCadastro } from '../../../common/cadastro/nome';
 import { IdObrigatorio } from '../../../common/decorators/id-obrigatorio.decorator';
 import { IdOpcionalNoCorpo } from '../../../common/decorators/id-opcional-no-corpo.decorator';
@@ -13,7 +14,7 @@ export class CriarMaterialDto {
   compradoraId!: number;
 
   @ApiPropertyOptional({ description: 'Permite uso em caçambas poliguindaste', default: true })
-  @IsOptional()
+  @Omitivel()
   @IsBoolean({ message: 'permitePoli deve ser true ou false' })
   permitePoli?: boolean;
 
@@ -30,11 +31,12 @@ export class AtualizarMaterialDto {
   @NomeDeCadastro('Novo nome do material', true)
   nome?: string;
 
+  @Omitivel()
   @IdOpcionalNoCorpo('Novo id da compradora vinculada')
   compradoraId?: number;
 
   @ApiPropertyOptional({ description: 'Permite uso em caçambas poliguindaste' })
-  @IsOptional()
+  @Omitivel()
   @IsBoolean({ message: 'permitePoli deve ser true ou false' })
   permitePoli?: boolean;
 
@@ -47,7 +49,7 @@ export class AtualizarMaterialDto {
   materialNaColetaId?: number | null;
 
   @ApiPropertyOptional({ description: 'Ativa ou desativa o material' })
-  @IsOptional()
+  @Omitivel()
   @IsBoolean({ message: 'ativo deve ser true ou false' })
   ativo?: boolean;
 }

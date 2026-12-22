@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
+import { chamarProxyCliente } from '@/lib/erros-api';
 import type { PerfilUsuario } from '@/lib/tipos';
 
 export function CanalSuporteFeedback({ perfil }: { perfil: PerfilUsuario }) {
@@ -27,29 +28,19 @@ export function CanalSuporteFeedback({ perfil }: { perfil: PerfilUsuario }) {
     setErro(null);
     setSucesso(null);
     setEnviando(true);
-    try {
-      const rota = ehAdmin ? '/api/proxy/suporte/chamados' : '/api/proxy/suporte/feedback';
-      const corpo = ehAdmin ? { assunto, mensagem, prioridade } : { assunto, mensagem };
-      const res = await fetch(rota, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(corpo),
-      });
-      if (!res.ok) {
-        const dados = (await res.json().catch(() => null)) as { message?: string | string[] } | null;
-        const msg = Array.isArray(dados?.message) ? dados.message.join(' ') : dados?.message;
-        setErro(msg || 'Não foi possível enviar o registro agora.');
-        return;
-      }
-      setAssunto('');
-      setMensagem('');
-      setPrioridade('NORMAL');
-      setSucesso(ehAdmin ? 'Chamado registrado para o suporte técnico.' : 'Feedback enviado. Obrigado!');
-    } catch {
-      setErro('Falha de conexão ao enviar.');
-    } finally {
-      setEnviando(false);
+    const res = await chamarProxyCliente(ehAdmin ? '/suporte/chamados' : '/suporte/feedback', {
+      metodo: 'POST',
+      corpo: ehAdmin ? { assunto, mensagem, prioridade } : { assunto, mensagem },
+    });
+    setEnviando(false);
+    if (!res.ok) {
+      setErro(res.mensagem);
+      return;
     }
+    setAssunto('');
+    setMensagem('');
+    setPrioridade('NORMAL');
+    setSucesso(ehAdmin ? 'Chamado registrado para o suporte técnico.' : 'Feedback enviado. Obrigado!');
   }
 
   return (

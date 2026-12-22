@@ -1,18 +1,20 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { and, count, eq, isNull } from 'drizzle-orm';
+import { and, count, eq, isNull, sql } from 'drizzle-orm';
 import { empresas, sessoes, usuarios } from '../../db/schema';
-import { TenantDbService } from '../../db/tenant-db.service';
+import { TenantDbService, type Transacao } from '../../db/tenant-db.service';
 import { AuditoriaService } from '../auditoria/auditoria.service';
 import { exigirReautenticacaoRecente } from '../auth/auth.service';
 import type { UsuarioAutenticado } from '../auth/auth.types';
 import { gerarSenhaTemporaria, VALIDADE_SENHA_TEMPORARIA_MS } from '../auth/mfa-totp';
 import { hashSenha } from '../auth/senha';
+import type { AtualizarUsuarioDto } from './dto/atualizar-usuario.dto';
 import type { CriarUsuarioDto } from './dto/criar-usuario.dto';
 
 @Injectable()
@@ -40,6 +42,9 @@ export class UsuariosService {
   }
 
   async criarPeloAdmin(admin: UsuarioAutenticado, dto: CriarUsuarioDto) {
+    // sessão furtada não cria uma conta que sobreviva ao encerramento dela
+    exigirReautenticacaoRecente(admin);
+
     // Defesa em profundidade além do DTO: nenhum endpoint da empresa cria ADMIN (D14)
     if ((dto.perfil as string) === 'ADMIN') {
       throw new ForbiddenException({
@@ -48,28 +53,13 @@ export class UsuariosService {
       });
     }
 
-    const [empresa] = await this.db.semContextoGlobal((g) =>
-      g
-        .select({ limiteUsuarios: empresas.limiteUsuarios })
-        .from(empresas)
-        .where(eq(empresas.id, admin.tenantId))
-        .limit(1),
-    );
-    const limite = empresa?.limiteUsuarios ?? 25;
-
     const emailNorm = dto.email.trim().toLowerCase();
     const senhaTemporaria = gerarSenhaTemporaria();
     const senhaHash = await hashSenha(senhaTemporaria);
     const senhaTemporariaExpiraEm = new Date(Date.now() + VALIDADE_SENHA_TEMPORARIA_MS);
 
     const criado = await this.db.emTransacao(async (tx) => {
-      const [{ total }] = await tx.select({ total: count() }).from(usuarios);
-      if (total >= limite) {
-        throw new UnprocessableEntityException({
-          message: `Limite de ${limite} usuários da empresa atingido.`,
-          codigo: 'LIMITE_USUARIOS_ATINGIDO',
-        });
-      }
+      await this.exigirVagaDeUsuario(tx, admin.tenantId);
 
       const [existente] = await tx
         .select({ id: usuarios.id })
@@ -135,16 +125,7 @@ export class UsuariosService {
     const senhaTemporariaExpiraEm = new Date(Date.now() + VALIDADE_SENHA_TEMPORARIA_MS);
 
     await this.db.emTransacao(async (tx) => {
-      const [alvo] = await tx.select().from(usuarios).where(eq(usuarios.id, alvoId)).limit(1);
-      if (!alvo) {
-        throw new NotFoundException('Usuário não encontrado.');
-      }
-      if (alvo.perfil === 'ADMIN') {
-        throw new ForbiddenException({
-          message: 'Redefinição de administrador deve seguir o procedimento formal do dono da plataforma.',
-          codigo: 'RESET_ADMIN_BLOQUEADO',
-        });
-      }
+      const alvo = await this.travarAlvoNaoAdmin(tx, alvoId);
 
       await tx
         .update(usuarios)
@@ -155,11 +136,7 @@ export class UsuariosService {
         })
         .where(eq(usuarios.id, alvo.id));
 
-      // Revoga todas as sessões abertas do usuário resetado (D6)
-      await tx
-        .update(sessoes)
-        .set({ revogadaEm: new Date() })
-        .where(and(eq(sessoes.usuarioId, alvo.id), isNull(sessoes.revogadaEm)));
+      await this.revogarSessoes(tx, alvo.id);
 
       await this.auditoria.registrar(
         {
@@ -179,5 +156,113 @@ export class UsuariosService {
       senhaTemporaria,
       senhaTemporariaExpiraEm: senhaTemporariaExpiraEm.toISOString(),
     };
+  }
+
+  async atualizarPeloAdmin(admin: UsuarioAutenticado, alvoId: number, dto: AtualizarUsuarioDto) {
+    exigirReautenticacaoRecente(admin);
+    if (dto.perfil === undefined && dto.ativo === undefined) {
+      throw new BadRequestException('Informe perfil ou ativo.');
+    }
+
+    return this.db.emTransacao(async (tx) => {
+      // mesma ordem de travas da criação: vaga da empresa antes da linha do usuário
+      if (dto.ativo) await this.travarVagas(tx, admin.tenantId);
+      const alvo = await this.travarAlvoNaoAdmin(tx, alvoId);
+      if (dto.ativo && !alvo.ativo) await this.exigirVagaDeUsuario(tx, admin.tenantId);
+
+      const novo = { perfil: dto.perfil ?? alvo.perfil, ativo: dto.ativo ?? alvo.ativo };
+      await tx.update(usuarios).set(novo).where(eq(usuarios.id, alvo.id));
+      await this.revogarSessoes(tx, alvo.id);
+      await this.auditoria.registrar(
+        {
+          tenantId: admin.tenantId,
+          autorUsuarioId: admin.id,
+          autorTipo: 'USUARIO',
+          acao: 'USUARIO_ATUALIZADO',
+          alvoTipo: 'usuario',
+          alvoId: String(alvo.id),
+          estadoAnterior: { perfil: alvo.perfil, ativo: alvo.ativo },
+          estadoNovo: novo,
+        },
+        tx,
+      );
+      return { id: alvo.id, nome: alvo.nome, email: alvo.email, ...novo };
+    });
+  }
+
+  async resetarMfaPeloAdmin(admin: UsuarioAutenticado, alvoId: number) {
+    exigirReautenticacaoRecente(admin);
+
+    return this.db.emTransacao(async (tx) => {
+      const alvo = await this.travarAlvoNaoAdmin(tx, alvoId);
+      await tx
+        .update(usuarios)
+        .set({
+          mfaAtivo: false,
+          mfaSegredo: null,
+          mfaSegredoPendente: null,
+          mfaUltimoPassoUsado: null,
+          mfaFalhas: 0,
+          mfaBloqueadoAte: null,
+          mfaCodigosRecuperacao: [],
+        })
+        .where(eq(usuarios.id, alvo.id));
+      await this.revogarSessoes(tx, alvo.id);
+      await this.auditoria.registrar(
+        {
+          tenantId: admin.tenantId,
+          autorUsuarioId: admin.id,
+          autorTipo: 'USUARIO',
+          acao: 'MFA_RESETADO',
+          alvoTipo: 'usuario',
+          alvoId: String(alvo.id),
+        },
+        tx,
+      );
+      return { usuarioId: alvo.id, mfaAtivo: false };
+    });
+  }
+
+  private async travarAlvoNaoAdmin(tx: Transacao, alvoId: number) {
+    const [alvo] = await tx.select().from(usuarios).where(eq(usuarios.id, alvoId)).limit(1).for('update');
+    if (!alvo) {
+      throw new NotFoundException('Usuário não encontrado.');
+    }
+    if (alvo.perfil === 'ADMIN') {
+      throw new ForbiddenException({
+        message: 'Redefinição de administrador deve seguir o procedimento formal do dono da plataforma.',
+        codigo: 'RESET_ADMIN_BLOQUEADO',
+      });
+    }
+    return alvo;
+  }
+
+  private revogarSessoes(tx: Transacao, usuarioId: number) {
+    return tx
+      .update(sessoes)
+      .set({ revogadaEm: new Date() })
+      .where(and(eq(sessoes.usuarioId, usuarioId), isNull(sessoes.revogadaEm)));
+  }
+
+  /** Serializa criação/reativação por empresa: sem isto, pedidos paralelos passam do limite ou repetem o e-mail. */
+  private travarVagas(tx: Transacao, tenantId: string) {
+    return tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`usuarios:${tenantId}`}, 0))`);
+  }
+
+  private async exigirVagaDeUsuario(tx: Transacao, tenantId: string) {
+    await this.travarVagas(tx, tenantId);
+    const [empresa] = await tx
+      .select({ limiteUsuarios: empresas.limiteUsuarios })
+      .from(empresas)
+      .where(eq(empresas.id, tenantId))
+      .limit(1);
+    const limite = empresa?.limiteUsuarios ?? 25;
+    const [{ total }] = await tx.select({ total: count() }).from(usuarios).where(eq(usuarios.ativo, true));
+    if (total >= limite) {
+      throw new UnprocessableEntityException({
+        message: `Limite de ${limite} usuários ativos da empresa atingido.`,
+        codigo: 'LIMITE_USUARIOS_ATINGIDO',
+      });
+    }
   }
 }

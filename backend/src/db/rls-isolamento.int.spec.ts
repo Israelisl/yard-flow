@@ -24,13 +24,15 @@ import {
   ROLE_MANUTENCAO,
   ROLE_RUNTIME,
   TABELAS_GLOBAIS_ALLOWLIST,
+  TABELAS_NEGOCIO_COM_EXCLUSAO,
   TABELAS_NEGOCIO_RLS,
   urlComoRole,
 } from './roles';
 import { hashSenha } from '../modules/auth/senha';
 import { abrirBancoDeTeste } from '../test-utils/banco-teste';
 
-const SENHA_RUNTIME_TESTE = 'runtime_teste_rls_2026';
+// aspas e $$ na senha não podem escapar do bloco que cria as roles
+const SENHA_RUNTIME_TESTE = "runtime$$'teste_rls_2026";
 const SENHA_MANUTENCAO_TESTE = 'manutencao_teste_rls_2026';
 
 describe('RLS e roles de banco (integração com role de runtime sem BYPASSRLS)', () => {
@@ -255,6 +257,15 @@ describe('RLS e roles de banco (integração com role de runtime sem BYPASSRLS)'
       expect(r.rolsuper).toBe(false);
       expect(r.rolbypassrls).toBe(false);
     }
+  });
+
+  it('role de runtime só tem DELETE nos cadastros e no contador de tentativas de login', async () => {
+    const res = await banco.pool.query<{ table_name: string }>(
+      `SELECT table_name FROM information_schema.role_table_grants
+       WHERE grantee = $1 AND privilege_type = 'DELETE' ORDER BY table_name`,
+      [ROLE_RUNTIME],
+    );
+    expect(res.rows.map((r) => r.table_name)).toEqual([...TABELAS_NEGOCIO_COM_EXCLUSAO, 'tentativas_login'].sort());
   });
 
   it('role de runtime sem app.tenant_id lê zero linhas em todas as 9 tabelas (inclusive usuarios) e não consegue alterar DDL nem políticas', async () => {

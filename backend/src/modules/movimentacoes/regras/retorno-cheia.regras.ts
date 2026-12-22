@@ -43,7 +43,8 @@ export interface EntradaRetornoCheia {
     informado: LocalDoRetorno | null;
     mistosAtivos: LocalDoRetorno[];
   };
-  toleranciaPercent: number;
+  /** Nula quando a empresa desligou a comparação de peso: a divergência é gravada, mas não bloqueia. */
+  toleranciaPercent: number | null;
   agora: Date;
   dataHora: Date;
   dataUltimaMovimentacao: Date | null;
@@ -74,7 +75,7 @@ export function calcularPesagem(p: {
   pesoBrutoKg: number;
   taraKg: number;
   pesoNfKg: number;
-  toleranciaPercent: number;
+  toleranciaPercent: number | null;
 }) {
   const nf = centesimos(p.pesoNfKg);
   if (nf <= 0) throw new Error('O peso da NF precisa ser maior que zero para calcular a divergência.');
@@ -86,7 +87,7 @@ export function calcularPesagem(p: {
   return {
     pesoLiquidoKg: liquido / 100,
     divergenciaPercentual: divergencia / 100,
-    excedeTolerancia: divergencia > centesimos(p.toleranciaPercent),
+    excedeTolerancia: p.toleranciaPercent !== null && divergencia > centesimos(p.toleranciaPercent),
   };
 }
 export function avaliarRetornoCheia(e: EntradaRetornoCheia): AvaliacaoRetornoCheia {
@@ -177,7 +178,7 @@ export function avaliarRetornoCheia(e: EntradaRetornoCheia): AvaliacaoRetornoChe
   }
 
   const divergenciaTexto = `${formatar(divergenciaPercentual, 2)}%`;
-  const toleranciaTexto = `${formatar(e.toleranciaPercent, 2)}%`;
+  const toleranciaTexto = `${formatar(e.toleranciaPercent ?? 0, 2)}%`;
   if (excedeTolerancia && !e.justificativa?.trim()) {
     return recusar(
       regra(

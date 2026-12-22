@@ -3,8 +3,10 @@ import {
   CABECALHOS_PRIVADOS,
   chamarApiServidor,
   extrairIpCliente,
+  lerCorpoJson,
   nomeCookieSessao,
   opcoesCookieSessao,
+  respostaCorpoGrande,
 } from '@/lib/api-client';
 import { validarCsrfMutacao } from '@/lib/csrf';
 import type { Usuario } from '@/lib/tipos';
@@ -21,7 +23,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ message: 'Sessão ausente.' }, { status: 401, headers: CABECALHOS_PRIVADOS });
   }
 
-  const corpo = (await req.json().catch(() => null)) as { senhaAtual?: string; novaSenha?: string } | null;
+  const lido = await lerCorpoJson(req);
+  if (lido.grandeDemais) return respostaCorpoGrande();
+  const corpo = lido.corpo as { senhaAtual?: string; novaSenha?: string } | null;
   if (!corpo?.senhaAtual || !corpo?.novaSenha) {
     return NextResponse.json(
       { message: 'Informe a senha atual e a nova senha.' },

@@ -28,7 +28,7 @@ Copie `.env.example` para `.env.local`:
 
 | Variável | Obrigatória | Padrão | Descrição |
 |---|---|---|---|
-| `API_URL` | Não | `http://localhost:3000/api` | URL interna da `yard-flow-api` consumida pelo BFF no servidor |
+| `API_URL` | Em produção | `http://localhost:3000/api` (só fora de produção) | URL interna da `yard-flow-api`, com `/api`, consumida pelo BFF no servidor |
 
 ## Vocabulário configurável
 

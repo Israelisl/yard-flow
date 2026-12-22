@@ -45,6 +45,13 @@ export async function verificarRoleRuntimeNoBoot(
         const logger = new Logger('Database');
         const pool = new Pool({
           connectionString: config.getOrThrow<string>('DATABASE_URL'),
+          connectionTimeoutMillis: 10_000,
+          statement_timeout: 15_000,
+          idle_in_transaction_session_timeout: 15_000,
+        });
+        // o pool só escuta erros de conexão ociosa; sem isto, o timeout de uma transação parada derruba o processo
+        pool.on('connect', (cliente) => {
+          cliente.on('error', (err) => logger.error(`Conexão do Postgres encerrada: ${err.message}`));
         });
         // sem isso, uma queda do banco com conexão ociosa derruba o processo inteiro
         pool.on('error', (err) => logger.error(`Erro inesperado no pool do Postgres: ${err.message}`));

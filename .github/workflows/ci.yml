@@ -38,13 +38,11 @@ jobs:
     env:
       DATABASE_URL: postgresql://ci:ci@localhost:5432/yard_flow_ci
       DATABASE_URL_TEST: postgresql://ci:ci@localhost:5432/yard_flow_ci_test
-      JWT_SECRET: segredo-somente-para-o-ci-com-mais-de-32-caracteres
-      JWT_EXPIRES_IN: 12h
       TOLERANCIA_PESO_PERCENT: 4
 
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '26.15.1'
           cache: npm
@@ -65,8 +63,8 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '26.15.1'
           cache: npm
@@ -82,10 +80,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
-      - uses: gitleaks/gitleaks-action@v3
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -93,13 +91,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Validar sintaxe do docker-compose.prod.yml
         env:
           POSTGRES_ADMIN_USER: postgres
           POSTGRES_ADMIN_PASSWORD: ci
           DATABASE_URL_APP: postgresql://yard_flow_app:ci@postgres:5432/yard_flow
-          JWT_SECRET: teste
           COFRE_CHAVE_V1: teste
           CORS_ORIGINS: https://exemplo.local
           APP_PUBLIC_ORIGIN: https://exemplo.local
@@ -114,7 +111,7 @@ jobs:
           timeout 20 docker run --rm \
             -e NODE_ENV=production \
             -e COOKIE_SECURE=true \
-            -e API_INTERNAL_URL=http://127.0.0.1:3000 \
+            -e API_URL=http://127.0.0.1:3000/api \
             yard-flow-web:ci
           codigo=$?
           set -e
@@ -128,7 +125,7 @@ jobs:
           docker run -d --name yf-web-ci -p 127.0.0.1:3001:3001 \
             -e NODE_ENV=production \
             -e COOKIE_SECURE=true \
-            -e API_INTERNAL_URL=http://127.0.0.1:3000 \
+            -e API_URL=http://127.0.0.1:3000/api \
             -e APP_PUBLIC_ORIGIN=http://127.0.0.1:3001 \
             yard-flow-web:ci
           trap "docker rm -f yf-web-ci >/dev/null 2>&1 || true" EXIT
@@ -142,10 +139,10 @@ jobs:
           done
           docker logs yf-web-ci
           exit 1
-      - name: Smoke test do container backend (migrar, roles, boot yard_flow_app e HTTP 200 em /api/health)
+      - name: Smoke test do backend e do login pelo BFF (migrar, roles, health e web → api)
         run: |
           docker network create yf-ci-net
-          trap "docker rm -f yf-api-ci yf-pg-ci >/dev/null 2>&1 || true; docker network rm yf-ci-net >/dev/null 2>&1 || true" EXIT
+          trap "docker rm -f yf-bff-ci yf-api-ci yf-pg-ci >/dev/null 2>&1 || true; docker network rm yf-ci-net >/dev/null 2>&1 || true" EXIT
           docker run -d --name yf-pg-ci --network yf-ci-net \
             -e POSTGRES_USER=ci \
             -e POSTGRES_PASSWORD=ci \
@@ -169,17 +166,131 @@ jobs:
             -e NODE_ENV=production \
             -e PORT=3000 \
             -e DATABASE_URL=postgresql://yard_flow_app:ci@yf-pg-ci:5432/yard_flow_ci \
-            -e JWT_SECRET=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa \
             -e CORS_ORIGINS=http://127.0.0.1:3001 \
             -e TRUST_PROXY=1 \
+            -e COFRE_CHAVE_V1=$(openssl rand -hex 32) \
             yard-flow-api:ci
+          docker run -d --name yf-bff-ci --network yf-ci-net -p 127.0.0.1:3001:3001 \
+            -e NODE_ENV=production \
+            -e COOKIE_SECURE=true \
+            -e API_URL=http://yf-api-ci:3000/api \
+            -e APP_PUBLIC_ORIGIN=http://127.0.0.1:3001 \
+            yard-flow-web:ci
           for i in $(seq 1 20); do
             status=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:3000/api/health || echo 000)
-            if [ "$status" = "200" ]; then
-              echo "Backend respondeu HTTP 200 em /api/health com yard_flow_app"
+            # credencial inexistente: 401 só acontece se o BFF alcançou a API e ela consultou o banco
+            login=$(curl -s -o /dev/null -w "%{http_code}" -X POST http://127.0.0.1:3001/api/sessao/login \
+              -H "Origin: http://127.0.0.1:3001" -H "content-type: application/json" \
+              -d '{"codigoEmpresa":"inexistente","email":"smoke@exemplo.local","senha":"senha-inexistente"}' || echo 000)
+            if [ "$status" = "200" ] && [ "$login" = "401" ]; then
+              echo "API saudável e login pelo BFF chegou à API"
               exit 0
             fi
+            sleep 3
+          done
+          echo "FALHA: health=${status} login=${login}"
+          docker logs yf-api-ci
+          docker logs yf-bff-ci
+          exit 1
+
+  # Sobe o compose de produção como no guia de operação e restaura o backup até um instante (PITR)
+  recuperacao:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      COMPOSE_FILE: docker-compose.prod.yml
+      POSTGRES_ADMIN_USER: postgres
+      POSTGRES_ADMIN_PASSWORD: ci
+      SENHA_ROLE_APP: ci
+      SENHA_ROLE_MANUTENCAO: ci
+      DATABASE_URL_MIGRACAO: postgresql://postgres:ci@postgres:5432/yard_flow
+      DATABASE_URL_APP: postgresql://yard_flow_app:ci@postgres:5432/yard_flow
+      CORS_ORIGINS: http://127.0.0.1:3001
+      APP_PUBLIC_ORIGIN: http://127.0.0.1:3001
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Preparar chaves descartáveis e funções
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq age
+          echo "COFRE_CHAVE_V1=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          age-keygen -o "$RUNNER_TEMP/chave.txt" 2> /dev/null
+          echo "BACKUP_AGE_PUBLIC_KEY=$(age-keygen -y "$RUNNER_TEMP/chave.txt")" >> "$GITHUB_ENV"
+          cat > "$RUNNER_TEMP/funcoes.sh" <<'FIM'
+          consultar() { docker exec "$1" psql -U postgres -d yard_flow -v ON_ERROR_STOP=1 -Atc "$2"; }
+          contar_tabelas() {
+            consultar "$1" "SELECT schemaname, tablename, (xpath('/row/c/text()', query_to_xml(
+              format('SELECT count(*) AS c FROM %I.%I', schemaname, tablename), false, true, '')))[1]::text
+              FROM pg_tables WHERE schemaname NOT IN ('pg_catalog', 'information_schema') ORDER BY 1, 2"
+          }
+          criar_empresa() {
+            docker compose run --rm --no-deps -e DATABASE_URL_MIGRACAO api node dist/db/cli/provisionar-empresa.js \
+              --codigo "$1" --nome "Empresa $1" --admin-nome "Admin $1" --admin-email "admin@$1.local" > /dev/null
+          }
+          FIM
+      - name: Subir o compose de produção em banco limpo
+        run: |
+          source "$RUNNER_TEMP/funcoes.sh"
+          docker compose build --quiet
+          docker compose run --rm -e DATABASE_URL_MIGRACAO api node dist/db/migrar.js
+          docker compose run --rm -e DATABASE_URL_MIGRACAO -e SENHA_ROLE_APP -e SENHA_ROLE_MANUTENCAO \
+            api node dist/db/cli/roles.js
+          criar_empresa base
+          docker compose up -d
+          for i in $(seq 1 30); do
+            # 401 só acontece se o web alcançou a API e ela consultou o banco com a role restrita
+            login=$(curl -s -o /dev/null -w "%{http_code}" -X POST http://127.0.0.1:3001/api/sessao/login \
+              -H "Origin: http://127.0.0.1:3001" -H "content-type: application/json" \
+              -d '{"codigoEmpresa":"base","email":"admin@base.local","senha":"senha-errada"}' || true)
+            [ "$login" = "401" ] && exit 0
+            sleep 2
+          done
+          echo "FALHA: login pelo web devolveu ${login}"
+          exit 1
+      - name: Backup base, envio de WAL e restauração até um instante
+        run: |
+          source "$RUNNER_TEMP/funcoes.sh"
+          REC="$RUNNER_TEMP/recuperacao"
+          mkdir -p "$REC"
+          BACKUP_DIR="$REC/backup" bash infra/scripts/backup-criptografado.sh
+
+          # "antes" só existe no WAL e precisa voltar; "depois" passou do instante e não pode voltar
+          criar_empresa antes
+          docker compose stop web api
+          sleep 2
+          INSTANTE=$(consultar yard-flow-db-prod "SELECT to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') || '+00'")
+          contar_tabelas yard-flow-db-prod > "$REC/esperado.txt"
+          sleep 2
+          criar_empresa depois
+
+          WAL=$(consultar yard-flow-db-prod "SELECT pg_walfile_name(pg_switch_wal())")
+          for i in $(seq 1 30); do
+            docker exec yard-flow-db-prod test -f "/var/lib/postgresql/wal_archive/$WAL" && break
             sleep 1
           done
-          docker logs yf-api-ci
-          exit 1
+          test "$(consultar yard-flow-db-prod "SELECT failed_count FROM pg_stat_archiver")" = "0"
+          ORIGEM=$(docker inspect yard-flow-db-prod \
+            --format '{{range .Mounts}}{{if eq .Destination "/var/lib/postgresql/wal_archive"}}{{.Source}}{{end}}{{end}}')
+          sudo env WAL_ARCHIVE_DIR="$ORIGEM" WAL_DESTINO="$REC/wal" BACKUP_AGE_PUBLIC_KEY="$BACKUP_AGE_PUBLIC_KEY" \
+            bash infra/scripts/enviar-wal.sh
+
+          sudo env BACKUP_AGE_IDENTITY_FILE="$RUNNER_TEMP/chave.txt" WAL_ARCHIVE_DIR="$REC/wal" \
+            RECOVERY_TARGET_TIME="$INSTANTE" \
+            bash infra/scripts/restaurar-banco.sh "$(ls "$REC"/backup/base_*.tar.gz.age)" "$REC/pgdata"
+          sudo chown -R 70:70 "$REC/pgdata" "$REC/pgdata_wal"
+          docker run -d --name yf-restaurado -e PGDATA="$REC/pgdata" -v "$REC:$REC" postgres:16-alpine
+          for i in $(seq 1 60); do
+            [ "$(consultar yf-restaurado "SELECT pg_is_in_recovery()" 2> /dev/null || true)" = "f" ] && break
+            sleep 1
+          done
+
+          test "$(consultar yf-restaurado "SELECT string_agg(codigo, ',' ORDER BY codigo) FROM empresas WHERE codigo IN ('base', 'antes', 'depois')")" = "antes,base"
+          contar_tabelas yf-restaurado > "$REC/restaurado.txt"
+          test -s "$REC/esperado.txt"
+          diff "$REC/esperado.txt" "$REC/restaurado.txt"
+          echo "Restauração conferida: $(wc -l < "$REC/restaurado.txt") tabelas com a mesma contagem"
+      - name: Logs em caso de falha
+        if: failure()
+        run: |
+          docker compose logs --tail 50 || true
+          docker logs --tail 50 yf-restaurado || true

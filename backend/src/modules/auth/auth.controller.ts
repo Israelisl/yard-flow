@@ -11,8 +11,13 @@ import { LoginDto } from './dto/login.dto';
 import { CodigoTotpDto, ReautenticarDto, RecuperarMfaDto } from './dto/mfa.dto';
 import { TrocarSenhaDto } from './dto/trocar-senha.dto';
 
-/** 5 tentativas por minuto (por IP) nas rotas que testam senha */
+/** Teto de custo do bcrypt por IP; as falhas têm limite próprio de 5 por minuto no AuthService,
+ * para a troca de turno atrás de um mesmo IP não ser barrada por logins corretos. */
+const LIMITE_LOGIN = { default: { limit: 30, ttl: 60_000 } };
+/** 5 tentativas por minuto por usuário na troca de senha */
 const LIMITE_SENHA = { default: { limit: 5, ttl: 60_000 } };
+/** Acima do bloqueio por falhas do usuário, que é persistido e atua primeiro */
+const LIMITE_MFA = { default: { limit: 10, ttl: 60_000 } };
 
 @ApiTags('auth')
 @Controller('auth')
@@ -20,12 +25,12 @@ export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
   @Public()
-  @Throttle(LIMITE_SENHA)
+  @Throttle(LIMITE_LOGIN)
   @HttpCode(200)
   @Post('login')
   @ApiOperation({ summary: 'Entra no sistema e devolve o token de acesso' })
   login(@Body() dto: LoginDto, @Ip() ip: string): Promise<LoginResponseDto> {
-    return this.auth.login(dto.codigoEmpresa, dto.email, dto.senha, ip);
+    return this.auth.login(dto.codigoEmpresa, dto.email, dto.senha, ip, dto.dispositivo);
   }
 
   @PermitirPendenciaAuth('TROCA_SENHA', 'MFA')
@@ -64,7 +69,7 @@ export class AuthController {
     @Body() dto: TrocarSenhaDto,
     @Ip() ip: string,
   ): Promise<LoginResponseDto> {
-    return this.auth.trocarSenha(usuario.id, dto.senhaAtual, dto.novaSenha, ip);
+    return this.auth.trocarSenha(usuario, dto.senhaAtual, dto.novaSenha, ip);
   }
 
   @PermitirPendenciaAuth('MFA')
@@ -76,6 +81,7 @@ export class AuthController {
   }
 
   @PermitirPendenciaAuth('MFA')
+  @Throttle(LIMITE_MFA)
   @HttpCode(200)
   @Post('mfa/confirmar')
   @ApiOperation({ summary: 'Confirma cadastro de MFA com código TOTP e gera códigos de recuperação' })
@@ -84,6 +90,7 @@ export class AuthController {
   }
 
   @PermitirPendenciaAuth('MFA')
+  @Throttle(LIMITE_MFA)
   @HttpCode(200)
   @Post('mfa/verificar')
   @ApiOperation({ summary: 'Verifica o segundo fator TOTP na sessão atual' })
@@ -92,6 +99,7 @@ export class AuthController {
   }
 
   @PermitirPendenciaAuth('MFA')
+  @Throttle(LIMITE_MFA)
   @HttpCode(200)
   @Post('mfa/recuperar')
   @ApiOperation({ summary: 'Verifica o segundo fator com código de recuperação de uso único' })
@@ -99,6 +107,7 @@ export class AuthController {
     return this.auth.recuperarMfa(usuario, dto.codigoRecuperacao);
   }
 
+  @Throttle(LIMITE_MFA)
   @HttpCode(200)
   @Post('reautenticar')
   @ApiOperation({ summary: 'Confirma senha (e TOTP se ativo) para liberar ações sensíveis por 5 minutos' })

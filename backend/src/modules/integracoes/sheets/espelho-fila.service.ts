@@ -1,12 +1,15 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
+import { sanitizarTextoLog } from '../../../common/logging/sanitizador-log';
 import { empresas, filaEspelhoPlanilha, integracoesEspelho } from '../../../db/schema';
 import { TenantDbService } from '../../../db/tenant-db.service';
 import { AuditoriaService } from '../../auditoria/auditoria.service';
 import type { UsuarioAutenticado } from '../../auth/auth.types';
 import { cifrarSegredoEmpresa, decifrarSegredoEmpresa } from './cofre-cripto';
 import { validarUrlAppsScript } from './sheets-url';
+
+const MAX_TENTATIVAS = 5;
 
 export interface CredenciaisEspelho {
   webhookUrl: string;
@@ -105,16 +108,48 @@ export class EspelhoFilaService {
   }
 
   /**
-   * Consome 1 item pendente da empresa usando FOR UPDATE SKIP LOCKED.
-   * Valida o tenant contra o registro persistido e interrompe o envio se a empresa estiver suspensa (D18).
+   * Reserva 1 item, envia fora da transação e grava o resultado: o envio pode demorar sem segurar conexão nem
+   * trava, e a falha fica registrada em vez de ser desfeita pelo rollback.
+   * Entrega pelo menos uma vez: quem recebe descarta repetição pelo `id` do item.
    */
   async consumirProximoDaEmpresa(tenantId: string, executorEnvio: ExecutorEnvioEspelho) {
+    const reserva = await this.reservar(tenantId);
+    if (reserva.status !== 'RESERVADO') return reserva;
+    const { item, credenciais } = reserva;
+
+    let erroEnvio: string | null = null;
+    try {
+      await executorEnvio(credenciais, {
+        id: item.id,
+        tenantId: item.tenant_id,
+        evento: item.evento,
+        payload: item.payload,
+      });
+    } catch (erro) {
+      erroEnvio = sanitizarTextoLog(erro instanceof Error ? erro.message : 'erro desconhecido');
+    }
+
+    const status = erroEnvio === null ? 'CONCLUIDO' : item.tentativas >= MAX_TENTATIVAS ? 'FALHOU' : 'PENDENTE';
+    await this.db.emTransacao(
+      (tx) =>
+        tx
+          .update(filaEspelhoPlanilha)
+          .set({ status, ultimoErro: erroEnvio, processadoEm: new Date() })
+          .where(and(eq(filaEspelhoPlanilha.id, item.id), eq(filaEspelhoPlanilha.tentativas, item.tentativas))),
+      tenantId,
+    );
+    return { status, itemId: item.id };
+  }
+
+  /** Usa FOR UPDATE SKIP LOCKED, valida o tenant do registro e para se a empresa estiver suspensa (D18). */
+  private async reservar(tenantId: string) {
     const [empresa] = await this.db.semContextoGlobal((g) =>
       g.select({ id: empresas.id, estado: empresas.estado }).from(empresas).where(eq(empresas.id, tenantId)).limit(1),
     );
     const empresaAtiva = empresa?.estado === 'ATIVA';
 
     return this.db.emTransacao(async (tx) => {
+      // PROCESSANDO há muito tempo é item de um processo que caiu no meio do envio
       const res = await tx.execute<{
         id: string;
         tenant_id: string;
@@ -125,6 +160,7 @@ export class EspelhoFilaService {
         SELECT id, tenant_id, evento, payload, tentativas
         FROM "public"."fila_espelho_planilha"
         WHERE status = 'PENDENTE'
+           OR (status = 'PROCESSANDO' AND processado_em < now() - interval '5 minutes')
         ORDER BY criado_em ASC
         LIMIT 1
         FOR UPDATE SKIP LOCKED
@@ -175,19 +211,12 @@ export class EspelhoFilaService {
         ),
       ) as CredenciaisEspelho;
 
-      await executorEnvio(credenciais, {
-        id: item.id,
-        tenantId: item.tenant_id,
-        evento: item.evento,
-        payload: item.payload,
-      });
-
+      const tentativas = item.tentativas + 1;
       await tx
         .update(filaEspelhoPlanilha)
-        .set({ status: 'CONCLUIDO', tentativas: item.tentativas + 1, processadoEm: new Date() })
+        .set({ status: 'PROCESSANDO', tentativas, processadoEm: new Date() })
         .where(eq(filaEspelhoPlanilha.id, item.id));
-
-      return { status: 'CONCLUIDO' as const, itemId: item.id };
+      return { status: 'RESERVADO' as const, item: { ...item, tentativas }, credenciais };
     }, tenantId);
   }
 }

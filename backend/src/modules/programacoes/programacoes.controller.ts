@@ -13,6 +13,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Perfis } from '../../common/decorators/perfis.decorator';
 import { IdParam } from '../../common/dto/id-param.dto';
 import type { UsuarioAutenticado } from '../auth/auth.types';
+import { MotoristaMascaraService } from '../configuracoes/motorista-mascara.service';
 import { CriarProgramacaoDto } from './dto/criar-programacao.dto';
 import { ListarProgramacoesQuery } from './dto/listar-programacoes.query';
 import { ProgramacaoResponseDto } from './dto/programacao-response.dto';
@@ -21,13 +22,19 @@ import { ProgramacoesService } from './programacoes.service';
 @ApiTags('programacoes')
 @Controller('programacoes')
 export class ProgramacoesController {
-  constructor(private readonly service: ProgramacoesService) {}
+  constructor(
+    private readonly service: ProgramacoesService,
+    private readonly motoristaMascara: MotoristaMascaraService,
+  ) {}
 
   @Get()
-  @ApiOperation({ summary: 'Lista a programação diária de coletas, com filtros opcionais' })
+  @ApiOperation({
+    summary: 'Lista a programação diária de coletas, com filtros opcionais',
+    description: 'Sem limite devolve as 1.000 de data mais recente; as anteriores vêm com deslocamento.',
+  })
   @ApiOkResponse({ type: ProgramacaoResponseDto, isArray: true })
-  listar(@Query() query: ListarProgramacoesQuery) {
-    return this.service.listar(query);
+  async listar(@Query() query: ListarProgramacoesQuery, @CurrentUser() usuario: UsuarioAutenticado) {
+    return this.motoristaMascara.aplicarEmRegistros(usuario, await this.service.listar(query));
   }
 
   @Post()
@@ -57,7 +64,7 @@ export class ProgramacoesController {
   @ApiOkResponse({ type: ProgramacaoResponseDto })
   @ApiNotFoundResponse({ description: 'Programação não encontrada (PROGRAMACAO_NAO_ENCONTRADA)' })
   @ApiConflictResponse({ description: 'Programação já concluída ou cancelada (PROGRAMACAO_NAO_ESTA_AGENDADA)' })
-  cancelar(@Param() { id }: IdParam) {
-    return this.service.cancelar(id);
+  cancelar(@Param() { id }: IdParam, @CurrentUser() usuario: UsuarioAutenticado) {
+    return this.service.cancelar(id, usuario.id);
   }
 }

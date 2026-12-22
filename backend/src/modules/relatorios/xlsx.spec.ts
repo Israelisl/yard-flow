@@ -22,6 +22,8 @@ describe('geração segura de XLSX (anti Formula Injection)', () => {
     ['\t=1+1', "'\t=1+1"],
     ['\r=1+1', "'\r=1+1"],
     ['  =HYPERLINK("http://evil")', '\'  =HYPERLINK("http://evil")'],
+    ['\u0001\u200B=1+1', "'=1+1"],
+    ['obs\u0000\u000B ok', 'obs ok'],
   ])('neutraliza payload de formula injection: %s', (entrada, esperado) => {
     expect(neutralizarFormula(entrada)).toBe(esperado);
   });
@@ -43,7 +45,9 @@ describe('geração segura de XLSX (anti Formula Injection)', () => {
     expect(buf.subarray(0, 4).toString('hex')).toBe('504b0304'); // PK\x03\x04
     const xml = extrairSheetXml(buf);
     expect(xml).toContain('&apos;=CMD|&apos; /C calc&apos;!A0');
-    expect(xml).toContain('2026-12-20T12:00:00.000Z');
+    // 2026-12-20 09:00 em São Paulo
+    expect(xml).toContain('<c r="C2" s="1"><v>46376.375</v></c>');
+    expect(xml).toContain('<c r="F2"><v>123</v></c>');
     expect(xml).toContain('A &amp; B &lt; C &gt; &quot;D&quot;');
     expect(xml).toContain('r="AB2"');
   });

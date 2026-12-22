@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, count, desc, eq, gte, lt, sql } from 'drizzle-orm';
 import { obterRequestIdAtual } from '../../common/logging/request-context';
 import { sanitizarObjetoLog, sanitizarTextoLog } from '../../common/logging/sanitizador-log';
-import { auditoria } from '../../db/schema';
+import { auditoria, usuarios } from '../../db/schema';
+import type { ListarAuditoriaQuery } from './dto/listar-auditoria.query';
 import { obterTenantAtual, TenantDbService, type Transacao } from '../../db/tenant-db.service';
 
 export type AutorAuditoriaTipo = 'USUARIO' | 'SISTEMA' | 'DONO';
@@ -61,16 +62,37 @@ export class AuditoriaService {
     }, entrada.tenantId);
   }
 
-  async listar(filtros: { acao?: string; limite?: number } = {}) {
-    const limite = Math.min(Math.max(filtros.limite ?? 50, 1), 200);
+  async listar(f: ListarAuditoriaQuery = {}) {
+    const filtro = and(
+      f.acao ? eq(auditoria.acao, f.acao) : undefined,
+      f.alvoTipo ? eq(auditoria.alvoTipo, f.alvoTipo) : undefined,
+      f.alvoId ? eq(auditoria.alvoId, f.alvoId) : undefined,
+      f.de ? gte(auditoria.criadoEm, sql`${f.de}::date::timestamp at time zone 'America/Sao_Paulo'`) : undefined,
+      f.ate ? lt(auditoria.criadoEm, sql`(${f.ate}::date + 1)::timestamp at time zone 'America/Sao_Paulo'`) : undefined,
+    );
     return this.db.emTransacao(async (tx) => {
-      const condicoes = filtros.acao ? [eq(auditoria.acao, filtros.acao)] : [];
-      return tx
-        .select()
+      const itens = await tx
+        .select({
+          id: auditoria.id,
+          criadoEm: auditoria.criadoEm,
+          autorTipo: auditoria.autorTipo,
+          autor: { id: usuarios.id, nome: usuarios.nome },
+          acao: auditoria.acao,
+          alvoTipo: auditoria.alvoTipo,
+          alvoId: auditoria.alvoId,
+          estadoAnterior: auditoria.estadoAnterior,
+          estadoNovo: auditoria.estadoNovo,
+          motivo: auditoria.motivo,
+          requestId: auditoria.requestId,
+        })
         .from(auditoria)
-        .where(condicoes.length ? and(...condicoes) : undefined)
-        .orderBy(desc(auditoria.criadoEm))
-        .limit(limite);
+        .leftJoin(usuarios, eq(auditoria.autorUsuarioId, usuarios.id))
+        .where(filtro)
+        .orderBy(desc(auditoria.criadoEm), desc(auditoria.id))
+        .limit(f.limite ?? 50)
+        .offset(f.deslocamento ?? 0);
+      const [{ total }] = await tx.select({ total: count() }).from(auditoria).where(filtro);
+      return { total, itens };
     });
   }
 }

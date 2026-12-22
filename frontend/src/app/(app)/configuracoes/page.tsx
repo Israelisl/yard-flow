@@ -177,7 +177,7 @@ export default function ConfiguracoesPage() {
                 checked={cfg.auditorVerMotoristaReal}
                 onChange={(e) => setCfg({ ...cfg, auditorVerMotoristaReal: e.target.checked })}
               />
-              <span>Permitir que o perfil AUDITOR veja o nome real do motorista (por padrão vê pseudônimo)</span>
+              <span>Permitir que o perfil AUDITOR veja o nome real do motorista e os textos livres: observação, justificativa e motivo (por padrão ficam ocultos)</span>
             </label>
 
             <label style={{ display: 'inline-flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}>

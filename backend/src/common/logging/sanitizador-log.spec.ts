@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { BadRequestException, ForbiddenException, Logger, type ArgumentsHost } from '@nestjs/common';
+import { describe, expect, it, vi } from 'vitest';
+import { HttpExceptionRequestIdFilter } from './http-exception-request-id.filter';
 import { executarComTenant } from '../../db/tenant-db.service';
 import { executarComRequestId } from './request-context';
 import {
@@ -59,5 +61,66 @@ describe('sanitizador-log e logs estruturados', () => {
       data: new Date('2026-01-01T00:00:00Z'),
     });
     expect(profundo?.data).toBe('2026-01-01T00:00:00.000Z');
+  });
+});
+
+describe('HttpExceptionRequestIdFilter', () => {
+  it('registra o SQL que falhou sem os valores da consulta', () => {
+    const erroLog = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    const json = vi.fn();
+    const host = {
+      switchToHttp: () => ({
+        getResponse: () => ({ status: () => ({ json }) }),
+        getRequest: () => ({ method: 'POST', path: '/api/x' }),
+      }),
+    } as unknown as ArgumentsHost;
+
+    new HttpExceptionRequestIdFilter().catch(
+      new Error('Failed query: insert into t values ($1)\nparams: Fulano Sigiloso,\noutra linha'),
+      host,
+    );
+
+    const linha = String(erroLog.mock.calls[0][0]);
+    erroLog.mockRestore();
+    expect(linha).toContain('insert into t values ($1)');
+    expect(linha).not.toMatch(/Fulano|outra linha/);
+    expect(JSON.stringify(json.mock.calls)).not.toContain('Failed query');
+  });
+
+  it('registra acesso negado, validação e corpo inválido com quem pediu, sem dado sensível', () => {
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const host = {
+      switchToHttp: () => ({
+        getResponse: () => ({ status: () => ({ json: vi.fn() }) }),
+        getRequest: () => ({
+          method: 'POST',
+          path: '/api/usuarios',
+          ip: '192.0.2.8',
+          user: { id: 7, tenantId: 'empresa-x', perfil: 'LOGISTICA', email: 'pessoa@exemplo.com' },
+          headers: { authorization: 'Bearer segredo-do-token' },
+          body: { senha: 'SenhaSecreta123!' },
+        }),
+      }),
+    } as unknown as ArgumentsHost;
+    const filtro = new HttpExceptionRequestIdFilter();
+    filtro.catch(new ForbiddenException({ message: 'Sem permissão', codigo: 'PERFIL_SEM_PERMISSAO' }), host);
+    filtro.catch(new BadRequestException(['perfil inválido']), host);
+    filtro.catch(Object.assign(new Error('entity too large'), { status: 413 }), host);
+
+    const texto = warn.mock.calls.map((c) => String(c[0])).join('\n');
+    const linhas = texto.split('\n').map((l) => JSON.parse(l) as Record<string, unknown>);
+    warn.mockRestore();
+    expect(linhas[0]).toMatchObject({
+      evento: 'http.recusado',
+      status: 403,
+      codigo: 'PERFIL_SEM_PERMISSAO',
+      rota: '/api/usuarios',
+      ip: '192.0.2.8',
+      usuarioId: 7,
+      tenantId: 'empresa-x',
+    });
+    expect(linhas[1]).toMatchObject({ status: 400, motivo: ['perfil inválido'] });
+    expect(linhas[2]).toMatchObject({ status: 413 });
+    expect(texto).not.toMatch(/pessoa@exemplo|segredo-do-token|SenhaSecreta/);
   });
 });

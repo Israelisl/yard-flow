@@ -87,6 +87,22 @@ export function EstadoErro({ mensagem, aoTentarNovamente }: { mensagem: string; 
   );
 }
 
+export function SistemaIndisponivel() {
+  return (
+    <main className="shell" style={{ maxWidth: '520px', paddingTop: '64px' }}>
+      <section className="card" role="alert">
+        <span className="badge badge-danger">Sem conexão com o sistema</span>
+        <h1 style={{ marginTop: '12px' }}>Sistema temporariamente indisponível</h1>
+        <p style={{ color: 'var(--text-muted)' }}>Você continua conectado. Aguarde alguns instantes e tente novamente.</p>
+        {/* href vazio recarrega o endereço atual, mesmo sem JavaScript */}
+        <a href="" className="btn-primary">
+          Tentar novamente
+        </a>
+      </section>
+    </main>
+  );
+}
+
 export function AlertaOperacao({
   tipo,
   mensagem,

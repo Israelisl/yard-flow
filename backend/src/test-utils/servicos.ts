@@ -25,9 +25,11 @@ export function criarMovimentacoesService(
 ) {
   const tenantDb = criarTenantDbDeTeste(db, tenantIdPadrao);
 
+  const auditoria = new AuditoriaService(tenantDb);
   return new MovimentacoesService(
     tenantDb,
-    new CacambasService(tenantDb, new AuditoriaService(tenantDb)),
+    new CacambasService(tenantDb, auditoria),
     new ConfigService({ TOLERANCIA_PESO_PERCENT: toleranciaPercent }),
+    auditoria,
   );
 }

@@ -1,4 +1,5 @@
 import { createHash, createHmac, randomBytes } from 'node:crypto';
+import { cifrarSegredoEmpresa, decifrarSegredoEmpresa } from '../integracoes/sheets/cofre-cripto';
 import { compararEmTempoConstante } from './senha';
 
 const BASE32_ALFABETO = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
@@ -93,6 +94,38 @@ export function verificarCodigoTotp(
   return { valido: false };
 }
 
+const PREFIXO_SEGREDO_CIFRADO = 'v1:';
+
+const contextoSegredoMfa = (tenantId: string, usuarioId: number) => `${tenantId}:mfa:${usuarioId}`;
+
+/** Cifra o segredo TOTP para gravar no banco; sem chave (só fora de produção, ver env.validation) grava como veio. */
+export function protegerSegredoMfa(
+  segredo: string,
+  tenantId: string,
+  usuarioId: number,
+  chave = process.env.COFRE_CHAVE_V1?.trim(),
+): string {
+  if (!chave) return segredo;
+  const e = cifrarSegredoEmpresa(segredo, contextoSegredoMfa(tenantId, usuarioId), chave, 1);
+  return `${PREFIXO_SEGREDO_CIFRADO}${e.ivBase64}:${e.authTagBase64}:${e.credenciaisCifradas}`;
+}
+
+/** Aceita o formato antigo em claro: ele é regravado cifrado na próxima verificação válida. */
+export function revelarSegredoMfa(
+  gravado: string,
+  tenantId: string,
+  usuarioId: number,
+  chave = process.env.COFRE_CHAVE_V1?.trim(),
+): string {
+  if (!gravado.startsWith(PREFIXO_SEGREDO_CIFRADO)) return gravado;
+  const [ivBase64, authTagBase64, credenciaisCifradas] = gravado.slice(PREFIXO_SEGREDO_CIFRADO.length).split(':');
+  return decifrarSegredoEmpresa(
+    { ivBase64, authTagBase64, credenciaisCifradas, keyVersion: 1 },
+    contextoSegredoMfa(tenantId, usuarioId),
+    chave ? { 1: chave } : {},
+  );
+}
+
 export function gerarOtpAuthUri(segredoBase32: string, email: string, codigoEmpresa: string): string {
   const conta = encodeURIComponent(`${codigoEmpresa}:${email}`);
   return `otpauth://totp/YardFlow:${conta}?secret=${segredoBase32}&issuer=YardFlow&digits=6&period=30`;
@@ -102,6 +135,8 @@ export function gerarSenhaTemporaria(): string {
   // 18 bytes base64url (~24 chars) garante alta entropia e atende 12..72 bytes do bcrypt
   return `Yf#${randomBytes(12).toString('base64url')}`;
 }
+
+export const ehFormatoSenhaTemporaria = (senha: string) => /^Yf#[\w-]{16}$/.test(senha);
 
 export function normalizarCodigoRecuperacao(codigo: string): string {
   return codigo
@@ -118,8 +153,8 @@ export function gerarCodigosRecuperacao(quantidade = 8): { emClaro: string[]; ha
   const emClaro: string[] = [];
   const hashes: string[] = [];
   for (let i = 0; i < quantidade; i++) {
-    const bruto = randomBytes(6).toString('hex').toUpperCase(); // 12 hex chars
-    const formatado = `${bruto.slice(0, 4)}-${bruto.slice(4, 8)}-${bruto.slice(8, 12)}`;
+    // 80 bits: o hash gravado não tem sal, então o código precisa resistir a força bruta fora do sistema
+    const formatado = randomBytes(10).toString('hex').toUpperCase().match(/.{4}/g)!.join('-');
     emClaro.push(formatado);
     hashes.push(hashCodigoRecuperacao(formatado));
   }

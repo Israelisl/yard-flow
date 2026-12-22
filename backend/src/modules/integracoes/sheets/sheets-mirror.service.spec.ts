@@ -1,10 +1,19 @@
 import { ConfigService } from '@nestjs/config';
 import { describe, expect, it, vi } from 'vitest';
+import { executarComTenant } from '../../../db/tenant-db.service';
 import { SheetsMirrorService, type EventoMovimentacaoSheets } from './sheets-mirror.service';
 import { validarTokenWebhook, validarUrlAppsScript } from './sheets-url';
 
 const URL_VALIDA = 'https://script.google.com/macros/s/AKfycb123456/exec';
 const TOKEN = 'segredo-webhook-teste-32-caracteres';
+
+const EMPRESA = '33333333-3333-4333-8333-333333333333';
+const CONFIG_COMPLETA = {
+  GOOGLE_APPS_SCRIPT_URL: URL_VALIDA,
+  GOOGLE_WEBHOOK_TOKEN: TOKEN,
+  GOOGLE_ESPELHO_EMPRESA_ID: EMPRESA,
+};
+const naEmpresa = <T>(fn: () => T) => executarComTenant(EMPRESA, fn);
 
 const eventoBase = (id = '11111111-1111-4111-8111-111111111111'): EventoMovimentacaoSheets => ({
   id,
@@ -48,15 +57,18 @@ describe('defesa SSRF e token do webhook Google Sheets', () => {
 describe('SheetsMirrorService', () => {
   it('envia token apenas no header (nunca na query string) e aplica idempotência', async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response('{}', { status: 200 }));
-    const service = new SheetsMirrorService(
-      criarConfig({ GOOGLE_APPS_SCRIPT_URL: URL_VALIDA, GOOGLE_WEBHOOK_TOKEN: TOKEN }),
-      { fetchImpl: fetchMock as unknown as typeof fetch, backoffBaseMs: 0 },
-    );
+    const service = new SheetsMirrorService(criarConfig(CONFIG_COMPLETA), {
+      fetchImpl: fetchMock as unknown as typeof fetch,
+      backoffBaseMs: 0,
+    });
 
     const ev = eventoBase();
-    expect(await service.espelhar(ev)).toBe('ENVIADO');
-    expect(await service.espelhar(ev)).toBe('DUPLICADO');
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(await naEmpresa(() => service.espelhar(ev))).toBe('ENVIADO');
+    expect(await naEmpresa(() => service.espelhar(ev))).toBe('DUPLICADO');
+    const comNf = { ...ev, numeroNf: '123', nfPreenchidaEm: new Date() };
+    expect(await naEmpresa(() => service.espelhar(comNf))).toBe('ENVIADO');
+    expect(await naEmpresa(() => service.espelhar(comNf))).toBe('DUPLICADO');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
 
     const [urlChamada, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(urlChamada).toBe(URL_VALIDA);
@@ -70,31 +82,39 @@ describe('SheetsMirrorService', () => {
 
   it('trata timeout/falha com retry limitado e abre circuit breaker sem lançar exceção em espelharAsync', async () => {
     const fetchMock = vi.fn().mockRejectedValue(new Error('timeout simulado'));
-    const service = new SheetsMirrorService(
-      criarConfig({ GOOGLE_APPS_SCRIPT_URL: URL_VALIDA, GOOGLE_WEBHOOK_TOKEN: TOKEN }),
-      {
-        fetchImpl: fetchMock as unknown as typeof fetch,
-        maxTentativas: 2,
-        backoffBaseMs: 0,
-        limiteFalhasCircuito: 2,
-        cooldownCircuitoMs: 60_000,
-      },
-    );
+    const service = new SheetsMirrorService(criarConfig(CONFIG_COMPLETA), {
+      fetchImpl: fetchMock as unknown as typeof fetch,
+      maxTentativas: 2,
+      backoffBaseMs: 0,
+      limiteFalhasCircuito: 2,
+      cooldownCircuitoMs: 60_000,
+    });
 
     const t0 = 1_000_000;
-    expect(await service.espelhar(eventoBase('id-1'), t0)).toBe('FALHOU');
-    expect(await service.espelhar(eventoBase('id-2'), t0 + 10)).toBe('FALHOU');
+    expect(await naEmpresa(() => service.espelhar(eventoBase('id-1'), t0))).toBe('FALHOU');
+    expect(await naEmpresa(() => service.espelhar(eventoBase('id-2'), t0 + 10))).toBe('FALHOU');
     // circuito aberto: nem chama fetch
     const chamadasAntes = fetchMock.mock.calls.length;
-    expect(await service.espelhar(eventoBase('id-3'), t0 + 20)).toBe('CIRCUITO_ABERTO');
+    expect(await naEmpresa(() => service.espelhar(eventoBase('id-3'), t0 + 20))).toBe('CIRCUITO_ABERTO');
     expect(fetchMock.mock.calls.length).toBe(chamadasAntes);
 
     // espelharAsync não propaga erro para a operação principal
     expect(() => service.espelharAsync(eventoBase('id-4'))).not.toThrow();
   });
 
+  it('nunca envia evento de outra empresa, nem sem empresa no contexto, para a planilha configurada', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response('{}', { status: 200 }));
+    const service = new SheetsMirrorService(criarConfig(CONFIG_COMPLETA), {
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+    const outra = '44444444-4444-4444-8444-444444444444';
+    expect(await executarComTenant(outra, () => service.espelhar(eventoBase()))).toBe('IGNORADO');
+    expect(await service.espelhar(eventoBase())).toBe('IGNORADO');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('ignora silenciosamente quando integração não está configurada', async () => {
     const service = new SheetsMirrorService(criarConfig({}));
-    expect(await service.espelhar(eventoBase())).toBe('IGNORADO');
+    expect(await naEmpresa(() => service.espelhar(eventoBase()))).toBe('IGNORADO');
   });
 });

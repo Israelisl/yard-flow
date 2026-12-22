@@ -221,6 +221,7 @@ export const usuarios = pgTable(
     mfaObrigatorio: boolean('mfa_obrigatorio').default(false).notNull(),
     mfaAtivo: boolean('mfa_ativo').default(false).notNull(),
     mfaSegredo: varchar('mfa_segredo', { length: 128 }),
+    mfaSegredoPendente: varchar('mfa_segredo_pendente', { length: 128 }),
     mfaUltimoPassoUsado: integer('mfa_ultimo_passo_usado'),
     mfaFalhas: integer('mfa_falhas').default(0).notNull(),
     mfaBloqueadoAte: timestamp('mfa_bloqueado_ate', { withTimezone: true }),
@@ -253,10 +254,8 @@ export const cacambas = pgTable(
     materialPadraoId: integer('material_padrao_id'),
     statusCarga: statusCargaEnum('status_carga').notNull(),
     bloqueada: boolean('bloqueada').default(false).notNull(),
-    dataAtualizacao: timestamp('data_atualizacao', { withTimezone: true })
-      .defaultNow()
-      .notNull()
-      .$onUpdate(() => new Date()),
+    // conta os dias parada de quem ainda não tem movimentação: editar o cadastro não pode mexer nela
+    dataAtualizacao: timestamp('data_atualizacao', { withTimezone: true }).defaultNow().notNull(),
     versaoBackend: integer('versao_backend').default(1).notNull(),
   },
   (t) => [
@@ -297,6 +296,13 @@ export const cacambas = pgTable(
 );
 
 // ───────── Movimentações ─────────
+/** O que falta na movimentação para repetir a resposta de um envio já gravado. */
+export interface EnvioIdempotente {
+  hash: string;
+  avisos: Array<{ codigo: string; mensagem: string }>;
+  par: { movimentacaoId: string; cacambaId: number } | null;
+}
+
 export const movimentacoes = pgTable(
   'movimentacoes',
   {
@@ -328,6 +334,8 @@ export const movimentacoes = pgTable(
     estornaMovimentacaoId: uuid('estorna_movimentacao_id'),
     estadoAnteriorCacamba: jsonb('estado_anterior_cacamba').$type<EstadoAnteriorCacamba>(),
     observacao: text('observacao'),
+    chaveIdempotencia: varchar('chave_idempotencia', { length: 64 }),
+    envioIdempotente: jsonb('envio_idempotente').$type<EnvioIdempotente>(),
   },
   (t) => [
     unique('movimentacoes_tenant_id_uniq').on(t.tenantId, t.id),
@@ -384,6 +392,7 @@ export const movimentacoes = pgTable(
     check('peso_nf_positivo', sql`${t.pesoNfKg} IS NULL OR ${t.pesoNfKg} > 0`),
     check('divergencia_exige_peso_nf', sql`${t.divergenciaPercentual} IS NULL OR ${t.pesoNfKg} IS NOT NULL`),
     uniqueIndex('mov_estorna_movimentacao_unico_idx').on(t.tenantId, t.estornaMovimentacaoId),
+    uniqueIndex('mov_chave_idempotencia_unico_idx').on(t.tenantId, t.chaveIdempotencia),
     index('mov_grupo_troca_idx').on(t.grupoTrocaId),
     index('mov_cacamba_data_idx').on(t.cacambaId, t.dataHora),
     index('mov_tenant_data_idx').on(t.tenantId, t.dataHora),
@@ -606,6 +615,7 @@ export const suporteRegistros = pgTable(
     assunto: varchar('assunto', { length: 120 }).notNull(),
     mensagem: text('mensagem').notNull(),
     requestId: varchar('request_id', { length: 64 }),
+    chaveIdempotencia: varchar('chave_idempotencia', { length: 64 }),
     criadoEm: timestamp('criado_em', { withTimezone: true }).defaultNow().notNull(),
     atualizadoEm: timestamp('atualizado_em', { withTimezone: true })
       .defaultNow()
@@ -618,6 +628,7 @@ export const suporteRegistros = pgTable(
       foreignColumns: [usuarios.tenantId, usuarios.id],
       name: 'suporte_registros_tenant_autor_fk',
     }),
+    uniqueIndex('suporte_chave_idempotencia_unico_idx').on(t.tenantId, t.chaveIdempotencia),
     index('suporte_registros_tenant_tipo_idx').on(t.tenantId, t.tipo, t.criadoEm),
   ],
 );

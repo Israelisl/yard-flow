@@ -1,6 +1,9 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { RequestMethod } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
+import { PERFIS_KEY } from '../decorators/perfis.decorator';
 import * as schema from '../../db/schema';
 
 /**
@@ -84,6 +87,30 @@ describe('Invariantes multi-tenant', () => {
     }
 
     expect(violacoes).toEqual([]);
+  });
+
+  it('toda rota que altera dados declara os perfis permitidos ou está na lista de rotas abertas a qualquer perfil', async () => {
+    const LIBERADAS = new Set(['AuthController', 'SuporteController', 'ConsultaIaController']);
+    const dirModulos = join(__dirname, '..', '..', 'modules');
+    const semPerfil: string[] = [];
+
+    for (const arquivo of listarArquivosTsProducao(dirModulos).filter((a) => a.endsWith('.controller.ts'))) {
+      const exportados = (await import(pathToFileURL(arquivo).href)) as Record<string, new () => object>;
+      for (const [nome, classe] of Object.entries(exportados)) {
+        if (!nome.endsWith('Controller') || LIBERADAS.has(nome)) continue;
+        const prototipo = classe.prototype as Record<string, unknown>;
+        for (const metodo of Object.getOwnPropertyNames(prototipo)) {
+          const handler = prototipo[metodo] as object;
+          const verbo = Reflect.getMetadata('method', handler) as RequestMethod | undefined;
+          if (verbo === undefined || verbo === RequestMethod.GET) continue;
+          if (!Reflect.getMetadata(PERFIS_KEY, handler) && !Reflect.getMetadata(PERFIS_KEY, classe)) {
+            semPerfil.push(`${nome}.${metodo}`);
+          }
+        }
+      }
+    }
+
+    expect(semPerfil).toEqual([]);
   });
 
   it('DatabaseModule não usa @Global() e não exporta DRIZZLE nem PG_POOL', () => {

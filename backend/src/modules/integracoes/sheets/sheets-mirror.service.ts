@@ -1,11 +1,14 @@
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { obterTenantAtual } from '../../../db/tenant-db.service';
 import { validarUrlAppsScript } from './sheets-url';
 
 export const SHEETS_MIRROR_OPCOES = Symbol('SHEETS_MIRROR_OPCOES');
 
 export interface EventoMovimentacaoSheets {
   id: string;
+  /** NF preenchida depois da venda: é outro aviso sobre a mesma movimentação, não uma repetição. */
+  nfPreenchidaEm?: Date | string | null;
   tipoOperacao: string;
   dataHora: Date | string;
   cacamba: { id: number; numero: string };
@@ -67,8 +70,11 @@ export class SheetsMirrorService {
     const urlBruta = this.config.get<string>('GOOGLE_APPS_SCRIPT_URL')?.trim();
     const token = this.config.get<string>('GOOGLE_WEBHOOK_TOKEN')?.trim();
     if (!urlBruta || !token) return 'IGNORADO';
+    // a planilha da env é de uma empresa só: evento de outra nunca pode ir para ela
+    if (obterTenantAtual() !== this.config.get<string>('GOOGLE_ESPELHO_EMPRESA_ID')) return 'IGNORADO';
 
-    if (this.enviados.has(evento.id)) return 'DUPLICADO';
+    const chave = evento.nfPreenchidaEm ? `${evento.id}:nf` : evento.id;
+    if (this.enviados.has(chave)) return 'DUPLICADO';
     if (agora < this.circuitoAbertoAte) return 'CIRCUITO_ABERTO';
 
     const urlValidada = validarUrlAppsScript(urlBruta);
@@ -83,10 +89,11 @@ export class SheetsMirrorService {
           headers: {
             'content-type': 'application/json',
             'x-webhook-token': token,
-            'idempotency-key': evento.id,
+            'idempotency-key': chave,
           },
           body: JSON.stringify({
-            idempotencyKey: evento.id,
+            idempotencyKey: chave,
+            movimentacaoId: evento.id,
             tipoOperacao: evento.tipoOperacao,
             dataHora: evento.dataHora instanceof Date ? evento.dataHora.toISOString() : evento.dataHora,
             cacambaNumero: evento.cacamba.numero,
@@ -108,7 +115,7 @@ export class SheetsMirrorService {
 
         if (resposta.ok || redirectSeguro) {
           this.falhasConsecutivas = 0;
-          this.registrarEnviado(evento.id);
+          this.registrarEnviado(chave);
           return 'ENVIADO';
         }
       } catch {

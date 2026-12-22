@@ -2,7 +2,9 @@ import { ConflictException, Injectable, NotFoundException, UnprocessableEntityEx
 import { and, asc, desc, eq } from 'drizzle-orm';
 import { cacambas, compradoras, locais, materiais, programacoesColeta, usuarios } from '../../db/schema';
 import { TenantDbService, type Transacao } from '../../db/tenant-db.service';
+import { AuditoriaService } from '../auditoria/auditoria.service';
 import { CriarProgramacaoDto } from './dto/criar-programacao.dto';
+import { LIMITE_LISTAGEM } from '../../common/dto/paginacao.query';
 import { ListarProgramacoesQuery } from './dto/listar-programacoes.query';
 
 function erroPgUnico(erro: unknown): boolean {
@@ -13,7 +15,10 @@ function erroPgUnico(erro: unknown): boolean {
 
 @Injectable()
 export class ProgramacoesService {
-  constructor(private readonly tenantDb: TenantDbService) {}
+  constructor(
+    private readonly tenantDb: TenantDbService,
+    private readonly auditoria: AuditoriaService,
+  ) {}
 
   private consulta(tx: Transacao) {
     return tx
@@ -54,8 +59,9 @@ export class ProgramacoesService {
       .leftJoin(locais, eq(cacambas.localId, locais.id));
   }
 
-  listar(filtro: ListarProgramacoesQuery) {
-    return this.tenantDb.emTransacao((tx) =>
+  async listar(filtro: ListarProgramacoesQuery) {
+    // o corte fica com as mais recentes; a resposta continua em ordem de data
+    const recentes = await this.tenantDb.emTransacao((tx) =>
       this.consulta(tx)
         .where(
           and(
@@ -64,19 +70,21 @@ export class ProgramacoesService {
             filtro.compradoraId ? eq(programacoesColeta.compradoraId, filtro.compradoraId) : undefined,
           ),
         )
-        .orderBy(asc(programacoesColeta.dataPrevista), desc(programacoesColeta.id)),
+        .orderBy(desc(programacoesColeta.dataPrevista), asc(programacoesColeta.id))
+        .limit(filtro.limite ?? LIMITE_LISTAGEM)
+        .offset(filtro.deslocamento ?? 0),
     );
+    return recentes.reverse();
   }
 
-  private async buscarPorId(id: number) {
-    const [linha] = await this.tenantDb.emTransacao((tx) => this.consulta(tx).where(eq(programacoesColeta.id, id)));
+  private async buscarPorId(tx: Transacao, id: number) {
+    const [linha] = await this.consulta(tx).where(eq(programacoesColeta.id, id));
     return linha;
   }
 
   async criar(dto: CriarProgramacaoDto, usuarioId: number) {
-    let programacaoId: number;
     try {
-      programacaoId = await this.tenantDb.emTransacao(async (tx) => {
+      return await this.tenantDb.emTransacao(async (tx) => {
         const [cacamba] = await tx.select().from(cacambas).where(eq(cacambas.id, dto.cacambaId)).for('update');
         if (!cacamba) {
           throw new NotFoundException({
@@ -148,7 +156,19 @@ export class ProgramacoesService {
           })
           .returning({ id: programacoesColeta.id });
 
-        return criada.id;
+        await this.auditoria.registrar(
+          {
+            tenantId: cacamba.tenantId,
+            autorUsuarioId: usuarioId,
+            autorTipo: 'USUARIO',
+            acao: 'PROGRAMACAO_CRIADA',
+            alvoTipo: 'programacoes_coleta',
+            alvoId: String(criada.id),
+            estadoNovo: { cacamba: cacamba.numero, compradora: compradora.nome, dataPrevista: dto.dataPrevista },
+          },
+          tx,
+        );
+        return this.buscarPorId(tx, criada.id);
       });
     } catch (erro) {
       if (erroPgUnico(erro)) {
@@ -161,12 +181,10 @@ export class ProgramacoesService {
       }
       throw erro;
     }
-
-    return this.buscarPorId(programacaoId);
   }
 
-  async cancelar(id: number) {
-    await this.tenantDb.emTransacao(async (tx) => {
+  async cancelar(id: number, usuarioId: number) {
+    return this.tenantDb.emTransacao(async (tx) => {
       const [prog] = await tx.select().from(programacoesColeta).where(eq(programacoesColeta.id, id)).for('update');
       if (!prog) {
         throw new NotFoundException({
@@ -189,8 +207,21 @@ export class ProgramacoesService {
         .update(programacoesColeta)
         .set({ status: 'CANCELADA', atualizadoEm: new Date() })
         .where(eq(programacoesColeta.id, prog.id));
-    });
 
-    return this.buscarPorId(id);
+      await this.auditoria.registrar(
+        {
+          tenantId: prog.tenantId,
+          autorUsuarioId: usuarioId,
+          autorTipo: 'USUARIO',
+          acao: 'PROGRAMACAO_CANCELADA',
+          alvoTipo: 'programacoes_coleta',
+          alvoId: String(prog.id),
+          estadoAnterior: { status: prog.status, dataPrevista: prog.dataPrevista },
+          estadoNovo: { status: 'CANCELADA' },
+        },
+        tx,
+      );
+      return this.buscarPorId(tx, id);
+    });
   }
 }

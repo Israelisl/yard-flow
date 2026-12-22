@@ -1,14 +1,17 @@
-import { eq } from 'drizzle-orm';
+import { eq, isNull } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { garantirRolesBanco, ROLE_RUNTIME, urlComoRole } from '../../db/roles';
 import {
   auditoria,
   cacambas,
   compradoras,
+  configuracoesEmpresa,
   empresas,
   locais,
   materiais,
+  motoristaPseudonimos,
   movimentacoes,
+  programacoesColeta,
   subcontratadas,
   transportadoras,
   usuarios,
@@ -16,6 +19,7 @@ import {
 import { criarAppDeTeste } from '../../test-utils/app-teste';
 import { abrirBancoDeTeste } from '../../test-utils/banco-teste';
 import { hashSenha } from '../auth/senha';
+import { TEXTO_OCULTO } from './motorista-mascara.service';
 
 const SENHA_RUNTIME_TESTE = 'runtime_teste_config_2026';
 const SENHA_MANUTENCAO_TESTE = 'manutencao_teste_config_2026';
@@ -48,7 +52,7 @@ describe('Cadastros configuráveis, rótulos de perfil, pseudônimo de motorista
     return ((await res.json()) as { accessToken: string }).accessToken;
   }
 
-  it('mascara motorista com pseudônimo estável para AUDITOR (inclusive em justificativa/observacao), libera via ADMIN auditado e mantém nome real para LOGISTICA', async () => {
+  it('mascara motorista com pseudônimo estável para AUDITOR e textos livres ocultos, libera via ADMIN auditado e mantém nome real para LOGISTICA', async () => {
     const { app, base } = await criarAppDeTeste(urlRuntime);
     try {
       const [emp] = await banco.db
@@ -107,6 +111,14 @@ describe('Cadastros configuráveis, rótulos de perfil, pseudônimo de motorista
           motorista: 'carlos pereira',
           observacao: 'Segundo giro de CARLOS PEREIRA',
         },
+        {
+          tenantId: emp.id,
+          tipoOperacao: 'MOVIMENTACAO_INTERNA',
+          cacambaId: cac.id,
+          usuarioId: uAdmin.id,
+          taraKg: '2400.00',
+          justificativa: 'Sem motorista no campo, mas citando Cárlos Pereira',
+        },
       ]);
 
       const tokenAdmin = await login(base, 'cfg-a', 'admin@cfg.local', senha);
@@ -121,10 +133,54 @@ describe('Cadastros configuráveis, rótulos de perfil, pseudônimo de motorista
         justificativa: string | null;
         observacao: string | null;
       }>;
-      expect(movsAud1).toHaveLength(2);
-      expect(movsAud1[0].motorista).toBe('Motorista 001');
-      expect(movsAud1[1].motorista).toBe('Motorista 001');
-      expect(JSON.stringify(movsAud1).toLowerCase()).not.toContain('carlos pereira');
+      expect(movsAud1).toHaveLength(3);
+      expect(movsAud1.map((m) => m.motorista).sort()).toEqual(['Motorista 001', 'Motorista 001', null]);
+      expect(JSON.stringify(movsAud1).toLowerCase()).not.toMatch(/c[aá]rlos pereira/);
+      expect(movsAud1.map((m) => m.observacao).sort()).toEqual([TEXTO_OCULTO, TEXTO_OCULTO, null]);
+      expect(movsAud1.map((m) => m.justificativa).sort()).toEqual([TEXTO_OCULTO, TEXTO_OCULTO, null]);
+
+      // A programação não tem motorista, mas a observação pode citar alguém, até por apelido
+      const [compradora] = await banco.db
+        .insert(compradoras)
+        .values({ tenantId: emp.id, nome: 'Compradora A', transportadoraId: t.id })
+        .returning();
+      await banco.db.insert(programacoesColeta).values({
+        tenantId: emp.id,
+        dataPrevista: '2026-12-20',
+        cacambaId: cac.id,
+        compradoraId: compradora.id,
+        criadoPorId: uAdmin.id,
+        observacao: 'Carlos Pereira ou o Grandão retira às 8h',
+      });
+      for (const rota of ['programacoes', 'dashboard/pendencias-operacionais']) {
+        const res = await fetch(`${base}/api/${rota}`, { headers: { authorization: `Bearer ${tokenAud}` } });
+        const texto = await res.text();
+        expect(texto).toContain(TEXTO_OCULTO);
+        expect(texto).not.toMatch(/Carlos Pereira|Grandão/);
+      }
+
+      // Primeira leitura simultânea não dá o mesmo pseudônimo a motoristas diferentes
+      await banco.db.delete(motoristaPseudonimos);
+      await banco.db.update(movimentacoes).set({ motorista: 'Bruno Souza' }).where(isNull(movimentacoes.motorista));
+      const simultaneas = await Promise.all(
+        [1, 2, 3].map(() => fetch(`${base}/api/movimentacoes`, { headers: { authorization: `Bearer ${tokenAud}` } })),
+      );
+      expect(simultaneas.map((r) => r.status)).toEqual([200, 200, 200]);
+      const pseudonimos = await banco.db.select().from(motoristaPseudonimos);
+      expect(pseudonimos.map((p) => p.codigo).sort()).toEqual([1, 2]);
+
+      // null explícito é erro do cliente (400), e dois admins salvando juntos não desfazem um ao outro
+      const salvar = (corpo: unknown) =>
+        fetch(`${base}/api/configuracoes`, {
+          method: 'PATCH',
+          headers: { 'content-type': 'application/json', authorization: `Bearer ${tokenAdmin}` },
+          body: JSON.stringify(corpo),
+        });
+      expect((await salvar({ toleranciaPesoPercent: null })).status).toBe(400);
+      expect((await salvar({ nomeRecipiente: 'x'.repeat(150_000) })).status).toBe(413);
+      await Promise.all([salvar({ toleranciaPesoPercent: 7 }), salvar({ diasCacambaParada: 21 })]);
+      const [cfg] = await banco.db.select().from(configuracoesEmpresa);
+      expect(cfg).toMatchObject({ toleranciaPesoPercent: '7.00', diasCacambaParada: 21 });
 
       // LOGISTICA SEMPRE vê o nome real
       const resLog = await fetch(`${base}/api/movimentacoes`, { headers: { authorization: `Bearer ${tokenLog}` } });
@@ -143,6 +199,7 @@ describe('Cadastros configuráveis, rótulos de perfil, pseudônimo de motorista
       const resAud2 = await fetch(`${base}/api/movimentacoes`, { headers: { authorization: `Bearer ${tokenAud}` } });
       const movsAud2 = (await resAud2.json()) as Array<{ motorista: string }>;
       expect(movsAud2.some((m) => m.motorista === 'Carlos Pereira')).toBe(true);
+      expect(JSON.stringify(movsAud2)).toContain('Conferido com Carlos Pereira na portaria');
 
       const auds = await banco.db.select().from(auditoria).where(eq(auditoria.acao, 'AUDITOR_MOTORISTA_REAL_ALTERADO'));
       expect(auds).toHaveLength(1);

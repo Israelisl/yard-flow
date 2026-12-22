@@ -9,7 +9,7 @@ export class CodigoTotpDto {
 }
 
 export class RecuperarMfaDto {
-  @ApiProperty({ example: 'ABCD-1234-EF56' })
+  @ApiProperty({ example: 'ABCD-1234-EF56-7890-ABCD' })
   @IsString()
   @Length(8, 32)
   codigoRecuperacao!: string;

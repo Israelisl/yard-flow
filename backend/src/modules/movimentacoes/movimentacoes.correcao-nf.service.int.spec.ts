@@ -1,7 +1,7 @@
 import { ConflictException, HttpException, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { count, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { cacambas, movimentacoes } from '../../db/schema';
+import { cacambas, configuracoesEmpresa, movimentacoes } from '../../db/schema';
 import { abrirBancoDeTeste } from '../../test-utils/banco-teste';
 import { Cenario, criarCenario } from '../../test-utils/cenario';
 import { criarMovimentacoesService } from '../../test-utils/servicos';
@@ -191,6 +191,18 @@ describe('MovimentacoesService — correção de NF (banco de testes)', () => {
       const r = await corrigir({ pesoNfKg: 10476.19 }, criarMovimentacoesService(banco.db, 10));
       expect(r.movimentacao.divergenciaPercentual).toBe('5.00');
       expect(r.cacamba.bloqueada).toBe(false);
+    });
+
+    it('com a comparação de peso desligada, corrigir a NF libera a caçamba bloqueada antes', async () => {
+      await bloquear();
+      await banco.db
+        .insert(configuracoesEmpresa)
+        .values({ tenantId: c.empresa.id, comparacaoPesoAtiva: false })
+        .onConflictDoUpdate({ target: configuracoesEmpresa.tenantId, set: { comparacaoPesoAtiva: false } });
+
+      const r = await corrigir({ pesoNfKg: 10500 });
+      expect(r.cacamba.bloqueada).toBe(false);
+      expect(r.movimentacao.divergenciaPercentual).toBe('4.76');
     });
 
     it('usa a tara gravada no retorno, não a do cadastro de agora', async () => {

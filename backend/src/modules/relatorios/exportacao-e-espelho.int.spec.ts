@@ -170,7 +170,7 @@ describe('Exportação .xlsx por empresa, cofre AES-256-GCM e fila do espelho (i
       const tokenAudA = await login(base, 'exp-a', 'aud@expa.local', senha);
 
       // AUDITOR exporta movimentacoes.xlsx -> vê Motorista 001, NUNCA vê nome real nem dados da empresa B
-      const resAud = await fetch(`${base}/api/relatorios/movimentacoes.xlsx`, {
+      const resAud = await fetch(`${base}/api/relatorios/movimentacoes.xlsx?de=2026-01-01&ate=2099-12-31`, {
         headers: { authorization: `Bearer ${tokenAudA}` },
       });
       expect(resAud.status).toBe(200);
@@ -182,13 +182,30 @@ describe('Exportação .xlsx por empresa, cofre AES-256-GCM e fila do espelho (i
       expect(xmlAud).not.toContain('Segredo Empresa B');
 
       // ADMIN exporta movimentacoes.xlsx -> vê nome real da empresa A e NUNCA vê empresa B
-      const resAdmin = await fetch(`${base}/api/relatorios/movimentacoes.xlsx`, {
+      const resAdmin = await fetch(`${base}/api/relatorios/movimentacoes.xlsx?de=2026-01-01&ate=2099-12-31`, {
         headers: { authorization: `Bearer ${tokenAdminA}` },
       });
       expect(resAdmin.status).toBe(200);
       const xmlAdmin = extrairTextoXlsx(Buffer.from(await resAdmin.arrayBuffer()));
       expect(xmlAdmin).toContain('Marcos Oliveira');
       expect(xmlAdmin).not.toContain('R999');
+
+      // 1.500 movimentações: a planilha traz todas, e não só a primeira página da listagem
+      const [modelo] = await banco.db.select().from(movimentacoes).where(eq(movimentacoes.tenantId, empA.id)).limit(1);
+      const emLote = (n: number, dataHora: Date) =>
+        Array.from({ length: n }, () => ({ ...modelo, id: undefined, dataHora, observacao: null }));
+      // 02:30 UTC do dia 11 ainda é dia 10 em São Paulo
+      await banco.db.insert(movimentacoes).values(emLote(1500, new Date('2026-03-11T02:30:00Z')));
+      const exportar = (qs: string) =>
+        fetch(`${base}/api/relatorios/movimentacoes.xlsx${qs}`, {
+          headers: { authorization: `Bearer ${tokenAdminA}` },
+        });
+      const contarLinhas = async (qs: string) =>
+        extrairTextoXlsx(Buffer.from(await (await exportar(qs)).arrayBuffer())).split('<row ').length - 2;
+      expect(await contarLinhas('?de=2026-03-10&ate=2026-03-10')).toBe(1500);
+      expect(await contarLinhas('?de=2026-03-11&ate=2026-03-11')).toBe(0);
+      expect((await exportar('')).status).toBe(400);
+      expect((await exportar('?de=2026-03-11&ate=2026-03-10')).status).toBe(422);
 
       // Teto de linhas configurável por empresa (limite = 0 -> 422 LIMITE_LINHAS_EXPORTACAO_EXCEDIDO)
       await banco.db
@@ -198,7 +215,7 @@ describe('Exportação .xlsx por empresa, cofre AES-256-GCM e fila do espelho (i
           target: configuracoesEmpresa.tenantId,
           set: { limiteLinhasExportacao: 0 },
         });
-      const resAcimaLimite = await fetch(`${base}/api/relatorios/movimentacoes.xlsx`, {
+      const resAcimaLimite = await fetch(`${base}/api/relatorios/movimentacoes.xlsx?de=2026-01-01&ate=2099-12-31`, {
         headers: { authorization: `Bearer ${tokenAdminA}` },
       });
       expect(resAcimaLimite.status).toBe(422);
@@ -263,6 +280,33 @@ describe('Exportação .xlsx por empresa, cofre AES-256-GCM e fila do espelho (i
     expect(executor).toHaveBeenCalledTimes(1);
     expect(executor.mock.calls[0][0]).toEqual({ webhookUrl: webhookReal, segredo: segredoReal });
 
+    // Falha no envio fica gravada, não segura transação aberta e desiste na 5ª tentativa, liberando a fila
+    const itemInvalido = await espelhoFila.enfileirar(empA.id, 'MOVIMENTACAO_REGISTRADA', { numero: 'RUIM' });
+    await banco.db
+      .update(filaEspelhoPlanilha)
+      .set({ criadoEm: new Date('2020-01-01') })
+      .where(eq(filaEspelhoPlanilha.id, itemInvalido.id));
+    const lerItem = async () =>
+      (await banco.db.select().from(filaEspelhoPlanilha).where(eq(filaEspelhoPlanilha.id, itemInvalido.id)))[0];
+    const falha = vi.fn(async () => {
+      expect((await lerItem()).status).toBe('PROCESSANDO');
+      throw new Error('planilha recusou contato@exemplo.local');
+    });
+    for (let i = 1; i <= 5; i++) {
+      const r = await espelhoFila.consumirProximoDaEmpresa(empA.id, falha);
+      expect(r).toEqual({ status: i < 5 ? 'PENDENTE' : 'FALHOU', itemId: itemInvalido.id });
+      expect(await lerItem()).toMatchObject({ tentativas: i, ultimoErro: 'planilha recusou [EMAIL_REDIGIDO]' });
+    }
+    // item largado no meio do envio volta a ser consumido depois de 5 minutos
+    await banco.db
+      .update(filaEspelhoPlanilha)
+      .set({ status: 'PROCESSANDO', processadoEm: new Date(Date.now() - 6 * 60_000) })
+      .where(eq(filaEspelhoPlanilha.id, itemInvalido.id));
+    expect(await espelhoFila.consumirProximoDaEmpresa(empA.id, vi.fn())).toEqual({
+      status: 'CONCLUIDO',
+      itemId: itemInvalido.id,
+    });
+
     // Suspende empresa -> 2º item é pausado, executor NÃO é chamado e auditoria registra ESPELHO_PAUSADO_SUSPENSAO
     await banco.db.update(empresas).set({ estado: 'SUSPENSA' }).where(eq(empresas.id, empA.id));
     const segundo = await espelhoFila.consumirProximoDaEmpresa(empA.id, executor);
@@ -270,7 +314,7 @@ describe('Exportação .xlsx por empresa, cofre AES-256-GCM e fila do espelho (i
     expect(executor).toHaveBeenCalledTimes(1);
 
     const itens = await banco.db.select().from(filaEspelhoPlanilha).where(eq(filaEspelhoPlanilha.tenantId, empA.id));
-    expect(itens.map((i) => i.status).sort()).toEqual(['CONCLUIDO', 'PAUSADO_SUSPENSAO']);
+    expect(itens.map((i) => i.status).sort()).toEqual(['CONCLUIDO', 'CONCLUIDO', 'PAUSADO_SUSPENSAO']);
 
     const auds = await banco.db.select().from(auditoria).where(eq(auditoria.acao, 'ESPELHO_PAUSADO_SUSPENSAO'));
     expect(auds).toHaveLength(1);

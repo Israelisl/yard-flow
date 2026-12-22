@@ -14,17 +14,7 @@ coverage
 backend/seed-data/real.json
 *.tsbuildinfo
 
-# Agentes e MCP (locais)
-AGENTS.md
-CLAUDE.md
-GEMINI.md
-.agents/
-.agent/
-.claude/
-.cursor/
-.codex/
-.mcp.json
-mcp_config.json
+# Arquivos locais
 verificar
 docs/relatorios/
 docs/plano-multi-tenant/

@@ -1,8 +1,9 @@
 import { parseArgs } from 'node:util';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { db, pool } from './index';
-import { EMPRESA_DEMO_CODIGO, empresas, usuarios } from './schema';
-import { gerarSenhaTemporaria, hashSenha } from '../modules/auth/senha';
+import { auditoria, EMPRESA_DEMO_CODIGO, empresas, sessoes, usuarios } from './schema';
+import { gerarSenhaTemporaria, VALIDADE_SENHA_TEMPORARIA_MS } from '../modules/auth/mfa-totp';
+import { hashSenha } from '../modules/auth/senha';
 
 const PERFIS = ['ADMIN', 'CONTROLE', 'LOGISTICA', 'AUDITOR'] as const;
 type Perfil = (typeof PERFIS)[number];
@@ -39,11 +40,23 @@ async function main() {
     .where(and(eq(usuarios.tenantId, empresa.id), eq(usuarios.email, email)))
     .limit(1);
   const senha = gerarSenhaTemporaria();
-  const senhaHash = await hashSenha(senha);
+  const credencial = {
+    senhaHash: await hashSenha(senha),
+    trocaSenhaObrigatoria: true,
+    senhaTemporariaExpiraEm: new Date(Date.now() + VALIDADE_SENHA_TEMPORARIA_MS),
+  };
+  const registro = { tenantId: empresa.id, autorTipo: 'DONO', alvoTipo: 'usuarios' } as const;
 
   if (values.redefinir) {
     if (!existente) throw new Error(`Não existe usuário com o e-mail ${email}.`);
-    await db.update(usuarios).set({ senhaHash }).where(eq(usuarios.id, existente.id));
+    await db.transaction(async (tx) => {
+      await tx.update(usuarios).set(credencial).where(eq(usuarios.id, existente.id));
+      await tx
+        .update(sessoes)
+        .set({ revogadaEm: new Date() })
+        .where(and(eq(sessoes.usuarioId, existente.id), isNull(sessoes.revogadaEm)));
+      await tx.insert(auditoria).values({ ...registro, acao: 'SENHA_RESETADA', alvoId: String(existente.id) });
+    });
     console.log(`Senha de ${email} redefinida (os logins antigos deixam de valer).`);
     if (!existente.ativo) console.log('ATENÇÃO: este usuário está INATIVO e continuará sem conseguir entrar.');
   } else {
@@ -56,13 +69,21 @@ async function main() {
     if (!PERFIS.includes(perfil)) {
       throw new Error(`--perfil deve ser um destes: ${PERFIS.join(', ')}.`);
     }
-    await db.insert(usuarios).values({ tenantId: empresa.id, nome, email, perfil, senhaHash });
+    await db.transaction(async (tx) => {
+      const [novo] = await tx
+        .insert(usuarios)
+        .values({ tenantId: empresa.id, nome, email, perfil, ...credencial, mfaObrigatorio: perfil === 'ADMIN' })
+        .returning({ id: usuarios.id });
+      await tx
+        .insert(auditoria)
+        .values({ ...registro, acao: 'USUARIO_CRIADO', alvoId: String(novo.id), estadoNovo: { perfil } });
+    });
     console.log(`Usuário criado na empresa "${empresa.codigo}": ${nome} <${email}> (${perfil}).`);
   }
 
   console.log('\n  Senha temporária (aparece só agora, anote):');
   console.log(`  ${senha}\n`);
-  console.log('Entre no sistema e troque-a em POST /api/auth/trocar-senha.');
+  console.log('Vale por 72 horas: o sistema pede a troca no primeiro acesso.');
 }
 
 main()

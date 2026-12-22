@@ -17,7 +17,8 @@ export interface EntradaCorrecaoNf {
   /** O que o operador informou; o que não vier continua como está. */
   correcao: { numeroNf: string | null; pesoNfKg: number | null };
   justificativa: string | null;
-  toleranciaPercent: number;
+  /** Nula quando a empresa desligou a comparação de peso: qualquer correção libera a caçamba. */
+  toleranciaPercent: number | null;
   agora: Date;
   dataHora: Date;
   dataUltimaMovimentacao: Date | null;
@@ -104,7 +105,7 @@ export function avaliarCorrecaoNf(e: EntradaCorrecaoNf): AvaliacaoCorrecaoNf {
 
   // 5. se a divergência continua acima da tolerância, a correção precisa de justificativa
   const divergenciaTexto = `${formatar(divergenciaPercentual, 2)}%`;
-  const toleranciaTexto = `${formatar(e.toleranciaPercent, 2)}%`;
+  const toleranciaTexto = `${formatar(e.toleranciaPercent ?? 0, 2)}%`;
   if (excedeTolerancia && !e.justificativa?.trim()) {
     return recusar(
       regra(
@@ -122,7 +123,10 @@ export function avaliarCorrecaoNf(e: EntradaCorrecaoNf): AvaliacaoCorrecaoNf {
       }
     : {
         codigo: 'CACAMBA_LIBERADA',
-        mensagem: `A divergência caiu para ${divergenciaTexto}, dentro da tolerância de ${toleranciaTexto}: a caçamba ${cacamba.numero} foi liberada.`,
+        mensagem:
+          e.toleranciaPercent === null
+            ? `A comparação de peso está desligada: a caçamba ${cacamba.numero} foi liberada, com divergência de ${divergenciaTexto}.`
+            : `A divergência caiu para ${divergenciaTexto}, dentro da tolerância de ${toleranciaTexto}: a caçamba ${cacamba.numero} foi liberada.`,
       };
 
   return {
