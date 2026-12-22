@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { Logger, type ArgumentsHost } from '@nestjs/common';
+import { describe, expect, it, vi } from 'vitest';
+import { HttpExceptionRequestIdFilter } from './http-exception-request-id.filter';
 import { executarComTenant } from '../../db/tenant-db.service';
 import { executarComRequestId } from './request-context';
 import {
@@ -59,5 +61,29 @@ describe('sanitizador-log e logs estruturados', () => {
       data: new Date('2026-01-01T00:00:00Z'),
     });
     expect(profundo?.data).toBe('2026-01-01T00:00:00.000Z');
+  });
+});
+
+describe('HttpExceptionRequestIdFilter', () => {
+  it('registra o SQL que falhou sem os valores da consulta', () => {
+    const erroLog = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    const json = vi.fn();
+    const host = {
+      switchToHttp: () => ({
+        getResponse: () => ({ status: () => ({ json }) }),
+        getRequest: () => ({ method: 'POST', path: '/api/x' }),
+      }),
+    } as unknown as ArgumentsHost;
+
+    new HttpExceptionRequestIdFilter().catch(
+      new Error('Failed query: insert into t values ($1)\nparams: Fulano Sigiloso,\noutra linha'),
+      host,
+    );
+
+    const linha = String(erroLog.mock.calls[0][0]);
+    erroLog.mockRestore();
+    expect(linha).toContain('insert into t values ($1)');
+    expect(linha).not.toMatch(/Fulano|outra linha/);
+    expect(JSON.stringify(json.mock.calls)).not.toContain('Failed query');
   });
 });

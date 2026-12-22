@@ -56,7 +56,9 @@ export class HttpExceptionRequestIdFilter implements ExceptionFilter {
       return;
     }
 
-    const mensagemErro = exception instanceof Error ? exception.message : 'Erro interno não tratado';
+    // o Drizzle anexa os valores da consulta (nomes, e-mails, hashes): no log fica só o SQL
+    const mensagemErro =
+      exception instanceof Error ? exception.message.replace(/\nparams:[\s\S]*/, '') : 'Erro interno não tratado';
     this.logger.error(
       formatarLogEstruturado('error', 'http.erro_interno', {
         metodo: req.method,
