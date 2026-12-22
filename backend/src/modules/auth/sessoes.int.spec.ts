@@ -116,6 +116,46 @@ describe('Sessões revogáveis, expirações, TRUST_PROXY e faxina em lotes (int
     }
   });
 
+  it('login continua válido quando o relógio do banco está atrasado em relação ao da API', async () => {
+    const { app, base } = await criarAppDeTeste(urlRuntime);
+    try {
+      // simula o banco 6h atrasado: é o que o DEFAULT now() gravaria
+      await banco.pool.query(
+        "ALTER TABLE sessoes ALTER COLUMN criada_em SET DEFAULT now() - interval '6 hours', " +
+          "ALTER COLUMN ultimo_acesso_em SET DEFAULT now() - interval '6 hours'",
+      );
+      const [emp] = await banco.db
+        .insert(empresas)
+        .values({ codigo: 'relogio-a', nome: 'Relogio A', estado: 'ATIVA' })
+        .returning();
+      const senha = 'SenhaRelogio123!';
+      await banco.db.insert(usuarios).values({
+        tenantId: emp.id,
+        nome: 'Operador Relogio',
+        email: 'relogio@ses.local',
+        senhaHash: await hashSenha(senha),
+        perfil: 'ADMIN',
+      });
+
+      const login = await fetch(`${base}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ codigoEmpresa: 'relogio-a', email: 'relogio@ses.local', senha }),
+      });
+      const { accessToken } = (await login.json()) as { accessToken: string };
+      const me = await fetch(`${base}/api/auth/me`, { headers: { authorization: `Bearer ${accessToken}` } });
+      expect(me.status).toBe(200);
+
+      const [sessao] = await banco.db.select().from(sessoes);
+      expect(Math.abs(Date.now() - sessao.criadaEm.getTime())).toBeLessThan(60_000);
+    } finally {
+      await banco.pool.query(
+        'ALTER TABLE sessoes ALTER COLUMN criada_em SET DEFAULT now(), ALTER COLUMN ultimo_acesso_em SET DEFAULT now()',
+      );
+      await app.close();
+    }
+  });
+
   it('aplica throttle de 60s em ultimo_acesso_em, expiração por inatividade e expiração absoluta', async () => {
     const { app, base } = await criarAppDeTeste(urlRuntime);
     try {
