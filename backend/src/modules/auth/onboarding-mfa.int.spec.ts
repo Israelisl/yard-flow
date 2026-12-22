@@ -53,6 +53,13 @@ describe('Onboarding por senha temporária (72h), teto de usuários, MFA TOTP e 
       });
       const { accessToken: tokenAdmin } = (await loginAdmin.json()) as { accessToken: string };
 
+      const reautenticar = await fetch(`${base}/api/auth/reautenticar`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${tokenAdmin}` },
+        body: JSON.stringify({ senha: senhaAdmin }),
+      });
+      expect(reautenticar.status).toBe(200);
+
       // Admin da empresa NÃO pode criar outro ADMIN (D14)
       const resCriarAdmin = await fetch(`${base}/api/usuarios`, {
         method: 'POST',
@@ -128,7 +135,8 @@ describe('Onboarding por senha temporária (72h), teto de usuários, MFA TOTP e 
       expect(resReusoTemp.status).toBe(401);
       expect(((await resReusoTemp.json()) as { message: string }).message).toBe(MSG_LOGIN_INVALIDO);
 
-      // Reset pelo admin exige reautenticação recente
+      // Reset pelo admin exige reautenticação recente (a feita para criar o usuário já venceu)
+      await banco.db.update(sessoes).set({ reautenticadoEm: new Date(Date.now() - 6 * 60_000) });
       const resResetSemReauth = await fetch(`${base}/api/usuarios/${criado.id}/reset-senha`, {
         method: 'POST',
         headers: { authorization: `Bearer ${tokenAdmin}` },
@@ -459,6 +467,10 @@ describe('Onboarding por senha temporária (72h), teto de usuários, MFA TOTP e 
       expect((await chamar('GET', '/auth/me', sessaoOperador)).status).toBe(401);
 
       expect((await chamar('POST', '/usuarios', token, { ...novo(9), nome: '   ' })).status).toBe(400);
+      const reautenticado = { reautenticadoEm: new Date() };
+      await banco.db.update(sessoes).set({ reautenticadoEm: new Date(Date.now() - 6 * 60_000) });
+      expect((await chamar('POST', '/usuarios', token, novo(9))).corpo.codigo).toBe('REAUTENTICACAO_OBRIGATORIA');
+      await banco.db.update(sessoes).set(reautenticado);
 
       expect((await chamar('PATCH', rota, token, { ativo: false, perfil: 'AUDITOR' })).corpo).toMatchObject({
         ativo: false,

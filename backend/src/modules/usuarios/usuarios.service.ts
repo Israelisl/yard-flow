@@ -42,6 +42,9 @@ export class UsuariosService {
   }
 
   async criarPeloAdmin(admin: UsuarioAutenticado, dto: CriarUsuarioDto) {
+    // sessão furtada não cria uma conta que sobreviva ao encerramento dela
+    exigirReautenticacaoRecente(admin);
+
     // Defesa em profundidade além do DTO: nenhum endpoint da empresa cria ADMIN (D14)
     if ((dto.perfil as string) === 'ADMIN') {
       throw new ForbiddenException({

@@ -33,6 +33,36 @@ export default function UsuariosPage() {
   const [confirmarResetId, setConfirmarResetId] = useState<number | null>(null);
   const [senhaEmitida, setSenhaEmitida] = useState<SenhaTemporariaEmitida | null>(null);
 
+  const [pedirSenha, setPedirSenha] = useState(false);
+  const [senhaAdmin, setSenhaAdmin] = useState('');
+  const [codigoTotp, setCodigoTotp] = useState('');
+  const [aviso, setAviso] = useState<string | null>(null);
+
+  /** Ação sensível fora da janela de 5 minutos: abre a confirmação de senha em vez de só mostrar o erro. */
+  function mostrarFalha(res: { mensagem: string; codigo?: string }) {
+    if (res.codigo === 'REAUTENTICACAO_OBRIGATORIA') setPedirSenha(true);
+    else setErro(res.mensagem);
+  }
+
+  async function confirmarIdentidade(e: React.FormEvent) {
+    e.preventDefault();
+    setErro(null);
+    setEnviando(true);
+    const res = await chamarProxyCliente('/auth/reautenticar', {
+      metodo: 'POST',
+      corpo: { senha: senhaAdmin, ...(codigoTotp.trim() ? { codigoTotp: codigoTotp.trim() } : {}) },
+    });
+    setEnviando(false);
+    if (!res.ok) {
+      setErro(res.mensagem);
+      return;
+    }
+    setPedirSenha(false);
+    setSenhaAdmin('');
+    setCodigoTotp('');
+    setAviso('Identidade confirmada. Repita a ação nos próximos 5 minutos.');
+  }
+
   const carregar = useCallback(async () => {
     setCarregando(true);
     setErro(null);
@@ -54,6 +84,7 @@ export default function UsuariosPage() {
   async function criarUsuario(e: React.FormEvent) {
     e.preventDefault();
     setErro(null);
+    setAviso(null);
     setSenhaEmitida(null);
     setEnviando(true);
     const res = await chamarProxyCliente<{
@@ -68,7 +99,7 @@ export default function UsuariosPage() {
     setEnviando(false);
     setConfirmarResetId(null);
     if (!res.ok) {
-      setErro(res.mensagem);
+      mostrarFalha(res);
       return;
     }
     setSenhaEmitida({
@@ -83,6 +114,7 @@ export default function UsuariosPage() {
 
   async function resetarSenha(u: UsuarioLista) {
     setErro(null);
+    setAviso(null);
     setSenhaEmitida(null);
     setEnviando(true);
     const res = await chamarProxyCliente<{ senhaTemporaria: string; senhaTemporariaExpiraEm?: string }>(
@@ -92,7 +124,7 @@ export default function UsuariosPage() {
     setEnviando(false);
     setConfirmarResetId(null);
     if (!res.ok) {
-      setErro(res.mensagem);
+      mostrarFalha(res);
       return;
     }
     setSenhaEmitida({
@@ -114,6 +146,50 @@ export default function UsuariosPage() {
       </div>
 
       {erro ? <EstadoErro mensagem={erro} aoTentarNovamente={() => void carregar()} /> : null}
+
+      {aviso ? (
+        <div className="alert alert-ok" role="status">
+          {aviso}
+        </div>
+      ) : null}
+
+      {pedirSenha ? (
+        <form
+          onSubmit={confirmarIdentidade}
+          className="card form-grid"
+          aria-labelledby="titulo-confirmar"
+          style={{ alignItems: 'end' }}
+        >
+          <h2 id="titulo-confirmar" style={{ margin: 0, fontSize: '1.2rem', gridColumn: '1 / -1' }}>
+            Confirme sua senha para continuar
+          </h2>
+          <div className="field">
+            <label htmlFor="uSenhaAdmin">Sua senha atual</label>
+            <input
+              id="uSenhaAdmin"
+              type="password"
+              autoComplete="current-password"
+              autoFocus
+              required
+              value={senhaAdmin}
+              onChange={(e) => setSenhaAdmin(e.target.value)}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="uTotp">Código de 6 dígitos do autenticador</label>
+            <input
+              id="uTotp"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              value={codigoTotp}
+              onChange={(e) => setCodigoTotp(e.target.value)}
+            />
+          </div>
+          <button type="submit" className="btn-primary" disabled={enviando}>
+            {enviando ? 'Confirmando...' : 'Confirmar'}
+          </button>
+        </form>
+      ) : null}
 
       {senhaEmitida ? (
         <section className="alert alert-ok" role="status" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
