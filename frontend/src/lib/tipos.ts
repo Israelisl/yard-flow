@@ -5,6 +5,7 @@ export interface Usuario {
   nome: string;
   email: string;
   perfil: PerfilUsuario;
+  empresa?: string;
   trocaSenhaObrigatoria?: boolean;
   mfaAtivo?: boolean;
   mfaPendente?: boolean;

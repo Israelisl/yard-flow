@@ -17,6 +17,8 @@ const ITENS_NAV = [
   { href: '/consulta', label: 'Consulta' },
 ];
 
+const ITEM_PERFIL = { href: '/perfil', label: 'Meu perfil' };
+
 const ITENS_MENU_ADMIN = [
   { href: '/cadastros', label: 'Cadastros' },
   { href: '/usuarios', label: 'Usuários' },
@@ -61,9 +63,8 @@ export function AppShell({ usuario, children }: { usuario: Usuario; children?: R
     router.refresh();
   }
 
-  const rotaAdminAtiva =
-    usuario.perfil === 'ADMIN' &&
-    ITENS_MENU_ADMIN.some((item) => pathname === item.href || pathname.startsWith(`${item.href}/`));
+  const itensMenu = usuario.perfil === 'ADMIN' ? [ITEM_PERFIL, ...ITENS_MENU_ADMIN] : [ITEM_PERFIL];
+  const rotaDoMenuAtiva = itensMenu.some((item) => pathname === item.href || pathname.startsWith(`${item.href}/`));
 
   return (
     <div className="shell">
@@ -102,7 +103,7 @@ export function AppShell({ usuario, children }: { usuario: Usuario; children?: R
           <ThemeToggle compacto />
           <button
             type="button"
-            className={rotaAdminAtiva || menuAberto ? 'btn-menu-conta btn-menu-conta-ativo' : 'btn-menu-conta'}
+            className={rotaDoMenuAtiva || menuAberto ? 'btn-menu-conta btn-menu-conta-ativo' : 'btn-menu-conta'}
             aria-label="Menu da conta"
             aria-haspopup="menu"
             aria-expanded={menuAberto}
@@ -118,24 +119,22 @@ export function AppShell({ usuario, children }: { usuario: Usuario; children?: R
 
           <div id="menu-conta-painel" className="conta-menu" role="menu" aria-label="Opções da conta" hidden={!menuAberto}>
             <div className="conta-menu-usuario">{usuario.nome}</div>
-            {usuario.perfil === 'ADMIN'
-              ? ITENS_MENU_ADMIN.map((item) => {
-                  const ativo = pathname === item.href || pathname.startsWith(`${item.href}/`);
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      role="menuitem"
-                      aria-current={ativo ? 'page' : undefined}
-                      className={ativo ? 'conta-menu-item conta-menu-item-ativo' : 'conta-menu-item'}
-                      onClick={() => setMenuAberto(false)}
-                    >
-                      {item.label}
-                    </Link>
-                  );
-                })
-              : null}
-            {usuario.perfil === 'ADMIN' ? <div className="conta-menu-sep" role="separator" /> : null}
+            {itensMenu.map((item) => {
+              const ativo = pathname === item.href || pathname.startsWith(`${item.href}/`);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  role="menuitem"
+                  aria-current={ativo ? 'page' : undefined}
+                  className={ativo ? 'conta-menu-item conta-menu-item-ativo' : 'conta-menu-item'}
+                  onClick={() => setMenuAberto(false)}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
+            <div className="conta-menu-sep" role="separator" />
             <button
               type="button"
               role="menuitem"
