@@ -1,15 +1,23 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { NextRequest } from 'next/server';
+import { GET as sessaoAtual } from '@/app/api/sessao/me/route';
+import { POST as entrar } from '@/app/api/sessao/login/route';
+import { GET as proxy } from '@/app/api/proxy/[...caminho]/route';
 import {
   CABECALHOS_PRIVADOS,
+  chamarApiServidor,
   extrairIpCliente,
   NOME_COOKIE_SESSAO_DEV,
   NOME_COOKIE_SESSAO_HOST,
   nomeCookieSessao,
   opcoesCookieSessao,
+  sessaoRecusada,
   usarCookieSeguro,
 } from './api-client';
+
+vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => ({ value: 'token-ficticio' }) }) }));
 
 function listarArquivos(dir: string): string[] {
   const saida: string[] = [];
@@ -71,6 +79,74 @@ describe('segurança da sessão, cookie __Host-, cabeçalhos anti-cache e variá
       expect(conteudo, `NEXT_PUBLIC_ encontrado em ${arquivo}`).not.toMatch(
         /NEXT_PUBLIC_.*(SECRET|TOKEN|KEY|PASSWORD|DATABASE)/i,
       );
+    }
+  });
+});
+
+describe('API fora do ar ou com erro', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const semConexao = () => vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('fetch failed')));
+  const apiResponde = (status: number) =>
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => Response.json({ statusCode: status, message: 'x' }, { status })));
+  const requisicao = (caminho: string, init?: ConstructorParameters<typeof NextRequest>[1]) =>
+    new NextRequest(`http://localhost:3001${caminho}`, init);
+
+  it('falha de conexão vira resposta 503, sem lançar exceção', async () => {
+    semConexao();
+    expect(await chamarApiServidor('/dashboard/resumo')).toMatchObject({
+      ok: false,
+      status: 503,
+      erro: { codigo: 'API_INDISPONIVEL' },
+    });
+  });
+
+  it('só 401 e 403 contam como sessão recusada', () => {
+    expect([401, 403, 429, 500, 503].filter(sessaoRecusada)).toEqual([401, 403]);
+  });
+
+  it('consulta da sessão só apaga o cookie com 401', async () => {
+    semConexao();
+    const fora = await sessaoAtual(requisicao('/api/sessao/me'));
+    expect(fora.status).toBe(503);
+    expect(fora.headers.get('set-cookie')).toBeNull();
+
+    apiResponde(429);
+    const limitada = await sessaoAtual(requisicao('/api/sessao/me'));
+    expect(limitada.status).toBe(429);
+    expect(limitada.headers.get('set-cookie')).toBeNull();
+
+    apiResponde(401);
+    const expirada = await sessaoAtual(requisicao('/api/sessao/me'));
+    expect(expirada.status).toBe(401);
+    expect(expirada.headers.get('set-cookie')).toContain('Max-Age=0');
+  });
+
+  it('login não culpa as credenciais quando a API está fora', async () => {
+    const tentar = () =>
+      entrar(
+        requisicao('/api/sessao/login', {
+          method: 'POST',
+          headers: { origin: 'http://localhost:3001', host: 'localhost:3001', 'content-type': 'application/json' },
+          body: JSON.stringify({ codigoEmpresa: 'empresa', email: 'a@exemplo.com', senha: 'senha-ficticia' }),
+        }),
+      );
+    semConexao();
+    const fora = await tentar();
+    expect(fora.status).toBe(503);
+    expect((await fora.json()).message).toContain('indisponível');
+
+    apiResponde(401);
+    expect((await (await tentar()).json()).message).toContain('Credenciais inválidas');
+  });
+
+  it('proxy devolve 503 na consulta e na exportação', async () => {
+    semConexao();
+    for (const caminho of [['cacambas'], ['relatorios', 'cacambas.xlsx']]) {
+      const resposta = await proxy(requisicao(`/api/proxy/${caminho.join('/')}`), {
+        params: Promise.resolve({ caminho }),
+      });
+      expect(resposta.status, caminho.join('/')).toBe(503);
     }
   });
 });

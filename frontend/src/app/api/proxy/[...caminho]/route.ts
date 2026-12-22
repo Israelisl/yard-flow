@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import {
   CABECALHOS_PRIVADOS,
   chamarApiServidor,
+  ERRO_API_INDISPONIVEL,
   extrairIpCliente,
   nomeCookieSessao,
   obterApiUrlServidor,
@@ -44,7 +45,8 @@ async function encaminhar(
         ...(ipCliente ? { 'x-forwarded-for': ipCliente } : {}),
       },
       cache: 'no-store',
-    });
+    }).catch(() => null);
+    if (!resp) return NextResponse.json(ERRO_API_INDISPONIVEL, { status: 503, headers: CABECALHOS_PRIVADOS });
     if (!resp.ok) {
       const resposta = NextResponse.json(
         { message: 'Não foi possível exportar o relatório.' },

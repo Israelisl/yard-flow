@@ -51,6 +51,18 @@ export interface ErroApi {
   codigo?: string;
 }
 
+/** API fora do ar vira resposta 503, para a tela avisar em vez de quebrar. */
+export const ERRO_API_INDISPONIVEL: ErroApi = {
+  statusCode: 503,
+  message: 'Sistema temporariamente indisponível. Tente novamente em instantes.',
+  codigo: 'API_INDISPONIVEL',
+};
+
+/** Só 401 e 403 dizem algo sobre a sessão; qualquer outro erro é da API e não deve deslogar ninguém. */
+export function sessaoRecusada(status: number): boolean {
+  return status === 401 || status === 403;
+}
+
 export async function chamarApiServidor<T>(
   caminho: string,
   opcoes: {
@@ -61,7 +73,8 @@ export async function chamarApiServidor<T>(
   } = {},
 ): Promise<{ ok: true; status: number; dados: T } | { ok: false; status: number; erro: ErroApi }> {
   const { metodo = 'GET', token, corpo, ipCliente } = opcoes;
-  const resposta = await fetch(`${obterApiUrlServidor()}${caminho}`, {
+  const url = `${obterApiUrlServidor()}${caminho}`;
+  const resposta = await fetch(url, {
     method: metodo,
     headers: {
       ...(corpo === undefined ? {} : { 'content-type': 'application/json' }),
@@ -70,7 +83,8 @@ export async function chamarApiServidor<T>(
     },
     body: corpo === undefined ? undefined : JSON.stringify(corpo),
     cache: 'no-store',
-  });
+  }).catch(() => null);
+  if (!resposta) return { ok: false, status: 503, erro: ERRO_API_INDISPONIVEL };
 
   const payload = (await resposta.json().catch(() => null)) as T | ErroApi | null;
   if (resposta.ok) {

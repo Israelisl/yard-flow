@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import {
   CABECALHOS_PRIVADOS,
   chamarApiServidor,
+  ERRO_API_INDISPONIVEL,
   extrairIpCliente,
   nomeCookieSessao,
   opcoesCookieSessao,
@@ -35,7 +36,10 @@ export async function POST(req: NextRequest) {
 
   if (!res.ok) {
     return NextResponse.json(
-      { message: 'Credenciais inválidas ou conta temporariamente bloqueada.' },
+      {
+        message:
+          res.status >= 500 ? ERRO_API_INDISPONIVEL.message : 'Credenciais inválidas ou conta temporariamente bloqueada.',
+      },
       { status: res.status, headers: CABECALHOS_PRIVADOS },
     );
   }
