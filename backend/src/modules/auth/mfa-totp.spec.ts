@@ -43,6 +43,7 @@ describe('mfa-totp e senha temporária', () => {
     const { emClaro, hashes } = gerarCodigosRecuperacao(8);
     expect(emClaro).toHaveLength(8);
     expect(hashes).toHaveLength(8);
+    expect(emClaro[0]).toMatch(/^([0-9A-F]{4}-){4}[0-9A-F]{4}$/);
     expect(hashes[0]).toBe(hashCodigoRecuperacao(emClaro[0].toLowerCase().replace(/-/g, '')));
     expect(hashes[0]).not.toContain(emClaro[0]);
   });

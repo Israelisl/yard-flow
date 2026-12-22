@@ -151,8 +151,8 @@ export function gerarCodigosRecuperacao(quantidade = 8): { emClaro: string[]; ha
   const emClaro: string[] = [];
   const hashes: string[] = [];
   for (let i = 0; i < quantidade; i++) {
-    const bruto = randomBytes(6).toString('hex').toUpperCase(); // 12 hex chars
-    const formatado = `${bruto.slice(0, 4)}-${bruto.slice(4, 8)}-${bruto.slice(8, 12)}`;
+    // 80 bits: o hash gravado não tem sal, então o código precisa resistir a força bruta fora do sistema
+    const formatado = randomBytes(10).toString('hex').toUpperCase().match(/.{4}/g)!.join('-');
     emClaro.push(formatado);
     hashes.push(hashCodigoRecuperacao(formatado));
   }
