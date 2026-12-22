@@ -1,6 +1,6 @@
 import { ConflictException, HttpException, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cacambas } from '../../db/schema';
 import { abrirBancoDeTeste } from '../../test-utils/banco-teste';
 import { Cenario, criarCenario } from '../../test-utils/cenario';
@@ -47,14 +47,14 @@ describe('ProgramacoesService — programação diária de coletas (banco de tes
       {
         cacambaId: c.cacambas.cheia.id,
         compradoraId: c.compradoras.A.id,
-        dataPrevista: '2026-12-20',
+        dataPrevista: '2099-12-20',
         observacao: 'Coleta 08h',
       },
       c.usuario.id,
     );
 
     expect(prog).toMatchObject({
-      dataPrevista: '2026-12-20',
+      dataPrevista: '2099-12-20',
       status: 'AGENDADA',
       cacamba: { id: c.cacambas.cheia.id, numero: 'R020' },
       compradora: { id: c.compradoras.A.id, nome: 'Compradora A' },
@@ -70,7 +70,7 @@ describe('ProgramacoesService — programação diária de coletas (banco de tes
       c.usuario.id,
     );
 
-    const lista = await service.listar({ dataPrevista: '2026-12-20' });
+    const lista = await service.listar({ dataPrevista: '2099-12-20' });
     expect(lista).toHaveLength(1);
     expect(lista[0]).toMatchObject({
       id: prog.id,
@@ -81,13 +81,13 @@ describe('ProgramacoesService — programação diária de coletas (banco de tes
 
   it('recusa caçamba inexistente, vazia, bloqueada ou compradora inativa', async () => {
     await esperarErro(
-      service.criar({ cacambaId: 999999, compradoraId: c.compradoras.A.id, dataPrevista: '2026-12-20' }, c.usuario.id),
+      service.criar({ cacambaId: 999999, compradoraId: c.compradoras.A.id, dataPrevista: '2099-12-20' }, c.usuario.id),
       NotFoundException,
       'CACAMBA_NAO_ENCONTRADA',
     );
     await esperarErro(
       service.criar(
-        { cacambaId: c.cacambas.r1.id, compradoraId: c.compradoras.A.id, dataPrevista: '2026-12-20' },
+        { cacambaId: c.cacambas.r1.id, compradoraId: c.compradoras.A.id, dataPrevista: '2099-12-20' },
         c.usuario.id,
       ),
       ConflictException,
@@ -97,7 +97,7 @@ describe('ProgramacoesService — programação diária de coletas (banco de tes
     await banco.db.update(cacambas).set({ bloqueada: true }).where(eq(cacambas.id, c.cacambas.cheia.id));
     await esperarErro(
       service.criar(
-        { cacambaId: c.cacambas.cheia.id, compradoraId: c.compradoras.A.id, dataPrevista: '2026-12-20' },
+        { cacambaId: c.cacambas.cheia.id, compradoraId: c.compradoras.A.id, dataPrevista: '2099-12-20' },
         c.usuario.id,
       ),
       ConflictException,
@@ -107,7 +107,7 @@ describe('ProgramacoesService — programação diária de coletas (banco de tes
     await banco.db.update(cacambas).set({ bloqueada: false }).where(eq(cacambas.id, c.cacambas.cheia.id));
     await esperarErro(
       service.criar(
-        { cacambaId: c.cacambas.cheia.id, compradoraId: c.compradoras.inativa.id, dataPrevista: '2026-12-20' },
+        { cacambaId: c.cacambas.cheia.id, compradoraId: c.compradoras.inativa.id, dataPrevista: '2099-12-20' },
         c.usuario.id,
       ),
       UnprocessableEntityException,
@@ -115,8 +115,31 @@ describe('ProgramacoesService — programação diária de coletas (banco de tes
     );
   });
 
+  it('recusa compradora que não é a do material da caçamba', async () => {
+    await esperarErro(
+      service.criar(
+        { cacambaId: c.cacambas.cheia.id, compradoraId: c.compradoras.B.id, dataPrevista: '2099-12-20' },
+        c.usuario.id,
+      ),
+      UnprocessableEntityException,
+      'COMPRADORA_DE_OUTRO_MATERIAL',
+    );
+  });
+
+  it('recusa data anterior a hoje em São Paulo, mesmo quando em UTC já é o dia seguinte', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2099-12-21T01:00:00Z') }); // 22h do dia 20
+    try {
+      const em = (dataPrevista: string) =>
+        service.criar({ cacambaId: c.cacambas.cheia.id, compradoraId: c.compradoras.A.id, dataPrevista }, c.usuario.id);
+      await esperarErro(em('2099-12-19'), UnprocessableEntityException, 'DATA_PREVISTA_NO_PASSADO');
+      expect((await em('2099-12-20')).status).toBe('AGENDADA');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('pagina a partir da data mais recente e mantém a ordem de data na resposta', async () => {
-    for (const dataPrevista of ['2026-12-20', '2026-12-22', '2026-12-21']) {
+    for (const dataPrevista of ['2099-12-20', '2099-12-22', '2099-12-21']) {
       const { id } = await service.criar(
         { cacambaId: c.cacambas.cheia.id, compradoraId: c.compradoras.A.id, dataPrevista },
         c.usuario.id,
@@ -124,21 +147,21 @@ describe('ProgramacoesService — programação diária de coletas (banco de tes
       await service.cancelar(id, c.usuario.id);
     }
     const datas = async (f: object) => (await service.listar(f)).map((p) => p.dataPrevista);
-    expect(await datas({})).toEqual(['2026-12-20', '2026-12-21', '2026-12-22']);
-    expect(await datas({ limite: 2 })).toEqual(['2026-12-21', '2026-12-22']);
-    expect(await datas({ limite: 2, deslocamento: 2 })).toEqual(['2026-12-20']);
+    expect(await datas({})).toEqual(['2099-12-20', '2099-12-21', '2099-12-22']);
+    expect(await datas({ limite: 2 })).toEqual(['2099-12-21', '2099-12-22']);
+    expect(await datas({ limite: 2, deslocamento: 2 })).toEqual(['2099-12-20']);
   });
 
   it('permite reagendar após cancelar a programação anterior', async () => {
     const primeira = await service.criar(
-      { cacambaId: c.cacambas.cheia.id, compradoraId: c.compradoras.A.id, dataPrevista: '2026-12-20' },
+      { cacambaId: c.cacambas.cheia.id, compradoraId: c.compradoras.A.id, dataPrevista: '2099-12-20' },
       c.usuario.id,
     );
     const cancelada = await service.cancelar(primeira.id, c.usuario.id);
     expect(cancelada.status).toBe('CANCELADA');
 
     const segunda = await service.criar(
-      { cacambaId: c.cacambas.cheia.id, compradoraId: c.compradoras.A.id, dataPrevista: '2026-12-21' },
+      { cacambaId: c.cacambas.cheia.id, compradoraId: c.compradoras.A.id, dataPrevista: '2099-12-21' },
       c.usuario.id,
     );
     expect(segunda.status).toBe('AGENDADA');
@@ -147,11 +170,11 @@ describe('ProgramacoesService — programação diária de coletas (banco de tes
   it('concorrência: dois agendamentos simultâneos para a mesma caçamba → 1 sucesso e 1 409 CACAMBA_JA_PROGRAMADA', async () => {
     const resultados = await Promise.allSettled([
       service.criar(
-        { cacambaId: c.cacambas.cheia.id, compradoraId: c.compradoras.A.id, dataPrevista: '2026-12-20' },
+        { cacambaId: c.cacambas.cheia.id, compradoraId: c.compradoras.A.id, dataPrevista: '2099-12-20' },
         c.usuario.id,
       ),
       service.criar(
-        { cacambaId: c.cacambas.cheia.id, compradoraId: c.compradoras.A.id, dataPrevista: '2026-12-20' },
+        { cacambaId: c.cacambas.cheia.id, compradoraId: c.compradoras.A.id, dataPrevista: '2099-12-20' },
         c.usuario.id,
       ),
     ]);

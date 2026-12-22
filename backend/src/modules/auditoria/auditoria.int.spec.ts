@@ -129,7 +129,7 @@ describe('Auditoria append-only, request_id e proteção contra cache entre empr
       const prog = await chamar('POST', '/programacoes', {
         cacambaId,
         compradoraId: c.compradoras.A.id,
-        dataPrevista: '2026-12-30',
+        dataPrevista: '2099-12-30',
       });
       expect((await chamar('PATCH', `/programacoes/${prog.corpo.id}/cancelar`)).status).toBe(200);
       const venda = await chamar('POST', '/movimentacoes/venda-coleta', {

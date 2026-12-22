@@ -74,7 +74,7 @@ describe('API de programações de coleta (HTTP, banco de testes)', () => {
     const payload = {
       cacambaId: c.cacambas.cheia.id,
       compradoraId: c.compradoras.A.id,
-      dataPrevista: '2026-12-20',
+      dataPrevista: '2099-12-20',
     };
     const rPostCampo = await fetch(`${base}/api/programacoes`, {
       method: 'POST',
