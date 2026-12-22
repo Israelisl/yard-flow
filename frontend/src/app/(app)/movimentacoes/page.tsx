@@ -14,7 +14,11 @@ import {
   rotuloStatusCarga,
   rotuloTipoOperacao,
 } from '@/lib/erros-api';
-import { prepararFormularioParaCorrecao, type AbaMovimentacao } from '@/lib/movimentacoes-correcao';
+import {
+  dataHoraDoCampo,
+  prepararFormularioParaCorrecao,
+  type AbaMovimentacao,
+} from '@/lib/movimentacoes-correcao';
 import { VOCABULARIO } from '@/lib/vocabulario';
 import {
   podeExecutar,
@@ -66,6 +70,10 @@ function MovimentacoesConteudo() {
   const [justificativa, setJustificativa] = useState('');
   const [motorista, setMotorista] = useState('');
   const [observacao, setObservacao] = useState('');
+  const [dataHora, setDataHora] = useState('');
+  const [dataHoraOriginal, setDataHoraOriginal] = useState<string | null>(null);
+  // só existe ao corrigir: é a tara da pesagem original, que pode diferir da cadastrada
+  const [taraKg, setTaraKg] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [retornoOp, setRetornoOp] = useState<{ tipo: 'ok' | 'danger'; mensagem: string; avisos?: AvisoApi[] } | null>(
     null,
@@ -161,11 +169,14 @@ function MovimentacoesConteudo() {
     const usaPesoBruto = aba === 'RETORNO_CHEIA' || aba === 'VENDA_COLETA';
     const usaPesoNf = aba === 'RETORNO_CHEIA' || aba === 'CORRECAO_NF';
     const pesoInvalido = (usado: boolean, v: string) => usado && v.trim() !== '' && lerNumeroPtBr(v) === null;
+    const usaTara = usaPesoBruto || aba === 'SAIDA_VAZIA';
     const campoInvalido = pesoInvalido(usaPesoBruto, pesoBrutoKg)
       ? 'Peso bruto'
       : pesoInvalido(usaPesoNf, pesoNfKg)
         ? 'Peso líquido da NF'
-        : null;
+        : pesoInvalido(usaTara, taraKg ?? '')
+          ? 'Tara'
+          : null;
     if (campoInvalido) {
       setRetornoOp({ tipo: 'danger', mensagem: `${campoInvalido} inválido: use o formato 12.430 ou 12430,50.` });
       return;
@@ -240,6 +251,9 @@ function MovimentacoesConteudo() {
       };
     }
 
+    corpo.dataHora = dataHoraDoCampo(dataHora, dataHoraOriginal);
+    if (usaTara) corpo.taraKg = num(taraKg ?? '');
+
     setEnviando(true);
     const res = await chamarProxyCliente<{ movimentacao: Movimentacao; avisos?: AvisoApi[] }>(rota, {
       metodo: 'POST',
@@ -263,6 +277,9 @@ function MovimentacoesConteudo() {
     setJustificativa('');
     setObservacao('');
     setCacambaSubstituidaId('');
+    setDataHora('');
+    setDataHoraOriginal(null);
+    setTaraKg(null);
     recarregarDados();
   }
 
@@ -319,6 +336,9 @@ function MovimentacoesConteudo() {
         setJustificativa(dados.justificativa);
         setMotorista(dados.motorista);
         setObservacao(dados.observacao);
+        setDataHora(dados.dataHora);
+        setDataHoraOriginal(m.dataHora);
+        setTaraKg(dados.taraKg);
         setRetornoOp({
           tipo: 'ok',
           mensagem: `Lançamento estornado para manter o histórico íntegro. Os dados da caçamba ${m.cacamba.numero} foram carregados acima: ajuste o que precisar e registre novamente.`,
@@ -374,7 +394,15 @@ function MovimentacoesConteudo() {
             <div className="form-grid">
               <div className="field">
                 <label htmlFor="mov-cacamba">Caçamba</label>
-                <select id="mov-cacamba" required value={cacambaId} onChange={(e) => setCacambaId(e.target.value)}>
+                <select
+                  id="mov-cacamba"
+                  required
+                  value={cacambaId}
+                  onChange={(e) => {
+                    setCacambaId(e.target.value);
+                    setTaraKg(null);
+                  }}
+                >
                   <option value="">Selecione...</option>
                   {cacambas.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -435,6 +463,19 @@ function MovimentacoesConteudo() {
                     required
                     value={pesoBrutoKg}
                     onChange={(e) => setPesoBrutoKg(e.target.value)}
+                  />
+                </div>
+              ) : null}
+
+              {taraKg !== null && (aba === 'SAIDA_VAZIA' || aba === 'RETORNO_CHEIA' || aba === 'VENDA_COLETA') ? (
+                <div className="field">
+                  <label htmlFor="mov-tara">Tara do lançamento original (kg; vazia, vale a cadastrada)</label>
+                  <input
+                    id="mov-tara"
+                    type="text"
+                    inputMode="decimal"
+                    value={taraKg}
+                    onChange={(e) => setTaraKg(e.target.value)}
                   />
                 </div>
               ) : null}
@@ -530,6 +571,17 @@ function MovimentacoesConteudo() {
                   />
                 </div>
               ) : null}
+
+              <div className="field">
+                <label htmlFor="mov-data">Quando aconteceu (opcional, padrão: agora)</label>
+                <input
+                  id="mov-data"
+                  type="datetime-local"
+                  step={1}
+                  value={dataHora}
+                  onChange={(e) => setDataHora(e.target.value)}
+                />
+              </div>
 
               <div className="field">
                 <label htmlFor="mov-obs">Observação (opcional)</label>

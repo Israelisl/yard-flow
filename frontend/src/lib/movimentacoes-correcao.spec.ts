@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { prepararFormularioParaCorrecao } from './movimentacoes-correcao';
+import { dataHoraDoCampo, dataHoraParaCampo, prepararFormularioParaCorrecao } from './movimentacoes-correcao';
 import type { Movimentacao } from './tipos';
 
 function criarMovBase(tipoOperacao: string): Movimentacao {
@@ -51,6 +51,8 @@ describe('prepararFormularioParaCorrecao', () => {
       justificativa: 'Divergência conferida',
       motorista: 'Motorista A',
       observacao: 'Obs teste',
+      dataHora: '2026-12-21T09:00:00',
+      taraKg: '2400.00',
     });
   });
 
@@ -75,11 +77,29 @@ describe('prepararFormularioParaCorrecao', () => {
       justificativa: '',
       motorista: '',
       observacao: '',
+      dataHora: '2026-12-21T09:00:00',
+      taraKg: '2400.00',
     });
   });
 
   it('retorna null para ESTORNO e TROCA_FIXA', () => {
     expect(prepararFormularioParaCorrecao(criarMovBase('ESTORNO'))).toBeNull();
     expect(prepararFormularioParaCorrecao(criarMovBase('TROCA_FIXA'))).toBeNull();
+  });
+});
+
+describe('data e hora do lançamento', () => {
+  it('mostra o horário de São Paulo e devolve com fuso', () => {
+    expect(dataHoraParaCampo('2026-12-22T01:30:05.000Z')).toBe('2026-12-21T22:30:05');
+    expect(dataHoraDoCampo('2026-12-21T22:30:05')).toBe('2026-12-21T22:30:05-03:00');
+    // o navegador omite os segundos quando são zero
+    expect(dataHoraDoCampo('2026-12-21T22:30')).toBe('2026-12-21T22:30:00-03:00');
+    expect(dataHoraDoCampo('')).toBeUndefined();
+  });
+
+  it('sem alteração devolve o instante original, com os milissegundos', () => {
+    const original = '2026-12-21T12:00:00.750Z';
+    expect(dataHoraDoCampo(dataHoraParaCampo(original), original)).toBe(original);
+    expect(dataHoraDoCampo('2026-12-21T08:00', original)).toBe('2026-12-21T08:00:00-03:00');
   });
 });

@@ -45,3 +45,63 @@ describe('peso digitado no retorno cheia', () => {
     expect(tela.html()).toContain('Peso líquido da NF inválido');
   });
 });
+
+describe('corrigir lançamento', () => {
+  const lancamento = {
+    id: 'mov-1',
+    tipoOperacao: 'RETORNO_CHEIA',
+    dataHora: '2026-12-21T12:00:00.750Z',
+    cacamba: { id: 10, numero: 'R010' },
+    localOrigem: null,
+    localDestino: { id: 2, nome: 'Pátio Cheias' },
+    subcontratada: null,
+    material: null,
+    motorista: null,
+    taraKg: '2450.00',
+    pesoBrutoKg: '5400.00',
+    pesoLiquidoKg: '2950.00',
+    numeroNf: '123',
+    justificativa: null,
+    estornada: false,
+    observacao: null,
+  };
+
+  async function corrigir() {
+    const { tela, envios } = await abrir({
+      'GET /movimentacoes': [lancamento],
+      'POST /movimentacoes/mov-1/estorno': registrada,
+    });
+    const menu = tela.achar((el) => el.props.ariaLabel === 'Ações da movimentação R010');
+    (menu.props.itens as { label: string; onClick: () => void }[])
+      .find((i) => i.label === 'Corrigir lançamento')
+      ?.onClick();
+    await tela.assentar();
+    const justificativa = tela.achar((el) => el.props['aria-label'] === 'Justificativa para corrigir lançamento');
+    (justificativa.props.onChange as (e: unknown) => void)({ target: { value: 'Peso errado' } });
+    await tela.assentar();
+    await tela.clicar('Estornar e editar');
+    await tela.digitar('mov-peso-nf', '3.000');
+    return { tela, relancar: async () => (await tela.enviar('mov-bruto'), envios.at(-1)?.corpo) };
+  }
+
+  it('relança com o horário e a tara da pesagem original', async () => {
+    const { relancar } = await corrigir();
+    expect(await relancar()).toMatchObject({ dataHora: '2026-12-21T12:00:00.750Z', taraKg: 2450, pesoNfKg: 3000 });
+  });
+
+  it('aceita horário novo e larga a tara ao trocar de caçamba', async () => {
+    const { tela, relancar } = await corrigir();
+    await tela.digitar('mov-data', '2026-12-21T08:15');
+    await tela.digitar('mov-cacamba', '11');
+    const corpo = await relancar();
+    expect(corpo).toMatchObject({ cacambaId: 11, dataHora: '2026-12-21T08:15:00-03:00' });
+    expect(corpo).not.toHaveProperty('taraKg');
+  });
+
+  it('não leva horário nem tara para o lançamento seguinte', async () => {
+    const { tela, relancar } = await corrigir();
+    await relancar();
+    expect(tela.porId('mov-data').props.value).toBe('');
+    expect(tela.elementos().some((el) => el.props.id === 'mov-tara')).toBe(false);
+  });
+});
