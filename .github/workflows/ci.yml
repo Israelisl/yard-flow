@@ -364,6 +364,8 @@ jobs:
           wal 000000010000000000000003.gz.age 10
           wal 00000002.history.gz.age 90
 
+          # sem isto o pg_basebackup espera minutos pelo checkpoint gradual
+          docker exec yard-flow-db-prod psql -U postgres -c CHECKPOINT
           BACKUP_DIR="$L/local" BACKUP_DESTINO="$L/destino" WAL_DESTINO="$L/wal" \
             BACKUP_RETENCAO_DIAS=30 BACKUP_LOCAL_RETENCAO_DIAS=7 bash infra/scripts/backup-criptografado.sh
 
