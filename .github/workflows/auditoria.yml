@@ -1,0 +1,72 @@
+name: Auditoria semanal
+
+on:
+  schedule:
+    - cron: '17 9 * * 1'
+  workflow_dispatch:
+  pull_request:
+    paths: ['.github/workflows/auditoria.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  # Inclui as dependências de desenvolvimento, que o ci.yml deixa de fora
+  npm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        projeto: [backend, frontend]
+    defaults:
+      run:
+        working-directory: ${{ matrix.projeto }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '26.15.1'
+      - run: npm audit --package-lock-only --audit-level=high
+
+  imagens:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - nome: backend
+            imagem: yard-flow-api:auditoria
+          - nome: frontend
+            imagem: yard-flow-web:auditoria
+          - nome: postgres
+            imagem: postgres:16-alpine
+    env:
+      IMAGEM: ${{ matrix.imagem }}
+      # O Dependabot não atualiza este binário: trocar versão e SHA-256 juntos, à mão
+      TRIVY_VERSAO: 0.77.0
+      TRIVY_SHA256: c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Baixar o Trivy e conferir o checksum
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 -o trivy.tar.gz \
+            "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSAO}/trivy_${TRIVY_VERSAO}_Linux-64bit.tar.gz"
+          echo "${TRIVY_SHA256}  trivy.tar.gz" | sha256sum --check --strict
+          tar -xzf trivy.tar.gz trivy
+      - name: Construir a imagem
+        if: matrix.nome != 'postgres'
+        run: docker build --pull -t "$IMAGEM" "./${{ matrix.nome }}"
+      - name: Baixar a imagem
+        if: matrix.nome == 'postgres'
+        run: docker pull "$IMAGEM"
+      - name: Varrer a imagem
+        run: |
+          "$RUNNER_TEMP/trivy" image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 \
+            --no-progress "$IMAGEM"
