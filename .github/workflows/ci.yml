@@ -302,6 +302,7 @@ jobs:
 
           # "antes" só existe no WAL e precisa voltar; "depois" passou do instante e não pode voltar
           criar_empresa antes
+          WAL_ANTIGO=$(consultar yard-flow-db-prod "SELECT pg_walfile_name(pg_switch_wal())")
           docker compose stop web api
           sleep 2
           INSTANTE=$(consultar yard-flow-db-prod "SELECT to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') || '+00'")
@@ -309,6 +310,12 @@ jobs:
           sleep 2
           criar_empresa depois
 
+          consultar yard-flow-db-prod "SELECT pg_switch_wal()" > /dev/null
+          # dois WALs só para medir: um quase vazio (troca a cada 5 min com pouco movimento) e um cheio
+          consultar yard-flow-db-prod "SELECT pg_logical_emit_message(true, 'medida', 'x')" > /dev/null
+          WAL_PARADO=$(consultar yard-flow-db-prod "SELECT pg_walfile_name(pg_switch_wal())")
+          WAL_CHEIO=$(consultar yard-flow-db-prod "SELECT pg_walfile_name(pg_current_wal_lsn() + 1)")
+          consultar yard-flow-db-prod "CREATE TABLE medida_wal AS SELECT i, md5(i::text) AS texto, now() AS quando FROM generate_series(1, 300000) i" > /dev/null
           WAL=$(consultar yard-flow-db-prod "SELECT pg_walfile_name(pg_switch_wal())")
           for i in $(seq 1 30); do
             docker exec yard-flow-db-prod test -f "/var/lib/postgresql/wal_archive/$WAL" && break
@@ -317,8 +324,16 @@ jobs:
           test "$(consultar yard-flow-db-prod "SELECT failed_count FROM pg_stat_archiver")" = "0"
           ORIGEM=$(docker inspect yard-flow-db-prod \
             --format '{{range .Mounts}}{{if eq .Destination "/var/lib/postgresql/wal_archive"}}{{.Source}}{{end}}{{end}}')
+          # o WAL de "antes" vai no formato antigo (sem compressão): a restauração precisa ler os dois
+          mkdir -p "$REC/wal"
+          sudo age -r "$BACKUP_AGE_PUBLIC_KEY" -o "$REC/wal/$WAL_ANTIGO.age" "$ORIGEM/$WAL_ANTIGO"
           sudo env WAL_ARCHIVE_DIR="$ORIGEM" WAL_DESTINO="$REC/wal" BACKUP_AGE_PUBLIC_KEY="$BACKUP_AGE_PUBLIC_KEY" \
             bash infra/scripts/enviar-wal.sh
+          test ! -e "$REC/wal/$WAL_ANTIGO.gz.age"
+          test -e "$REC/wal/$WAL.gz.age"
+          echo "WAL no servidor: $(sudo stat -c %s "$ORIGEM/$WAL_CHEIO") bytes"
+          echo "WAL enviado, quase vazio: $(sudo stat -c %s "$REC/wal/$WAL_PARADO.gz.age") bytes"
+          echo "WAL enviado, cheio: $(sudo stat -c %s "$REC/wal/$WAL_CHEIO.gz.age") bytes"
 
           sudo env BACKUP_AGE_IDENTITY_FILE="$RUNNER_TEMP/chave.txt" WAL_ARCHIVE_DIR="$REC/wal" \
             RECOVERY_TARGET_TIME="$INSTANTE" \
