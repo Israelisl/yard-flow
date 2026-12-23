@@ -82,6 +82,19 @@ describe('Invariantes de segurança da infraestrutura de produção', () => {
     }
   });
 
+  it('imagem final de backend e frontend sai atualizada, sem npm nem npx, e inicia direto pelo node', () => {
+    for (const caminho of ['backend/Dockerfile', 'frontend/Dockerfile']) {
+      const final = readFileSync(resolve(RAIZ_REPO, caminho), 'utf8')
+        .split(/^FROM /m)
+        .at(-1)!;
+      const limpeza = final.indexOf('rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx');
+      expect(limpeza, caminho).toBeGreaterThan(-1);
+      expect(limpeza, caminho).toBeLessThan(final.indexOf('USER node'));
+      expect(final, caminho).toContain('apk upgrade --no-cache');
+      expect(final, caminho).toMatch(/^CMD \["node", /m);
+    }
+  });
+
   it('toda origem de COPY do contexto nos Dockerfiles existe no disco', () => {
     for (const [contexto, arquivo] of [
       ['backend', 'backend/Dockerfile'],
