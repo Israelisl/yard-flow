@@ -105,6 +105,8 @@ describe('Invariantes de segurança da infraestrutura de produção', () => {
     expect(dockerfile).toContain('apk upgrade --no-cache');
     expect(dockerfile).toContain('rm -f /usr/local/bin/gosu /usr/local/bin/su-exec');
     expect(dockerfile).toContain('ln -s /sbin/su-exec /usr/local/bin/gosu');
+    const passos = dockerfile.split(/^RUN /m);
+    expect(passos.filter((passo) => /rm -f .*gosu|ln -s .*gosu/.test(passo))).toHaveLength(2);
 
     const auditoria = readFileSync(resolve(RAIZ_REPO, '.github/workflows/auditoria.yml'), 'utf8');
     expect(auditoria).not.toContain('postgres:16-alpine');
