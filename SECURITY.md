@@ -27,6 +27,50 @@ Este documento descreve os controles de segurança aplicados no backend (`yard-f
 - **CSRF completo e anti-cache:** todas as mutações no BFF (`POST`, `PATCH`, `PUT`, `DELETE`) exigem `Origin` ou `Referer` idêntico a `APP_PUBLIC_ORIGIN` (obrigatória no boot em produção; nunca deriva de `Host`/`X-Forwarded-Host`), recusam `Origin: null` e exigem `Sec-Fetch-Site: same-origin`. Todas as respostas autenticadas e downloads `.xlsx` enviam `Cache-Control: private, no-store` e `Vary: Cookie`.
 - **Proxy com allowlist e CSP:** `/api/proxy/[...caminho]` aceita apenas prefixos autorizados, bloqueia *path traversal* e repassa o IP real do cliente; `Content-Security-Policy` sem `unsafe-eval` em produção, `X-Frame-Options: DENY` `Strict-Transport-Security` em produção e proteção anti Open Redirect. Corpo acima de 100 KB é recusado (`413`) antes de ser lido por inteiro, e a API tem 30 s para responder.
 
+## Modelo de ameaças
+
+Quem fechar um risco aceito remove o item daqui no mesmo PR e acrescenta o controle e o teste à tabela.
+
+**Ativos:** dados de cada empresa, dados pessoais de usuários e motoristas, sessões, segredos de MFA, chave do cofre, backups e trilha de auditoria.
+
+**Atores:** anônimo na internet, usuário de outra empresa, usuário com perfil menor, `ADMIN` comprometido, dono da plataforma (acesso às CLIs e ao servidor), quem obtém o backup ou o servidor e dependência maliciosa.
+
+**Entradas não confiáveis:** corpo, query, cookies, `X-Forwarded-For`, pergunta do chat, CSV de importação e respostas do Apps Script e da consulta de senha vazada.
+
+| Ameaça | Controle | Teste |
+|---|---|---|
+| Ler ou gravar dado de outra empresa | RLS forçada, `TenantDbService` e recusa de iniciar com role que ignora RLS | `backend/src/db/rls-isolamento.int.spec.ts`, `backend/src/db/boot-rls.int.spec.ts`, `backend/src/common/invariantes/multi-tenant.invariante.spec.ts` |
+| Usuário fazer o que o perfil não permite | `PerfisGuard` global e perfis declarados em toda rota que altera dados, exceto as de conta (login, senha e MFA), suporte e chat, abertas a qualquer perfil | `backend/src/modules/auth/perfis.guard.spec.ts`, `backend/src/common/invariantes/multi-tenant.invariante.spec.ts`, `backend/src/modules/movimentacoes/movimentacoes.estorno.http.int.spec.ts` |
+| Lançamento falso ou alterado por usuário legítimo | movimentação não é editada nem apagada (só recebe, uma única vez, a NF da venda que ficou pendente), correção por estorno com justificativa, e divergência de NF acima da tolerância bloqueia a venda até a correção | `backend/src/modules/movimentacoes/movimentacoes.estorno.service.int.spec.ts`, `backend/src/modules/movimentacoes/movimentacoes.correcao-nf.http.int.spec.ts`, `backend/src/modules/movimentacoes/movimentacoes.venda-coleta.http.int.spec.ts` (venda recusada), `backend/src/modules/movimentacoes/movimentacoes.nf-venda.http.int.spec.ts` (NF uma única vez) |
+| Força bruta e troca de IP | bloqueio progressivo por conta e limite por IP | `backend/src/modules/auth/auth.multitenant.http.int.spec.ts`, `backend/src/modules/auth/sessoes.int.spec.ts` |
+| Burlar ou repetir o MFA | TOTP sem replay e bloqueio após 5 falhas | `backend/src/modules/auth/onboarding-mfa.int.spec.ts`, `backend/src/modules/auth/mfa-totp.spec.ts` |
+| CSRF e desvio pelo BFF | origem exata e allowlist de rotas | `frontend/src/lib/csrf.spec.ts`, `frontend/src/lib/proxy-allowlist.spec.ts` |
+| Injeção (SQL, HTML, planilha, chat) | consultas parametrizadas, escape e catálogo fechado | `backend/src/modules/cacambas/cacambas.sqli.int.spec.ts`, `frontend/src/lib/xss-e-permissoes.spec.ts`, `backend/src/modules/relatorios/xlsx.spec.ts`, `backend/src/modules/consulta-ia/consulta-ia.guard.spec.ts` |
+| Apagar rastros pela aplicação | auditoria só de acréscimo para a role de runtime | `backend/src/modules/auditoria/auditoria.int.spec.ts` |
+| Copiar segredo cifrado entre empresas ou usuários | AES-GCM com AAD da empresa e, no MFA, também do usuário | `backend/src/modules/integracoes/sheets/cofre-cripto.spec.ts` (empresa), `backend/src/modules/auth/mfa-totp.spec.ts` (usuário) |
+| Perda de dados | backup base, WAL e restauração até um instante | job `recuperacao` do CI |
+| Backup roubado | cifra `age`, com a chave privada fora do servidor (procedimento do guia de operação, sem teste) | `backend/src/db/infra-producao.spec.ts`, job `recuperacao` do CI |
+| Dependência maliciosa ou vulnerável | lockfile com `npm ci`, actions fixadas por SHA e `npm audit` | `backend/src/db/infra-producao.spec.ts` (`npm ci` nas imagens e SHA), jobs `backend` e `frontend` do CI |
+
+**Limite dos lançamentos:** o sistema registra quem lançou, mas não detecta peso bruto digitado errado se ele ficar dentro da tolerância. A comparação com a NF acontece no retorno da caçamba cheia e na correção da NF, não na pesagem da venda, e não bloqueia se a empresa a desligar.
+
+**Fora do escopo:** DDoS volumétrico, máquina do usuário comprometida e acesso físico ao servidor.
+
+**Riscos aceitos que ficam:**
+
+- O dono da plataforma, com as CLIs e o servidor, pode ler e alterar tudo; a auditoria não o limita.
+- Perda de até 24 h de dados no modo local, sem envio contínuo de WAL para outro local.
+- Senha vazada passa quando o serviço de consulta está indisponível; a falha fica na auditoria.
+- Espera de até 15 minutos para entrar em aparelho novo enquanto a conta está sob ataque.
+- Backup em S3 preparado, mas não validado em nuvem.
+
+**Riscos aceitos com correção planejada:**
+
+- Imagens Docker e dependências de desenvolvimento sem varredura de vulnerabilidades.
+- Nenhum aviso automático de indisponibilidade, backup parado, disco cheio ou pico de recusas.
+- `'unsafe-inline'` em `script-src` na CSP. Em `style-src` ele continua.
+- Trocar a chave do cofre exige recadastrar o MFA.
+
 ## CI e gestão de segredos
 
 - Segredos ficam apenas em `.env` locais (ignorados pelo Git) ou secrets do ambiente de deploy.
