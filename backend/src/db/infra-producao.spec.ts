@@ -48,6 +48,24 @@ describe('Invariantes de segurança da infraestrutura de produção', () => {
     expect(imut).toContain('list-object-versions');
   });
 
+  it('avisos de saúde entregam a URL ao curl fora do ps, rodam no CI e têm a linha do cron pronta no guia', () => {
+    const script = readFileSync(resolve(RAIZ_REPO, 'infra/scripts/verificar-saude.sh'), 'utf8');
+    const ci = readFileSync(resolve(RAIZ_REPO, '.github/workflows/ci.yml'), 'utf8');
+    const guia = readFileSync(resolve(RAIZ_REPO, 'infra/OPERACAO-PRODUCAO.md'), 'utf8');
+
+    expect(script).not.toMatch(/curl[^\n]*\$\{?(1|ALERTA_WEBHOOK_URL|HEARTBEAT_URL)/);
+    expect(script).toContain('--config -');
+    expect(script).not.toMatch(/set -[a-z]*x/);
+    for (const limite of ['LIMITE_401=50', 'LIMITE_403=20', 'LIMITE_429=20', 'LIMITE_DISCO=80']) {
+      expect(script).toContain(limite);
+      expect(guia).toContain(limite);
+    }
+    expect(ci).toContain('bash infra/scripts/verificar-saude.sh');
+    expect(guia).toMatch(
+      /^\*\/10 \* \* \* \* root set -a; \. \/etc\/yard-flow\/alerta\.env; bash \S+\/verificar-saude\.sh 2>&1 \| logger/m,
+    );
+  });
+
   it('todo workflow usa actions fixadas por commit, que uma tag movida não troca, e nunca pull_request_target', () => {
     const pasta = resolve(RAIZ_REPO, '.github/workflows');
     const arquivos = readdirSync(pasta).filter((nome) => /\.ya?ml$/.test(nome));
