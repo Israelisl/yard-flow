@@ -1,4 +1,4 @@
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import Link from 'next/link';
 import { FluxoEditorial, type EtapaFluxo } from '@/components/FluxoEditorial';
 import { ResumoOperacaoAnimado } from '@/components/ResumoOperacaoAnimado';
@@ -10,7 +10,7 @@ import { SecaoPerfis } from '@/components/SecaoPerfis';
 import { SecaoRastreabilidade } from '@/components/SecaoRastreabilidade';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { YardFlowLogoHorizontal, YardFlowSimbolo } from '@/components/YardFlowMarca';
-import { chamarApiServidor, nomeCookieSessao } from '@/lib/api-client';
+import { chamarApiServidor, extrairIpCliente, nomeCookieSessao } from '@/lib/api-client';
 import { calcularIndicadoresPainel } from '@/lib/dashboard-indicadores';
 import type { ResumoDashboard } from '@/lib/tipos';
 import { VOCABULARIO } from '@/lib/vocabulario';
@@ -85,7 +85,10 @@ export default async function HomePage() {
   let resumoReal: ResumoDashboard | null = null;
 
   if (token) {
-    const res = await chamarApiServidor<ResumoDashboard>('/dashboard/resumo', { token });
+    const res = await chamarApiServidor<ResumoDashboard>('/dashboard/resumo', {
+      token,
+      ipCliente: extrairIpCliente(await headers()),
+    });
     if (res.ok) resumoReal = res.dados;
   }
 

@@ -119,6 +119,16 @@ export function hojeEmSaoPaulo(agora = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(agora);
 }
 
+/**
+ * Encerra a sessão e abre o login com navegação completa: `router.replace` manteria na memória a conversa e os
+ * dados de quem saiu.
+ */
+export async function encerrarSessao(): Promise<void> {
+  const res = await fetch('/api/sessao/logout', { method: 'POST' }).catch(() => null);
+  const corpo = res?.ok ? ((await res.json().catch(() => null)) as { revogada?: boolean } | null) : null;
+  window.location.assign(corpo?.revogada ? '/login' : '/login?motivo=saida-incompleta');
+}
+
 /** Chaves de envios sem resposta confirmada: repetir o mesmo envio usa a mesma chave e não grava em dobro. */
 const enviosSemResposta = new Map<string, string>();
 
@@ -153,7 +163,7 @@ export async function chamarProxyCliente<T>(
 
     if (resposta.status === 401 && typeof window !== 'undefined') {
       const destino = encodeURIComponent(window.location.pathname + window.location.search);
-      window.location.replace(`/login?retorno=${destino}`);
+      window.location.replace(`/login?retorno=${destino}&motivo=expirada`);
       return { ok: false, status: 401, mensagem: 'Sessão expirada. Redirecionando para o login.' };
     }
 

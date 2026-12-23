@@ -1,7 +1,22 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { and, asc, desc, eq, exists, inArray, isNotNull, max, ne, notExists, sql, type SQL } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  exists,
+  inArray,
+  isNotNull,
+  isNull,
+  max,
+  ne,
+  not,
+  notExists,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { chaveReutilizada, travarChave } from '../../common/idempotencia';
 import {
@@ -73,6 +88,22 @@ export class MovimentacoesService {
     @Optional() private readonly sheetsMirror?: SheetsMirrorService,
   ) {}
 
+  private estornoDaLinha(tx: Transacao) {
+    return tx
+      .select({ id: estornoRelacionado.id })
+      .from(estornoRelacionado)
+      .where(eq(estornoRelacionado.estornaMovimentacaoId, movimentacoes.id));
+  }
+
+  /** Mesmo critério do card "NF de venda" do painel: a lista precisa mostrar o que ele contou. */
+  private vendaSemNf(tx: Transacao) {
+    return and(
+      eq(movimentacoes.tipoOperacao, 'VENDA_COLETA'),
+      isNull(movimentacoes.numeroNf),
+      notExists(this.estornoDaLinha(tx)),
+    )!;
+  }
+
   private consulta(tx: Transacao) {
     return tx
       .select({
@@ -98,12 +129,7 @@ export class MovimentacoesService {
         justificativa: movimentacoes.justificativa,
         grupoTrocaId: movimentacoes.grupoTrocaId,
         estornaMovimentacaoId: movimentacoes.estornaMovimentacaoId,
-        estornada: sql<boolean>`${exists(
-          tx
-            .select({ id: estornoRelacionado.id })
-            .from(estornoRelacionado)
-            .where(eq(estornoRelacionado.estornaMovimentacaoId, movimentacoes.id)),
-        )}`,
+        estornada: sql<boolean>`${exists(this.estornoDaLinha(tx))}`,
         observacao: movimentacoes.observacao,
       })
       .from(movimentacoes)
@@ -124,6 +150,7 @@ export class MovimentacoesService {
             f.cacambaId ? eq(movimentacoes.cacambaId, f.cacambaId) : undefined,
             f.subcontratadaId ? eq(movimentacoes.subcontratadaId, f.subcontratadaId) : undefined,
             f.tipoOperacao ? eq(movimentacoes.tipoOperacao, f.tipoOperacao) : undefined,
+            f.nfPendente === undefined ? undefined : f.nfPendente ? this.vendaSemNf(tx) : not(this.vendaSemNf(tx)),
             f.de
               ? sql`${movimentacoes.dataHora} >= ${f.de}::date::timestamp at time zone 'America/Sao_Paulo'`
               : undefined,

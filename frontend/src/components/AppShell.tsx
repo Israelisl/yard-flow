@@ -1,11 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { CanalSuporteFeedback } from '@/components/CanalSuporteFeedback';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { YardFlowLogoHorizontal } from '@/components/YardFlowMarca';
+import { encerrarSessao } from '@/lib/erros-api';
 import type { Usuario } from '@/lib/tipos';
 
 const ITENS_NAV = [
@@ -30,7 +31,6 @@ const ITENS_MENU_ADMIN = [
 
 export function AppShell({ usuario, children }: { usuario: Usuario; children?: React.ReactNode }) {
   const pathname = usePathname();
-  const router = useRouter();
   const [saindo, setSaindo] = useState(false);
   const [menuAberto, setMenuAberto] = useState(false);
   const containerMenuRef = useRef<HTMLDivElement>(null);
@@ -61,9 +61,7 @@ export function AppShell({ usuario, children }: { usuario: Usuario; children?: R
   async function sair() {
     setMenuAberto(false);
     setSaindo(true);
-    await fetch('/api/sessao/logout', { method: 'POST' }).catch(() => undefined);
-    router.replace('/login');
-    router.refresh();
+    await encerrarSessao();
   }
 
   // o menu da conta do AUDITOR só tem Meu perfil e Sair

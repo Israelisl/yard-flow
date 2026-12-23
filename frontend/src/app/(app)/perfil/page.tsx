@@ -11,7 +11,7 @@ export default async function PerfilPage() {
 
   const res = await chamarApiServidor<Usuario>('/auth/me', { token });
   if (!res.ok) {
-    if (sessaoRecusada(res.status)) redirect('/login');
+    if (sessaoRecusada(res.status)) redirect('/login?motivo=expirada');
     return <EstadoErro mensagem="Não foi possível carregar o seu perfil. Recarregue a página em instantes." />;
   }
 

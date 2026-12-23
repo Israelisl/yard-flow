@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { conteudoDe, montar, simularApi } from '@/test-utils/montar';
 import MovimentacoesPage from './page';
 
-vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams() }));
+const busca = vi.hoisted(() => ({ valor: '' }));
+vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams(busca.valor) }));
 
 const cacamba = (id: number, numero: string, statusCarga: string) => ({ id, numero, statusCarga, bloqueada: false });
 
@@ -21,7 +22,10 @@ async function abrir(rotas: Record<string, unknown> = {}) {
   return { tela, envios: api.envios };
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  busca.valor = '';
+  vi.unstubAllGlobals();
+});
 
 describe('peso digitado no retorno cheia', () => {
   async function lancar(bruto: string, nf: string) {
@@ -103,5 +107,89 @@ describe('corrigir lançamento', () => {
     await relancar();
     expect(tela.porId('mov-data').props.value).toBe('');
     expect(tela.elementos().some((el) => el.props.id === 'mov-tara')).toBe(false);
+  });
+});
+
+describe('fixa substituída no retorno da compradora', () => {
+  async function comFixaEscolhida() {
+    const { tela, envios } = await abrir({
+      'GET /movimentacoes/retorno-compradora/fixas-substituiveis': [cacamba(20, 'F020', 'EM_ENCHIMENTO')],
+      'POST /movimentacoes/retorno-compradora': registrada,
+    });
+    await tela.clicar('Retorno compradora');
+    await tela.digitar('mov-cacamba', '10');
+    await tela.digitar('mov-fixa', '20');
+    expect(tela.porId('mov-fixa').props.value).toBe('20');
+    return { tela, envios };
+  }
+
+  it('é esquecida ao trocar de caçamba', async () => {
+    const { tela, envios } = await comFixaEscolhida();
+    await tela.digitar('mov-cacamba', '11');
+    await tela.enviar('mov-fixa');
+    expect(envios[0].corpo).not.toHaveProperty('cacambaSubstituidaId');
+  });
+
+  it('é esquecida ao trocar de aba', async () => {
+    const { tela } = await comFixaEscolhida();
+    await tela.clicar('Saída vazia');
+    await tela.clicar('Retorno compradora');
+    expect(tela.porId('mov-fixa').props.value).toBe('');
+  });
+});
+
+it('separa as caçambas que servem para a aba das outras, sem esconder nenhuma', async () => {
+  const { tela } = await abrir();
+  const grupos = () =>
+    tela
+      .elementos()
+      .filter((el) => el.type === 'optgroup')
+      .map((el) => [el.props.label, (el.props.children as { key: string }[]).map((o) => o.key)]);
+  expect(grupos()).toEqual([
+    ['Servem para esta operação', ['11']],
+    ['Outras', ['10']],
+  ]);
+});
+
+describe('histórico', () => {
+  const venda = (n: number) => ({
+    id: `mov-${n}`,
+    tipoOperacao: 'VENDA_COLETA',
+    dataHora: '2026-12-21T12:00:00.000Z',
+    cacamba: { id: 10, numero: `R${n}` },
+    numeroNf: null,
+    estornada: false,
+  });
+  const pagina = (de: number, quantos: number) => Array.from({ length: quantos }, (_, i) => venda(de + i));
+
+  it('o filtro de NF pendente chega à API e aparece no título', async () => {
+    busca.valor = 'nfPendente=true';
+    const { tela } = await abrir({ 'GET /movimentacoes?limite=50&nfPendente=true': [venda(1)] });
+    expect(tela.html()).toContain('Vendas sem NF');
+    expect(tela.html()).toContain('R1');
+  });
+
+  it('carrega mais a partir do que já está na tela, sem repetir, até acabar', async () => {
+    const { tela } = await abrir({
+      'GET /movimentacoes?limite=50': pagina(100, 50),
+      // um lançamento novo empurrou a lista: o primeiro desta página já estava na tela
+      'GET /movimentacoes?limite=50&deslocamento=50': pagina(149, 3),
+    });
+    const linhas = () => tela.elementos().filter((el) => el.type === 'tr').length - 1;
+    expect(linhas()).toBe(50);
+    await tela.clicar('Carregar mais');
+    expect(linhas()).toBe(52);
+    expect(tela.html()).not.toContain('Carregar mais');
+  });
+
+  it('falha ao carregar mais mantém a lista e avisa', async () => {
+    const { tela } = await abrir({
+      'GET /movimentacoes?limite=50': pagina(100, 50),
+      'GET /movimentacoes?limite=50&deslocamento=50': () => Response.json({ message: 'Fora do ar.' }, { status: 503 }),
+    });
+    await tela.clicar('Carregar mais');
+    expect(tela.html()).toContain('Fora do ar.');
+    expect(tela.html()).toContain('R149');
+    expect(tela.html()).toContain('Carregar mais');
   });
 });

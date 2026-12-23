@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { BotaoExportar } from '@/components/BotaoExportar';
@@ -15,6 +16,7 @@ import {
   rotuloTipoOperacao,
 } from '@/lib/erros-api';
 import {
+  cacambaServeParaAba,
   dataHoraDoCampo,
   prepararFormularioParaCorrecao,
   type AbaMovimentacao,
@@ -34,6 +36,8 @@ import {
 
 type AbaOperacao = AbaMovimentacao;
 
+const TAMANHO_PAGINA = 50;
+
 const ABAS: Array<{ id: AbaOperacao; label: string; acao: AcaoOperacional }> = [
   { id: 'SAIDA_VAZIA', label: 'Saída vazia', acao: 'SAIDA_VAZIA' },
   { id: 'RETORNO_CHEIA', label: 'Retorno cheia', acao: 'RETORNO_CHEIA' },
@@ -46,6 +50,12 @@ const ABAS: Array<{ id: AbaOperacao; label: string; acao: AcaoOperacional }> = [
 function MovimentacoesConteudo() {
   const params = useSearchParams();
   const filtroCacambaId = params.get('cacambaId') ?? '';
+  const soNfPendente = params.get('nfPendente') === 'true';
+  const caminhoHistorico = `/movimentacoes?${new URLSearchParams({
+    limite: String(TAMANHO_PAGINA),
+    ...(filtroCacambaId ? { cacambaId: filtroCacambaId } : {}),
+    ...(soNfPendente ? { nfPendente: 'true' } : {}),
+  })}`;
 
   const [usuario, setUsuario] = useState<Usuario | null>(null);
   const [aba, setAba] = useState<AbaOperacao>('SAIDA_VAZIA');
@@ -54,6 +64,9 @@ function MovimentacoesConteudo() {
   const [materiais, setMateriais] = useState<ItemResumo[]>([]);
   const [subcontratadas, setSubcontratadas] = useState<ItemResumo[]>([]);
   const [historico, setHistorico] = useState<Movimentacao[]>([]);
+  const [temMais, setTemMais] = useState(false);
+  const [carregandoMais, setCarregandoMais] = useState(false);
+  const [erroMais, setErroMais] = useState<string | null>(null);
   const [fixasSubstituiveis, setFixasSubstituiveis] = useState<Cacamba[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [erroCarga, setErroCarga] = useState<string | null>(null);
@@ -91,6 +104,10 @@ function MovimentacoesConteudo() {
   const [exportarAte, setExportarAte] = useState(() => hojeEmSaoPaulo());
 
   const cacambaSelecionada = cacambas.find((c) => String(c.id) === cacambaId) ?? null;
+  const gruposCacambas = [
+    ['Servem para esta operação', cacambas.filter((c) => cacambaServeParaAba(aba, c))],
+    ['Outras', cacambas.filter((c) => !cacambaServeParaAba(aba, c))],
+  ] as const;
   const localDestinoSelecionado = locais.find((l) => String(l.id) === localDestinoId) ?? null;
   const precisaMaterialInterna =
     aba === 'MOVIMENTACAO_INTERNA' &&
@@ -105,15 +122,13 @@ function MovimentacoesConteudo() {
 
   useEffect(() => {
     let ativo = true;
-    const qsHist = filtroCacambaId ? `?cacambaId=${encodeURIComponent(filtroCacambaId)}&limite=50` : '?limite=50';
-
     void Promise.all([
       fetch('/api/sessao/me', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)),
       chamarProxyCliente<Cacamba[]>('/cacambas'),
       chamarProxyCliente<LocalCadastro[]>('/locais?ativo=true'),
       chamarProxyCliente<ItemResumo[]>('/materiais?ativo=true'),
       chamarProxyCliente<ItemResumo[]>('/subcontratadas?ativo=true'),
-      chamarProxyCliente<Movimentacao[]>(`/movimentacoes${qsHist}`),
+      chamarProxyCliente<Movimentacao[]>(caminhoHistorico),
     ]).then(([rMe, rCac, rLoc, rMat, rSub, rHist]) => {
       if (!ativo) return;
       if (rMe?.usuario) setUsuario(rMe.usuario as Usuario);
@@ -128,14 +143,35 @@ function MovimentacoesConteudo() {
       if (rLoc.ok) setLocais(rLoc.dados);
       if (rMat.ok) setMateriais(rMat.dados);
       if (rSub.ok) setSubcontratadas(rSub.dados);
-      if (rHist.ok) setHistorico(rHist.dados);
+      if (rHist.ok) {
+        setHistorico(rHist.dados);
+        setTemMais(rHist.dados.length === TAMANHO_PAGINA);
+        setErroMais(null);
+      }
       setErroCarga(null);
       setCarregando(false);
     });
     return () => {
       ativo = false;
     };
-  }, [filtroCacambaId, versao]);
+  }, [caminhoHistorico, versao]);
+
+  async function carregarMais() {
+    setCarregandoMais(true);
+    setErroMais(null);
+    const res = await chamarProxyCliente<Movimentacao[]>(`${caminhoHistorico}&deslocamento=${historico.length}`);
+    setCarregandoMais(false);
+    if (!res.ok) {
+      setErroMais(res.mensagem);
+      return;
+    }
+    setTemMais(res.dados.length === TAMANHO_PAGINA);
+    // lançamento novo empurra a lista: a página seguinte pode repetir o que já está na tela
+    setHistorico((atual) => {
+      const vistos = new Set(atual.map((m) => m.id));
+      return [...atual, ...res.dados.filter((m) => !vistos.has(m.id))];
+    });
+  }
 
   // Carrega a lista fechada de fixas substituíveis quando selecionada caçamba no retorno da compradora
   useEffect(() => {
@@ -339,6 +375,7 @@ function MovimentacoesConteudo() {
         setDataHora(dados.dataHora);
         setDataHoraOriginal(m.dataHora);
         setTaraKg(dados.taraKg);
+        setCacambaSubstituidaId('');
         setRetornoOp({
           tipo: 'ok',
           mensagem: `Lançamento estornado para manter o histórico íntegro. Os dados da caçamba ${m.cacamba.numero} foram carregados acima: ajuste o que precisar e registre novamente.`,
@@ -382,6 +419,7 @@ function MovimentacoesConteudo() {
                 className={aba === item.id ? 'btn-primary' : 'btn-secondary'}
                 onClick={() => {
                   setAba(item.id);
+                  setCacambaSubstituidaId('');
                   setRetornoOp(null);
                 }}
               >
@@ -400,16 +438,23 @@ function MovimentacoesConteudo() {
                   value={cacambaId}
                   onChange={(e) => {
                     setCacambaId(e.target.value);
+                    setCacambaSubstituidaId('');
                     setTaraKg(null);
                   }}
                 >
                   <option value="">Selecione...</option>
-                  {cacambas.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.numero} ({rotuloStatusCarga(c.statusCarga)}
-                      {c.bloqueada ? ' · Bloqueada' : ''})
-                    </option>
-                  ))}
+                  {gruposCacambas.map(([rotulo, itens]) =>
+                    itens.length > 0 ? (
+                      <optgroup key={rotulo} label={rotulo}>
+                        {itens.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.numero} ({rotuloStatusCarga(c.statusCarga)}
+                            {c.bloqueada ? ' · Bloqueada' : ''})
+                          </option>
+                        ))}
+                      </optgroup>
+                    ) : null,
+                  )}
                 </select>
               </div>
 
@@ -600,8 +645,13 @@ function MovimentacoesConteudo() {
 
       <section aria-labelledby="titulo-historico">
         <h2 id="titulo-historico" style={{ fontSize: '1.25rem', marginBottom: '12px' }}>
-          Histórico recente {filtroCacambaId ? `(caçamba ${cacambas.find((c) => String(c.id) === filtroCacambaId)?.numero ?? ''})` : ''}
+          {soNfPendente ? 'Vendas sem NF' : 'Histórico recente'} {filtroCacambaId ? `(caçamba ${cacambas.find((c) => String(c.id) === filtroCacambaId)?.numero ?? ''})` : ''}
         </h2>
+        {soNfPendente ? (
+          <p style={{ margin: '0 0 12px' }}>
+            <Link href="/movimentacoes">Ver todo o histórico</Link>
+          </p>
+        ) : null}
 
         {usuario && podeExportar(usuario.perfil) ? (
           <div
@@ -628,8 +678,12 @@ function MovimentacoesConteudo() {
           <SkeletonTabela linhas={5} />
         ) : historico.length === 0 && erroCarga ? null : historico.length === 0 ? (
           <EstadoVazio
-            titulo="Nenhuma movimentação registrada"
-            descricao="Os lançamentos realizados aparecerão aqui em ordem da mais recente para a mais antiga."
+            titulo={soNfPendente ? 'Nenhuma venda sem NF' : 'Nenhuma movimentação registrada'}
+            descricao={
+              soNfPendente
+                ? 'Todas as vendas já têm o número da NF.'
+                : 'Os lançamentos realizados aparecerão aqui em ordem da mais recente para a mais antiga.'
+            }
           />
         ) : (
           <div className="table-wrap">
@@ -788,6 +842,19 @@ function MovimentacoesConteudo() {
             </table>
           </div>
         )}
+        {erroMais ? <EstadoErro mensagem={erroMais} /> : null}
+        {temMais && !carregando ? (
+          <div style={{ marginTop: '12px', textAlign: 'center' }}>
+            <button
+              type="button"
+              className="btn-secondary"
+              disabled={carregandoMais}
+              onClick={() => void carregarMais()}
+            >
+              {carregandoMais ? 'Carregando...' : 'Carregar mais'}
+            </button>
+          </div>
+        ) : null}
       </section>
     </div>
   );

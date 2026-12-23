@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { dataHoraDoCampo, dataHoraParaCampo, prepararFormularioParaCorrecao } from './movimentacoes-correcao';
-import type { Movimentacao } from './tipos';
+import { cacambaServeParaAba, dataHoraDoCampo, dataHoraParaCampo, prepararFormularioParaCorrecao } from './movimentacoes-correcao';
+import type { Cacamba, Movimentacao } from './tipos';
 
 function criarMovBase(tipoOperacao: string): Movimentacao {
   return {
@@ -101,5 +101,30 @@ describe('data e hora do lançamento', () => {
     const original = '2026-12-21T12:00:00.750Z';
     expect(dataHoraDoCampo(dataHoraParaCampo(original), original)).toBe(original);
     expect(dataHoraDoCampo('2026-12-21T08:00', original)).toBe('2026-12-21T08:00:00-03:00');
+  });
+});
+
+describe('cacambaServeParaAba', () => {
+  const base = { statusCarga: 'VAZIA', perfilUso: 'GIRO_SUBCONTRATADA', bloqueada: false, subcontratada: null };
+  const externa = { subcontratada: { id: 1, nome: 'Unidade A' } };
+  const casos: [string, Partial<Cacamba>, string[]][] = [
+    ['vazia no pátio', {}, ['SAIDA_VAZIA', 'VENDA_COLETA', 'MOVIMENTACAO_INTERNA']],
+    ['fixa vazia', { perfilUso: 'SOMENTE_FIXA' }, ['MOVIMENTACAO_INTERNA']],
+    ['em enchimento fora', { statusCarga: 'EM_ENCHIMENTO', ...externa }, ['RETORNO_CHEIA']],
+    ['cheia', { statusCarga: 'CHEIA_P_VENDA' }, ['VENDA_COLETA', 'MOVIMENTACAO_INTERNA']],
+    ['cheia bloqueada', { statusCarga: 'CHEIA_P_VENDA', bloqueada: true }, ['CORRECAO_NF', 'MOVIMENTACAO_INTERNA']],
+    ['coletada', { statusCarga: 'COLETADA' }, ['RETORNO_COMPRADORA']],
+  ];
+  it.each(casos)('%s', (_nome, mudancas, esperadas) => {
+    const abas = [
+      'SAIDA_VAZIA',
+      'RETORNO_CHEIA',
+      'CORRECAO_NF',
+      'VENDA_COLETA',
+      'RETORNO_COMPRADORA',
+      'MOVIMENTACAO_INTERNA',
+    ] as const;
+    const c = { ...base, ...mudancas } as Cacamba;
+    expect(abas.filter((aba) => cacambaServeParaAba(aba, c))).toEqual(esperadas);
   });
 });

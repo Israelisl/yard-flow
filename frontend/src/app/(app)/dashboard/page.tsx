@@ -230,7 +230,7 @@ export default function DashboardPage() {
                   </span>
                   <span className="mono painel-pendencia-valor">{pendencias.coletasProgramadas?.total ?? 0}</span>
                 </Link>
-                <Link href="/movimentacoes" className="painel-pendencia-item">
+                <Link href="/movimentacoes?nfPendente=true" className="painel-pendencia-item">
                   <span>
                     <span className="painel-kicker">NF de venda</span>
                     <span className="painel-sub" style={{ display: 'block' }}>

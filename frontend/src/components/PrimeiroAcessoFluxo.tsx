@@ -7,7 +7,7 @@ import { CadastroAutenticador } from '@/components/CadastroAutenticador';
 import { FormularioTrocaSenha } from '@/components/FormularioTrocaSenha';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { YardFlowLogoHorizontal } from '@/components/YardFlowMarca';
-import { chamarProxyCliente } from '@/lib/erros-api';
+import { chamarProxyCliente, encerrarSessao } from '@/lib/erros-api';
 import type { Usuario } from '@/lib/tipos';
 
 export function PrimeiroAcessoFluxo({ usuarioInicial }: { usuarioInicial: Usuario }) {
@@ -25,7 +25,7 @@ export function PrimeiroAcessoFluxo({ usuarioInicial }: { usuarioInicial: Usuari
   async function atualizarEstadoUsuario() {
     const res = await fetch('/api/sessao/me', { cache: 'no-store' });
     if (!res.ok) {
-      router.replace('/login');
+      router.replace('/login?motivo=expirada');
       return null;
     }
     const dados = (await res.json()) as { usuario?: Usuario } & Usuario;
@@ -81,12 +81,6 @@ export function PrimeiroAcessoFluxo({ usuarioInicial }: { usuarioInicial: Usuari
     irParaPainel();
   }
 
-  async function sair() {
-    await fetch('/api/sessao/logout', { method: 'POST' }).catch(() => undefined);
-    router.replace('/login');
-    router.refresh();
-  }
-
   return (
     <main className="shell" style={{ maxWidth: '520px', paddingTop: '48px' }}>
       <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
@@ -100,7 +94,7 @@ export function PrimeiroAcessoFluxo({ usuarioInicial }: { usuarioInicial: Usuari
           </Link>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <ThemeToggle />
-            <button type="button" className="btn-secondary" onClick={sair}>
+            <button type="button" className="btn-secondary" onClick={() => encerrarSessao()}>
               Sair
             </button>
           </div>

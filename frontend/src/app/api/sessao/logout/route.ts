@@ -17,15 +17,18 @@ export async function POST(req: NextRequest) {
 
   const nomeCookie = nomeCookieSessao();
   const token = (await cookies()).get(nomeCookie)?.value;
+  let revogada = true;
   if (token) {
-    await chamarApiServidor('/auth/logout', {
+    const res = await chamarApiServidor('/auth/logout', {
       metodo: 'POST',
       token,
       ipCliente: extrairIpCliente(req.headers),
-    }).catch(() => undefined);
+    });
+    // 401: a sessão já não valia
+    revogada = res.ok || res.status === 401;
   }
 
-  const resposta = NextResponse.json({ ok: true }, { status: 200, headers: CABECALHOS_PRIVADOS });
+  const resposta = NextResponse.json({ ok: true, revogada }, { status: 200, headers: CABECALHOS_PRIVADOS });
   resposta.cookies.set(nomeCookie, '', { ...opcoesCookieSessao(), maxAge: 0 });
   return resposta;
 }

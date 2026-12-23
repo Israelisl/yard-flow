@@ -52,6 +52,23 @@ describe('MovimentacoesService — preenchimento da NF da venda (banco de testes
     return r.movimentacao;
   };
 
+  it('lista só as vendas sem NF; preencher ou estornar tira da lista', async () => {
+    const pendentes = async () => (await service.listar({ nfPendente: true })).map((m) => m.id);
+    const estornada = await criarVendaSemNf();
+    expect(await pendentes()).toEqual([estornada.id]);
+    await service.estornarMovimentacao(estornada.id, { justificativa: 'Lançada por engano' }, c.usuario.id);
+    expect(await pendentes()).toEqual([]);
+
+    const venda = await criarVendaSemNf();
+    expect(await pendentes()).toEqual([venda.id]);
+    const outras = await service.listar({ nfPendente: false });
+    expect(outras.map((m) => m.id)).toContain(estornada.id);
+    expect(outras.map((m) => m.id)).not.toContain(venda.id);
+
+    await service.preencherNfVenda(venda.id, { numeroNf: 'NF-1' }, c.usuario.id);
+    expect(await pendentes()).toEqual([]);
+  });
+
   it('preenche a NF pendente, registra quem preencheu e quando, sem alterar peso/material/caçamba', async () => {
     const venda = await criarVendaSemNf();
     expect(venda.numeroNf).toBeNull();

@@ -1,7 +1,8 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PerfilUsuario } from '@/lib/tipos';
+import { montar, simularApi } from '@/test-utils/montar';
 import { AppShell } from './AppShell';
 
 vi.mock('next/navigation', () => ({
@@ -9,7 +10,18 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }),
 }));
 
+afterEach(() => vi.unstubAllGlobals());
+
 describe('AppShell', () => {
+  it('sair recarrega a página inteira, para nada do usuário anterior ficar na memória', async () => {
+    const assign = vi.fn();
+    vi.stubGlobal('window', { location: { assign } });
+    vi.stubGlobal('fetch', simularApi({ 'POST /api/sessao/logout': { ok: true, revogada: true } }).fetchFalso);
+    const tela = montar(AppShell, { usuario: { id: 1, nome: 'Pessoa', email: 'p@demo.local', perfil: 'CONTROLE' } });
+    await tela.clicar('Sair');
+    expect(assign).toHaveBeenCalledExactlyOnceWith('/login');
+  });
+
   it('mantém os 6 links principais na barra e agrupa Usuários, Configurações e Sair no menu da conta para ADMIN', () => {
     const html = renderToStaticMarkup(
       createElement(
