@@ -3,7 +3,8 @@
 Sistema operacional para controle de caçambas **roll-on/roll-off** e **poliguindaste**: gestão de pátio, saídas para unidades externas (clientes, obras ou subcontratadas), pesagem rodoviária, conferência de nota fiscal com bloqueio automático por divergência, programação de coletas, exportação `.xlsx` e consulta em linguagem natural.
 
 O PostgreSQL é a fonte única da verdade. Para integração com planilhas:
-- **Google Sheets (pronto):** espelho operacional assíncrono via fila no banco por empresa.
+- **Google Sheets, uma única empresa (opcional):** cada movimentação é enviada direto para a planilha da empresa configurada nas variáveis `GOOGLE_*`. Sem elas, nada é enviado.
+- **Google Sheets por empresa (não está pronta):** a fila existe só no banco. Nenhum fluxo do sistema a preenche nem a consome.
 - **Excel (planejado):** exportação pontual em `.xlsx` já disponível; sincronização contínua com Excel está no roadmap futuro.
 
 ## Ciclo operacional
