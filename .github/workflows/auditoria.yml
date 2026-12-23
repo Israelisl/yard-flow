@@ -5,7 +5,11 @@ on:
     - cron: '17 9 * * 1'
   workflow_dispatch:
   pull_request:
-    paths: ['.github/workflows/auditoria.yml']
+    paths:
+      - .github/workflows/auditoria.yml
+      - backend/Dockerfile
+      - frontend/Dockerfile
+      - infra/postgres/Dockerfile
 
 permissions:
   contents: read
@@ -39,13 +43,13 @@ jobs:
       matrix:
         include:
           - nome: backend
-            imagem: yard-flow-api:auditoria
+            contexto: backend
           - nome: frontend
-            imagem: yard-flow-web:auditoria
+            contexto: frontend
           - nome: postgres
-            imagem: postgres:16-alpine
+            contexto: infra/postgres
     env:
-      IMAGEM: ${{ matrix.imagem }}
+      IMAGEM: yard-flow-${{ matrix.nome }}:auditoria
       # O Dependabot não atualiza este binário: trocar versão e SHA-256 juntos, à mão
       TRIVY_VERSAO: 0.77.0
       TRIVY_SHA256: c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
@@ -61,11 +65,7 @@ jobs:
           echo "${TRIVY_SHA256}  trivy.tar.gz" | sha256sum --check --strict
           tar -xzf trivy.tar.gz trivy
       - name: Construir a imagem
-        if: matrix.nome != 'postgres'
-        run: docker build --pull -t "$IMAGEM" "./${{ matrix.nome }}"
-      - name: Baixar a imagem
-        if: matrix.nome == 'postgres'
-        run: docker pull "$IMAGEM"
+        run: docker build --pull -t "$IMAGEM" "./${{ matrix.contexto }}"
       - name: Varrer a imagem
         run: |
           "$RUNNER_TEMP/trivy" image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 \

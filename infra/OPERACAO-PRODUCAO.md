@@ -33,6 +33,17 @@ docker compose -f docker-compose.prod.yml run --rm \
 
 Outras CLIs compiladas disponíveis em `dist/db/cli/`: `suspender-empresa.js`, `reativar-empresa.js`, `redefinir-admin.js`, `faxina-sessoes.js` (usa `DATABASE_URL_MANUTENCAO`) e `suporte-dono.js`.
 
+### 2.1. Atualização das imagens
+
+As três imagens são construídas neste servidor, inclusive a do PostgreSQL (`infra/postgres/Dockerfile`: a oficial com pacotes atualizados e `su-exec` no lugar do `gosu`). Ao atualizar a versão ou quando a auditoria semanal reprovar uma imagem:
+
+```bash
+docker compose -f docker-compose.prod.yml build --pull --no-cache
+docker compose -f docker-compose.prod.yml up -d
+```
+
+Sem `--no-cache`, o `apk upgrade` pode vir do cache e a imagem continua com os pacotes antigos. O `up -d` recria os containers: guardar os logs antes, se forem necessários, e contar com uma parada curta do banco.
+
 ## 3. Permissões de WAL e verificação de arquivamento
 
 - O serviço `wal-init` ajusta o dono `postgres:postgres` no volume `postgres_wal_archive` antes da subida do `postgres` (`condition: service_completed_successfully`).
@@ -126,6 +137,6 @@ O WAL dura 1 dia a mais para o backup base mais antigo continuar restaurável. *
 
 - **Rollback:** manter imagem anterior pronta e reverter a tag; se houver migração incompatível, restaurar via PITR.
 - **Banco limpo / PITR:** executar `BACKUP_AGE_IDENTITY_FILE=... infra/scripts/restaurar-banco.sh <arquivo.tar.gz.age> <pgdata_limpo>` (informando `WAL_ARCHIVE_DIR` e `RECOVERY_TARGET_TIME` para PITR), subir PostgreSQL isolado e conferir contagem por tabela (`empresas`, `usuarios`, `cacambas`, `movimentacoes`, `programacoes`, `auditoria`).
-- **Dono dos arquivos:** antes de subir o PostgreSQL, rodar `chown -R 70:70 <pgdata_limpo> <pgdata_limpo>_wal` (usuário `postgres` da imagem `postgres:16-alpine`) e montar as duas pastas no container com o mesmo caminho do host, porque o `restore_command` guarda esse caminho.
+- **Dono dos arquivos:** antes de subir o PostgreSQL, rodar `chown -R 70:70 <pgdata_limpo> <pgdata_limpo>_wal` (usuário `postgres` da imagem `yard-flow-postgres:16`) e montar as duas pastas no container com o mesmo caminho do host, porque o `restore_command` guarda esse caminho.
 - **Ensaio automático:** o job `recuperacao` do CI sobe este compose em banco limpo, faz o backup cifrado, envia os WALs nos dois formatos, restaura até um instante e compara a contagem de todas as tabelas, com dados fictícios. Também testa a limpeza do que venceu. Não cobre TLS, S3 nem o tempo de restauração com volume real.
 - **Uma única empresa (isolada):** restaurar em banco isolado, exportar apenas os registros da `tenant_id` alvo respeitando chaves estrangeiras compostas `(tenant_id, id)` e conferir integridade antes de importar.

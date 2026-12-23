@@ -74,7 +74,8 @@ Quem fechar um risco aceito remove o item daqui no mesmo PR e acrescenta o contr
 
 - Segredos ficam apenas em `.env` locais (ignorados pelo Git) ou secrets do ambiente de deploy.
 - O CI executa `npm audit --omit=dev --audit-level=high`, `gitleaks` em todo o histórico, CodeQL (`javascript-typescript` e `actions`), cobertura mínima de 85% em branches e testes de integração executados com a role de runtime (`yard_flow_app`) e manutenção (`yard_flow_manutencao`).
-- Toda segunda-feira, `auditoria.yml` roda `npm audit` com as dependências de desenvolvimento e o Trivy nas imagens de backend, frontend e PostgreSQL. Falha com vulnerabilidade alta ou crítica; nas imagens, só quando já existe correção. Nesse caso, atualizar a imagem ou o pacote; exceção só em `.trivyignore.yaml`, com motivo e validade. O GitHub desliga o agendamento após 60 dias sem atividade no repositório.
+- Toda segunda-feira, `auditoria.yml` roda `npm audit` com as dependências de desenvolvimento e o Trivy nas imagens de backend, frontend e PostgreSQL. Falha com vulnerabilidade alta ou crítica; nas imagens, só quando já existe correção. Nesse caso, reconstruir com `docker compose -f docker-compose.prod.yml build --pull --no-cache` ou atualizar o pacote; exceção só em `.trivyignore.yaml`, com motivo e validade. O GitHub desliga o agendamento após 60 dias sem atividade no repositório.
+- As imagens de produção aplicam `apk upgrade` no build. As de backend e frontend não levam npm nem npx. A do PostgreSQL é própria (`infra/postgres/Dockerfile`): parte da oficial e troca o `gosu`, compilado com Go desatualizado, pelo `su-exec` do Alpine.
 
 ## Playbook de resposta a incidentes
 

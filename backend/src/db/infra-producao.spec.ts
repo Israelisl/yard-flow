@@ -95,6 +95,24 @@ describe('Invariantes de segurança da infraestrutura de produção', () => {
     }
   });
 
+  it('compose de produção usa a imagem própria do Postgres, atualizada e com su-exec no lugar do gosu', () => {
+    const compose = readFileSync(resolve(RAIZ_REPO, 'docker-compose.prod.yml'), 'utf8');
+    expect(compose).not.toMatch(/image:\s*["']?postgres:/);
+    expect(compose.match(/^ {4}build: \.\/infra\/postgres$/gm)).toHaveLength(2);
+
+    const dockerfile = readFileSync(resolve(RAIZ_REPO, 'infra/postgres/Dockerfile'), 'utf8');
+    expect(dockerfile).toContain('FROM postgres:16-alpine');
+    expect(dockerfile).toContain('apk upgrade --no-cache');
+    expect(dockerfile).toContain('rm -f /usr/local/bin/gosu /usr/local/bin/su-exec');
+    expect(dockerfile).toContain('ln -s /sbin/su-exec /usr/local/bin/gosu');
+
+    const auditoria = readFileSync(resolve(RAIZ_REPO, '.github/workflows/auditoria.yml'), 'utf8');
+    expect(auditoria).not.toContain('postgres:16-alpine');
+    for (const caminho of ['backend/Dockerfile', 'frontend/Dockerfile', 'infra/postgres/Dockerfile']) {
+      expect(auditoria).toContain(`- ${caminho}`);
+    }
+  });
+
   it('toda origem de COPY do contexto nos Dockerfiles existe no disco', () => {
     for (const [contexto, arquivo] of [
       ['backend', 'backend/Dockerfile'],
