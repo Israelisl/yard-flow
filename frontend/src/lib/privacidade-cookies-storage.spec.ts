@@ -93,7 +93,7 @@ describe('Inventário de cookies/storage e páginas legais (/privacidade e /term
     // sem número: nenhum código apaga log por prazo
     expect(html).toContain('Logs operacionais');
     expect(html).not.toContain('90 dias');
-    // sem número: nada no sistema apaga backup vencido, então prometer prazo seria falso
+    // sem número: a limpeza de backup depende do agendamento de cada servidor, então a página não promete prazo
     expect(html).toContain('prazo de guarda é combinado em contrato');
     expect(html).not.toContain('14 dias');
     expect(html).toContain('art. 18');

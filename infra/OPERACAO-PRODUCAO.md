@@ -5,7 +5,7 @@
 ## 1. Objetivos reais de recuperação (RPO e RTO)
 
 - **RPO no modo local (atual):** **24 horas** (intervalo do backup base diário). O arquivamento de WAL no mesmo disco protege contra erro lógico (PITR), mas não contra perda física do disco.
-- **Pré-requisito obrigatório antes de entrar dado real do trabalho:** ativar o agendamento de `infra/scripts/enviar-wal.sh` a cada 5 minutos copiando apenas WALs novos para um **segundo local** (outro disco, Drive montado ou bucket S3), sem apagar nem sobrescrever. O objetivo futuro de RPO de até 15 minutos **não é garantido** enquanto o envio externo contínuo não estiver ativo e validado.
+- **Pré-requisito obrigatório antes de entrar dado real do trabalho:** ativar o agendamento de `infra/scripts/enviar-wal.sh` a cada 5 minutos copiando apenas WALs novos para um **segundo local** (outro disco, Drive montado ou bucket S3), sem sobrescrever. O objetivo futuro de RPO de até 15 minutos **não é garantido** enquanto o envio externo contínuo não estiver ativo e validado.
 - **RTO (tempo máximo de restauração):** até **4 horas**, cobrindo subida de ambiente limpo, restauração do backup base com `age`, aplicação de WALs até o ponto desejado e conferência de contagens por tabela.
 
 ## 2. Sequência de inicialização em PostgreSQL limpo (sem `init` fixo)
@@ -48,11 +48,69 @@ FROM pg_stat_archiver;
 ## 4. Backup autenticado com `age` e envio de WAL
 
 - **Criptografia autenticada (`age`):** gerar o par de chaves com `age-keygen -o chave-privada.txt`. Apenas a **chave pública** (`age1...`) vai para o servidor em `BACKUP_AGE_PUBLIC_KEY`. A **chave privada** fica offline fora do PC/servidor. **Perder a chave privada equivale a perder definitivamente o backup.**
-- **Backup base diário:** `infra/scripts/backup-criptografado.sh` gera `base_YYYYMMDDTHHMMSSZ.tar.gz.age` com `pg_basebackup | age -r`.
-- **Envio de WAL (a cada 5 min):** `infra/scripts/enviar-wal.sh` cifra com a mesma `BACKUP_AGE_PUBLIC_KEY` e copia apenas WALs novos (`.age`) para `WAL_DESTINO`, sem sobrescrever. Cópias antigas em claro no destino não são apagadas: remover à mão depois de conferir que a versão `.age` existe.
-- **Espaço em disco:** com `WAL_RETENCAO_DIAS=7`, o envio apaga do diretório local só os WALs já presentes no destino e com mais de 7 dias. Sem essa variável, o volume `postgres_wal_archive` cresce sem limite e pode parar o banco.
-- **Restauração com WAL cifrado:** `restaurar-banco.sh` decifra os `.age` de `WAL_ARCHIVE_DIR` para `<pgdata>_wal`. Apagar essa pasta depois de conferir a restauração.
+- **Backup base diário:** `infra/scripts/backup-criptografado.sh` gera `base_YYYYMMDDTHHMMSSZ.tar.gz.age` em `BACKUP_DIR` e copia para `BACKUP_DESTINO` (pasta em outro disco ou `s3://`). Sem o backup base no segundo local, os WALs enviados não servem para restaurar.
+- **Envio de WAL (a cada 5 min):** `infra/scripts/enviar-wal.sh` comprime, cifra com a mesma `BACKUP_AGE_PUBLIC_KEY` e copia apenas WALs novos (`.gz.age`) para `WAL_DESTINO`, sem sobrescrever. O que já foi enviado no formato antigo (`.age`, sem compressão) continua valendo. Cópias antigas em claro no destino não são apagadas: remover à mão depois de conferir que a versão cifrada existe.
+- **Retenção e espaço em disco:** ver a seção 4.1. Sem as variáveis de retenção nada é apagado, e o volume `postgres_wal_archive` cheio para o banco.
+- **Restauração com WAL cifrado:** `restaurar-banco.sh` lê os dois formatos de `WAL_ARCHIVE_DIR`, pula o que é anterior ao backup base e grava o resto aberto em `<pgdata>_wal`, com 16 MB por arquivo (até 4,5 GB por dia de WAL). Usar o backup base mais próximo antes do instante desejado. Apagar essa pasta depois de conferir a restauração.
 - **`COFRE_CHAVE_V1`:** guardar uma cópia fora do servidor, separada do backup. O backup sozinho não recupera o segredo do MFA: se a chave for perdida ou trocada, todos precisam recadastrar o autenticador.
+
+### 4.1. Retenção, agendamento e espaço
+
+| Onde | Guarda | Quem apaga |
+|---|---|---|
+| WAL no servidor | 7 dias, só depois de enviado | `enviar-wal.sh` com `WAL_RETENCAO_DIAS=7` |
+| Backup base no servidor (`BACKUP_DIR`) | 7 dias, só se a cópia estiver completa no destino | `backup-criptografado.sh` com `BACKUP_LOCAL_RETENCAO_DIAS=7` |
+| Backup base e WAL no destino em pasta | 30 dias | `backup-criptografado.sh` com `BACKUP_RETENCAO_DIAS=30` |
+| Backup base e WAL no destino em S3 | 30 e 31 dias | regra de ciclo de vida do bucket |
+
+A limpeza só roda depois de um backup novo pronto e copiado: se o backup parar, os scripts não apagam nenhum backup base. No destino em pasta ficam sempre os WALs desde 1 dia antes do backup base mais antigo.
+
+**Agendamento** (`/etc/cron.d/yard-flow-backup`, como root; as variáveis ficam em `/etc/yard-flow/backup.env`, com permissão `600`):
+
+```cron
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+*/5 * * * * root set -a; . /etc/yard-flow/backup.env; bash /opt/yard-flow/infra/scripts/enviar-wal.sh 2>&1 | logger -t yard-flow-wal
+30 3 * * * root set -a; . /etc/yard-flow/backup.env; bash /opt/yard-flow/infra/scripts/backup-criptografado.sh 2>&1 | logger -t yard-flow-backup
+```
+
+```bash
+# /etc/yard-flow/backup.env
+BACKUP_AGE_PUBLIC_KEY=age1...
+BACKUP_DIR=/var/backups/yard-flow
+BACKUP_DESTINO=/mnt/disco2/yard-flow/base
+BACKUP_LOCAL_RETENCAO_DIAS=7
+BACKUP_RETENCAO_DIAS=30
+WAL_ARCHIVE_DIR=/var/lib/docker/volumes/<projeto>_postgres_wal_archive/_data
+WAL_DESTINO=/mnt/disco2/yard-flow/wal
+WAL_RETENCAO_DIAS=7
+```
+
+**Espaço necessário.** Com `archive_timeout=300`, o PostgreSQL fecha um WAL de 16 MB a cada 5 minutos se houver qualquer escrita: até 288 por dia. Tamanhos medidos no CI (dados fictícios):
+
+| | Um WAL | Por dia (288) | No prazo |
+|---|---|---|---|
+| No servidor, sem compressão | 16 MB | 4,5 GB | **32 GB** em 7 dias |
+| No destino, quase vazio (pouco movimento) | 17 KB | 5 MB | 0,15 GB em 30 dias |
+| No destino, todos cheios | 6,2 MB | 1,8 GB | 54 GB em 30 dias |
+
+Mais que um WAL cheio a cada 5 minutos (carga em massa) passa desses valores. Somar os backups base: 8 vezes o tamanho de um no servidor e 31 vezes no destino. Se o envio falhar, o WAL do servidor não é apagado e cresce até 4,5 GB por dia: o alerta de disco precisa dar tempo de agir.
+
+**Alerta de backup parado** (obrigatório, sobretudo em S3): avisar quando não houver backup base com menos de 2 dias. Em pasta: `find "$BACKUP_DESTINO" -name 'base_*.tar.gz.age' -mtime -2 | grep -q . || echo "backup parado"`.
+
+**Ciclo de vida no S3** (preparado, não validado em nuvem). O script não apaga nada em `s3://`, para que a credencial do servidor não precise dessa permissão. No bucket versionado, com Object Lock de no máximo 30 dias:
+
+```json
+{
+  "Rules": [
+    { "ID": "base-30-dias", "Status": "Enabled", "Filter": { "Prefix": "yard-flow/base/" },
+      "Expiration": { "Days": 30 }, "NoncurrentVersionExpiration": { "NoncurrentDays": 1 } },
+    { "ID": "wal-31-dias", "Status": "Enabled", "Filter": { "Prefix": "yard-flow/wal/" },
+      "Expiration": { "Days": 31 }, "NoncurrentVersionExpiration": { "NoncurrentDays": 1 } }
+  ]
+}
+```
+
+O WAL dura 1 dia a mais para o backup base mais antigo continuar restaurável. **Limite conhecido:** essa regra não preserva o último backup. Se o backup parar por 30 dias, o S3 apaga todos; por isso o alerta acima é obrigatório.
 
 ## 5. Requisitos de nuvem (gatilho: primeiro cliente real)
 
@@ -69,5 +127,5 @@ FROM pg_stat_archiver;
 - **Rollback:** manter imagem anterior pronta e reverter a tag; se houver migração incompatível, restaurar via PITR.
 - **Banco limpo / PITR:** executar `BACKUP_AGE_IDENTITY_FILE=... infra/scripts/restaurar-banco.sh <arquivo.tar.gz.age> <pgdata_limpo>` (informando `WAL_ARCHIVE_DIR` e `RECOVERY_TARGET_TIME` para PITR), subir PostgreSQL isolado e conferir contagem por tabela (`empresas`, `usuarios`, `cacambas`, `movimentacoes`, `programacoes`, `auditoria`).
 - **Dono dos arquivos:** antes de subir o PostgreSQL, rodar `chown -R 70:70 <pgdata_limpo> <pgdata_limpo>_wal` (usuário `postgres` da imagem `postgres:16-alpine`) e montar as duas pastas no container com o mesmo caminho do host, porque o `restore_command` guarda esse caminho.
-- **Ensaio automático:** o job `recuperacao` do CI sobe este compose em banco limpo, faz o backup cifrado, envia os WALs, restaura até um instante e compara a contagem de todas as tabelas, com dados fictícios. Não cobre TLS, S3 nem o tempo de restauração com volume real.
+- **Ensaio automático:** o job `recuperacao` do CI sobe este compose em banco limpo, faz o backup cifrado, envia os WALs nos dois formatos, restaura até um instante e compara a contagem de todas as tabelas, com dados fictícios. Também testa a limpeza do que venceu. Não cobre TLS, S3 nem o tempo de restauração com volume real.
 - **Uma única empresa (isolada):** restaurar em banco isolado, exportar apenas os registros da `tenant_id` alvo respeitando chaves estrangeiras compostas `(tenant_id, id)` e conferir integridade antes de importar.
