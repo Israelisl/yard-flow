@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Avisos de saúde (agendar a cada 10 minutos na VM do Docker): API e banco, backup base, disco e recusas.
+# Avisos de saúde (agendar a cada 10 minutos na VM do Docker): API e banco, site, backup base, disco e recusas.
 # A mensagem e a saída levam só nome da verificação e números: o tópico do ntfy é lido por quem souber o nome.
 # Verificação que não conseguiu rodar vira aviso, nunca "tudo bem".
 #
@@ -54,9 +54,14 @@ enviar() {
   [[ "${codigo}" == 2* ]]
 }
 
-codigo="$(curl -q --silent --noproxy '*' --max-time 10 --output /dev/null --write-out '%{http_code}' \
-  http://127.0.0.1:3000/api/health 2> /dev/null)" || true
-[[ "${codigo}" == 200 ]] || problema api "API: fora (código ${codigo:-000})"
+responde_200() {
+  local codigo
+  codigo="$(curl -q --silent --noproxy '*' --max-time 10 --output /dev/null --write-out '%{http_code}' \
+    "$3" 2> /dev/null)" || true
+  [[ "${codigo}" == 200 ]] || problema "$1" "$2: fora (código ${codigo:-000})"
+}
+responde_200 api API http://127.0.0.1:3000/api/health
+responde_200 site site http://127.0.0.1:3001/login
 
 DISCOS=(/ /var/lib/docker)
 if [[ -d "${BACKUP_DESTINO}" ]] && recentes="$(timeout -k 5 30 find "${BACKUP_DESTINO}" -maxdepth 1 -type f \

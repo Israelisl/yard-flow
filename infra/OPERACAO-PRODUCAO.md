@@ -130,6 +130,7 @@ O WAL dura 1 dia a mais para o backup base mais antigo continuar restaurável. *
 | Verificação | Avisa quando |
 |---|---|
 | API e banco | `/api/health` não responde 200 |
+| Site | `/login` na porta 3001 não responde 200 |
 | Backup base, em pasta | nenhum arquivo com menos de 2 dias em `BACKUP_DESTINO` |
 | Disco (`/`, `/var/lib/docker` e `BACKUP_DESTINO`) | o mais cheio chega a 80% |
 | Recusas nos últimos 10 minutos | mais de 50 respostas `401`, 20 `403` ou 20 `429` |

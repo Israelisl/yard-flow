@@ -396,9 +396,12 @@ jobs:
           aviso 'disco: N% em uso (limite N%)'
           if verificar ALERTA_WEBHOOK_URL=; then falhar "sem ALERTA_WEBHOOK_URL devia sair com erro"; fi
 
+          docker compose stop web
+          verificar || falhar "site fora devia virar aviso"
+          aviso 'site: fora (código N)'
           docker compose stop api
           verificar || falhar "API fora devia virar aviso"
-          aviso 'API: fora (código N)'
+          aviso $'API: fora (código N)\nsite: fora (código N)'
 
           test ! -e "$S/no-ps.txt" || falhar "URL visível no ps"
           if grep -nE '127\.0\.0\.1|@|https?:|-secreto' "$S/tudo.txt"; then falhar "IP, e-mail ou URL na mensagem ou na saída"; fi
