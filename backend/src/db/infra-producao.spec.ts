@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -48,10 +48,29 @@ describe('Invariantes de segurança da infraestrutura de produção', () => {
     expect(imut).toContain('list-object-versions');
   });
 
-  it('CI usa actions fixadas por commit, que uma tag movida não troca', () => {
-    const ci = readFileSync(resolve(RAIZ_REPO, '.github/workflows/ci.yml'), 'utf8');
-    const usos = ci.match(/uses: .+/g)!;
-    for (const uso of usos) expect(uso).toMatch(/@[0-9a-f]{40} # v\d+/);
+  it('todo workflow usa actions fixadas por commit, que uma tag movida não troca, e nunca pull_request_target', () => {
+    const pasta = resolve(RAIZ_REPO, '.github/workflows');
+    const arquivos = readdirSync(pasta).filter((nome) => /\.ya?ml$/.test(nome));
+    expect(arquivos).toEqual(expect.arrayContaining(['auditoria.yml', 'ci.yml']));
+    for (const nome of arquivos) {
+      const conteudo = readFileSync(resolve(pasta, nome), 'utf8');
+      const usos = conteudo.match(/uses: .+/g)!;
+      for (const uso of usos) expect(uso, nome).toMatch(/@[0-9a-f]{40} # v\d+/);
+      expect(conteudo, nome).not.toContain('pull_request_target');
+    }
+  });
+
+  it('auditoria semanal confere o checksum do Trivy antes de usar e não recebe segredo nem permissão de escrita', () => {
+    const auditoria = readFileSync(resolve(RAIZ_REPO, '.github/workflows/auditoria.yml'), 'utf8');
+
+    expect(auditoria).toMatch(/TRIVY_SHA256: [0-9a-f]{64}$/m);
+    const conferencia = auditoria.indexOf('sha256sum --check --strict');
+    expect(conferencia).toBeGreaterThan(auditoria.indexOf('releases/download/'));
+    expect(conferencia).toBeLessThan(auditoria.indexOf('tar -xzf'));
+    expect(auditoria).toContain('--severity HIGH,CRITICAL --ignore-unfixed --exit-code 1');
+    expect(auditoria).not.toMatch(/secrets\.|github\.token|: write|continue-on-error/);
+    const checkouts = auditoria.match(/actions\/checkout@/g)!;
+    expect(auditoria.match(/persist-credentials: false/g)).toHaveLength(checkouts.length);
   });
 
   it('Dockerfiles rodam sem root, usam npm ci --ignore-scripts e não rodam migração no boot', () => {
@@ -60,6 +79,39 @@ describe('Invariantes de segurança da infraestrutura de produção', () => {
       expect(conteudo).toContain('USER node');
       expect(conteudo).toContain('npm ci --ignore-scripts');
       expect(conteudo).not.toMatch(/^(CMD|ENTRYPOINT).*db:migrate/im);
+    }
+  });
+
+  it('imagem final de backend e frontend sai atualizada, sem npm nem npx, e inicia direto pelo node', () => {
+    for (const caminho of ['backend/Dockerfile', 'frontend/Dockerfile']) {
+      const final = readFileSync(resolve(RAIZ_REPO, caminho), 'utf8')
+        .split(/^FROM /m)
+        .at(-1)!;
+      const limpeza = final.indexOf('rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx');
+      expect(limpeza, caminho).toBeGreaterThan(-1);
+      expect(limpeza, caminho).toBeLessThan(final.indexOf('USER node'));
+      expect(final, caminho).toContain('apk upgrade --no-cache');
+      expect(final, caminho).toMatch(/^CMD \["node", /m);
+    }
+  });
+
+  it('compose de produção usa a imagem própria do Postgres, atualizada e com su-exec no lugar do gosu', () => {
+    const compose = readFileSync(resolve(RAIZ_REPO, 'docker-compose.prod.yml'), 'utf8');
+    expect(compose).not.toMatch(/image:\s*["']?postgres:/);
+    expect(compose.match(/^ {4}build: \.\/infra\/postgres$/gm)).toHaveLength(2);
+
+    const dockerfile = readFileSync(resolve(RAIZ_REPO, 'infra/postgres/Dockerfile'), 'utf8');
+    expect(dockerfile).toContain('FROM postgres:16-alpine');
+    expect(dockerfile).toContain('apk upgrade --no-cache');
+    expect(dockerfile).toContain('rm -f /usr/local/bin/gosu /usr/local/bin/su-exec');
+    expect(dockerfile).toContain('ln -s /sbin/su-exec /usr/local/bin/gosu');
+    const passos = dockerfile.split(/^RUN /m);
+    expect(passos.filter((passo) => /rm -f .*gosu|ln -s .*gosu/.test(passo))).toHaveLength(2);
+
+    const auditoria = readFileSync(resolve(RAIZ_REPO, '.github/workflows/auditoria.yml'), 'utf8');
+    expect(auditoria).not.toContain('postgres:16-alpine');
+    for (const caminho of ['backend/Dockerfile', 'frontend/Dockerfile', 'infra/postgres/Dockerfile']) {
+      expect(auditoria).toContain(`- ${caminho}`);
     }
   });
 

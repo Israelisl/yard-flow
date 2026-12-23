@@ -6,7 +6,8 @@ x-log: &log
 
 services:
   wal-init:
-    image: postgres:16-alpine
+    build: ./infra/postgres
+    image: yard-flow-postgres:16
     container_name: yard-flow-wal-init
     user: "0:0"
     restart: "no"
@@ -18,7 +19,8 @@ services:
       - postgres_wal_archive:/var/lib/postgresql/wal_archive
 
   postgres:
-    image: postgres:16-alpine
+    build: ./infra/postgres
+    image: yard-flow-postgres:16
     container_name: yard-flow-db-prod
     restart: unless-stopped
     logging: *log

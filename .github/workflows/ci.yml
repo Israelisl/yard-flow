@@ -145,10 +145,11 @@ jobs:
           CONTATO_PRIVACIDADE_EMAIL: privacidade@exemplo.local
           FORO_COMARCA: Cidade Exemplo/UF
         run: docker compose -f docker-compose.prod.yml config > /dev/null
-      - name: Build das imagens de produção (backend e frontend)
+      - name: Build das imagens de produção (backend, frontend e postgres)
         run: |
           docker build -t yard-flow-api:ci ./backend
           docker build -t yard-flow-web:ci ./frontend
+          docker build -t yard-flow-postgres:ci ./infra/postgres
       - name: Provar que frontend em produção encerra sem APP_PUBLIC_ORIGIN
         run: |
           set +e
@@ -191,7 +192,7 @@ jobs:
             -e POSTGRES_USER=ci \
             -e POSTGRES_PASSWORD=ci \
             -e POSTGRES_DB=yard_flow_ci \
-            postgres:16-alpine
+            yard-flow-postgres:ci
           for i in $(seq 1 20); do
             if docker exec yf-pg-ci pg_isready -U ci -d yard_flow_ci >/dev/null 2>&1; then
               break
@@ -339,7 +340,7 @@ jobs:
             RECOVERY_TARGET_TIME="$INSTANTE" \
             bash infra/scripts/restaurar-banco.sh "$(ls "$REC"/destino/base_*.tar.gz.age)" "$REC/pgdata"
           sudo chown -R 70:70 "$REC/pgdata" "$REC/pgdata_wal"
-          docker run -d --name yf-restaurado -e PGDATA="$REC/pgdata" -v "$REC:$REC" postgres:16-alpine
+          docker run -d --name yf-restaurado -e PGDATA="$REC/pgdata" -v "$REC:$REC" yard-flow-postgres:16
           for i in $(seq 1 60); do
             [ "$(consultar yf-restaurado "SELECT pg_is_in_recovery()" 2> /dev/null || true)" = "f" ] && break
             sleep 1

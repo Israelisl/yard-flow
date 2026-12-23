@@ -50,7 +50,7 @@ Quem fechar um risco aceito remove o item daqui no mesmo PR e acrescenta o contr
 | Copiar segredo cifrado entre empresas ou usuários | AES-GCM com AAD da empresa e, no MFA, também do usuário | `backend/src/modules/integracoes/sheets/cofre-cripto.spec.ts` (empresa), `backend/src/modules/auth/mfa-totp.spec.ts` (usuário) |
 | Perda de dados | backup base, WAL e restauração até um instante | job `recuperacao` do CI |
 | Backup roubado | cifra `age`, com a chave privada fora do servidor (procedimento do guia de operação, sem teste) | `backend/src/db/infra-producao.spec.ts`, job `recuperacao` do CI |
-| Dependência maliciosa ou vulnerável | lockfile com `npm ci`, actions fixadas por SHA e `npm audit` | `backend/src/db/infra-producao.spec.ts` (`npm ci` nas imagens e SHA), jobs `backend` e `frontend` do CI |
+| Dependência maliciosa ou vulnerável | lockfile com `npm ci`, actions fixadas por SHA, `npm audit` e varredura semanal das imagens | `backend/src/db/infra-producao.spec.ts` (`npm ci` nas imagens, SHA e checksum do Trivy), jobs `backend` e `frontend` do CI, `auditoria.yml` |
 
 **Limite dos lançamentos:** o sistema registra quem lançou, mas não detecta peso bruto digitado errado se ele ficar dentro da tolerância. A comparação com a NF acontece no retorno da caçamba cheia e na correção da NF, não na pesagem da venda, e não bloqueia se a empresa a desligar.
 
@@ -66,7 +66,6 @@ Quem fechar um risco aceito remove o item daqui no mesmo PR e acrescenta o contr
 
 **Riscos aceitos com correção planejada:**
 
-- Imagens Docker e dependências de desenvolvimento sem varredura de vulnerabilidades.
 - Nenhum aviso automático de indisponibilidade, backup parado, disco cheio ou pico de recusas.
 - `'unsafe-inline'` em `script-src` na CSP. Em `style-src` ele continua.
 - Trocar a chave do cofre exige recadastrar o MFA.
@@ -75,6 +74,8 @@ Quem fechar um risco aceito remove o item daqui no mesmo PR e acrescenta o contr
 
 - Segredos ficam apenas em `.env` locais (ignorados pelo Git) ou secrets do ambiente de deploy.
 - O CI executa `npm audit --omit=dev --audit-level=high`, `gitleaks` em todo o histórico, CodeQL (`javascript-typescript` e `actions`), cobertura mínima de 85% em branches e testes de integração executados com a role de runtime (`yard_flow_app`) e manutenção (`yard_flow_manutencao`).
+- Toda segunda-feira, `auditoria.yml` roda `npm audit` com as dependências de desenvolvimento e o Trivy nas imagens de backend, frontend e PostgreSQL. Falha com vulnerabilidade alta ou crítica; nas imagens, só quando já existe correção. Nesse caso, reconstruir com `docker compose -f docker-compose.prod.yml build --pull --no-cache` ou atualizar o pacote; exceção só em `.trivyignore.yaml`, com motivo e validade. O GitHub desliga o agendamento após 60 dias sem atividade no repositório.
+- As imagens de produção aplicam `apk upgrade` no build. As de backend e frontend não levam npm nem npx. A do PostgreSQL é própria (`infra/postgres/Dockerfile`): parte da oficial e troca o `gosu`, compilado com Go desatualizado, pelo `su-exec` do Alpine.
 
 ## Playbook de resposta a incidentes
 
