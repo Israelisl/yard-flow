@@ -59,12 +59,24 @@ age -d -i "${BACKUP_AGE_IDENTITY_FILE}" "${ARQUIVO_AGE}" \
 
 if [[ -n "${RECOVERY_TARGET_TIME:-}" ]]; then
   : "${WAL_ARCHIVE_DIR:?Para PITR, informe WAL_ARCHIVE_DIR com os arquivos WAL}"
-  # WALs vindos do segundo local estão cifrados (.age): decifra para uma pasta ao lado do PGDATA
+  # WALs vindos do segundo local estão cifrados (.gz.age, ou .age no formato antigo, sem compressão):
+  # decifra para uma pasta ao lado do PGDATA
   if compgen -G "${WAL_ARCHIVE_DIR}/*.age" > /dev/null; then
     WAL_DECIFRADO="${DESTINO_PGDATA%/}_wal"
     mkdir -m 700 "${WAL_DECIFRADO}"
+    # WAL anterior ao início do backup base não é usado: decifrar 30 dias ocuparia 16 MB por arquivo à toa
+    INICIO="$(sed -n 's/^START WAL LOCATION: .*(file \([0-9A-F]\{24\}\)).*/\1/p' "${DESTINO_PGDATA}/backup_label")"
     for arq in "${WAL_ARCHIVE_DIR}"/*.age; do
-      age -d -i "${BACKUP_AGE_IDENTITY_FILE}" -o "${WAL_DECIFRADO}/$(basename "${arq}" .age)" "${arq}"
+      nome="$(basename "${arq}" .age)"
+      # os 8 primeiros dígitos são a linha do tempo; a posição no WAL são os 16 seguintes
+      if [[ -n "${INICIO}" && "${nome}" =~ ^[0-9A-F]{24} && "${nome:8:16}" < "${INICIO:8:16}" ]]; then
+        continue
+      fi
+      if [[ "${nome}" == *.gz ]]; then
+        age -d -i "${BACKUP_AGE_IDENTITY_FILE}" "${arq}" | gzip -dc > "${WAL_DECIFRADO}/${nome%.gz}"
+      else
+        age -d -i "${BACKUP_AGE_IDENTITY_FILE}" -o "${WAL_DECIFRADO}/${nome}" "${arq}"
+      fi
     done
     WAL_ARCHIVE_DIR="${WAL_DECIFRADO}"
     echo "[restauracao] WALs decifrados em ${WAL_DECIFRADO}. Apague essa pasta depois de conferir a restauração."

@@ -76,6 +76,48 @@ jobs:
       - run: npm run build
       - run: npm audit --omit=dev --audit-level=high
 
+  # Navegador de verdade contra a API e o web de produção, com o seed de exemplo
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: yard_flow_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d yard_flow_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL_TEST: postgresql://ci:ci@localhost:5432/yard_flow_ci_test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '26.15.1'
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+      - run: npm ci && npm run build
+        working-directory: backend
+      - run: npm ci && npm run build
+        working-directory: frontend
+      - run: npx playwright install --with-deps --only-shell chromium
+        working-directory: frontend
+      - run: npm run test:e2e
+        working-directory: frontend
+      - name: Conteúdo da página em caso de falha
+        if: failure()
+        run: cat test-results/*/error-context.md || true
+        working-directory: frontend
+
   segredos:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -100,6 +142,8 @@ jobs:
           COFRE_CHAVE_V1: teste
           CORS_ORIGINS: https://exemplo.local
           APP_PUBLIC_ORIGIN: https://exemplo.local
+          CONTATO_PRIVACIDADE_EMAIL: privacidade@exemplo.local
+          FORO_COMARCA: Cidade Exemplo/UF
         run: docker compose -f docker-compose.prod.yml config > /dev/null
       - name: Build das imagens de produção (backend e frontend)
         run: |
@@ -207,6 +251,8 @@ jobs:
       DATABASE_URL_APP: postgresql://yard_flow_app:ci@postgres:5432/yard_flow
       CORS_ORIGINS: http://127.0.0.1:3001
       APP_PUBLIC_ORIGIN: http://127.0.0.1:3001
+      CONTATO_PRIVACIDADE_EMAIL: privacidade@exemplo.local
+      FORO_COMARCA: Cidade Exemplo/UF
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Preparar chaves descartáveis e funções
@@ -252,10 +298,11 @@ jobs:
           source "$RUNNER_TEMP/funcoes.sh"
           REC="$RUNNER_TEMP/recuperacao"
           mkdir -p "$REC"
-          BACKUP_DIR="$REC/backup" bash infra/scripts/backup-criptografado.sh
+          BACKUP_DIR="$REC/backup" BACKUP_DESTINO="$REC/destino" bash infra/scripts/backup-criptografado.sh
 
           # "antes" só existe no WAL e precisa voltar; "depois" passou do instante e não pode voltar
           criar_empresa antes
+          WAL_ANTIGO=$(consultar yard-flow-db-prod "SELECT pg_walfile_name(pg_switch_wal())")
           docker compose stop web api
           sleep 2
           INSTANTE=$(consultar yard-flow-db-prod "SELECT to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') || '+00'")
@@ -263,6 +310,12 @@ jobs:
           sleep 2
           criar_empresa depois
 
+          consultar yard-flow-db-prod "SELECT pg_switch_wal()" > /dev/null
+          # dois WALs só para medir: um quase vazio (troca a cada 5 min com pouco movimento) e um cheio
+          consultar yard-flow-db-prod "SELECT pg_logical_emit_message(true, 'medida', 'x')" > /dev/null
+          WAL_PARADO=$(consultar yard-flow-db-prod "SELECT pg_walfile_name(pg_switch_wal())")
+          WAL_CHEIO=$(consultar yard-flow-db-prod "SELECT pg_walfile_name(pg_current_wal_lsn() + 1)")
+          consultar yard-flow-db-prod "CREATE TABLE medida_wal AS SELECT i, md5(i::text) AS texto, now() AS quando FROM generate_series(1, 300000) i" > /dev/null
           WAL=$(consultar yard-flow-db-prod "SELECT pg_walfile_name(pg_switch_wal())")
           for i in $(seq 1 30); do
             docker exec yard-flow-db-prod test -f "/var/lib/postgresql/wal_archive/$WAL" && break
@@ -271,12 +324,20 @@ jobs:
           test "$(consultar yard-flow-db-prod "SELECT failed_count FROM pg_stat_archiver")" = "0"
           ORIGEM=$(docker inspect yard-flow-db-prod \
             --format '{{range .Mounts}}{{if eq .Destination "/var/lib/postgresql/wal_archive"}}{{.Source}}{{end}}{{end}}')
+          # o WAL de "antes" vai no formato antigo (sem compressão): a restauração precisa ler os dois
+          mkdir -p "$REC/wal"
+          sudo age -r "$BACKUP_AGE_PUBLIC_KEY" -o "$REC/wal/$WAL_ANTIGO.age" "$ORIGEM/$WAL_ANTIGO"
           sudo env WAL_ARCHIVE_DIR="$ORIGEM" WAL_DESTINO="$REC/wal" BACKUP_AGE_PUBLIC_KEY="$BACKUP_AGE_PUBLIC_KEY" \
             bash infra/scripts/enviar-wal.sh
+          test ! -e "$REC/wal/$WAL_ANTIGO.gz.age"
+          test -e "$REC/wal/$WAL.gz.age"
+          echo "WAL no servidor: $(sudo stat -c %s "$ORIGEM/$WAL_CHEIO") bytes"
+          echo "WAL enviado, quase vazio: $(sudo stat -c %s "$REC/wal/$WAL_PARADO.gz.age") bytes"
+          echo "WAL enviado, cheio: $(sudo stat -c %s "$REC/wal/$WAL_CHEIO.gz.age") bytes"
 
           sudo env BACKUP_AGE_IDENTITY_FILE="$RUNNER_TEMP/chave.txt" WAL_ARCHIVE_DIR="$REC/wal" \
             RECOVERY_TARGET_TIME="$INSTANTE" \
-            bash infra/scripts/restaurar-banco.sh "$(ls "$REC"/backup/base_*.tar.gz.age)" "$REC/pgdata"
+            bash infra/scripts/restaurar-banco.sh "$(ls "$REC"/destino/base_*.tar.gz.age)" "$REC/pgdata"
           sudo chown -R 70:70 "$REC/pgdata" "$REC/pgdata_wal"
           docker run -d --name yf-restaurado -e PGDATA="$REC/pgdata" -v "$REC:$REC" postgres:16-alpine
           for i in $(seq 1 60); do
@@ -289,6 +350,40 @@ jobs:
           test -s "$REC/esperado.txt"
           diff "$REC/esperado.txt" "$REC/restaurado.txt"
           echo "Restauração conferida: $(wc -l < "$REC/restaurado.txt") tabelas com a mesma contagem"
+      - name: Limpeza do que venceu, sem apagar o que ainda serve
+        run: |
+          L="$RUNNER_TEMP/limpeza"
+          mkdir -p "$L/local" "$L/destino" "$L/wal" "$L/arquivo"
+          base() { date -u -d "$1 days ago" +base_%Y%m%dT%H%M%SZ.tar.gz.age; }
+          B40=$(base 40); B10=$(base 10); B9=$(base 9); B3=$(base 3)
+          for nome in "$B40" "$B10" "$B3"; do echo x | tee "$L/local/$nome" > "$L/destino/$nome"; done
+          echo x > "$L/local/$B9" # nunca chegou ao destino
+          wal() { echo x > "$L/wal/$1"; touch -d "$2 days ago" "$L/wal/$1"; }
+          wal 000000010000000000000001.age 12
+          wal 000000010000000000000002.gz.age 12
+          wal 000000010000000000000003.gz.age 10
+          wal 00000002.history.gz.age 90
+
+          # sem isto o pg_basebackup espera minutos pelo checkpoint gradual
+          docker exec yard-flow-db-prod psql -U postgres -c CHECKPOINT
+          BACKUP_DIR="$L/local" BACKUP_DESTINO="$L/destino" WAL_DESTINO="$L/wal" \
+            BACKUP_RETENCAO_DIAS=30 BACKUP_LOCAL_RETENCAO_DIAS=7 bash infra/scripts/backup-criptografado.sh
+
+          NOVO=$(basename "$(ls "$L"/destino/base_*.tar.gz.age | tail -1)")
+          diff <(ls "$L/destino") <(printf '%s\n' "$B10" "$B3" "$NOVO")
+          diff <(ls "$L/local") <(printf '%s\n' "$B9" "$B3" "$NOVO")
+          diff <(ls "$L/wal") <(printf '%s\n' 000000010000000000000003.gz.age 00000002.history.gz.age)
+
+          # retenção local do WAL: 7 dias exatos, e só depois de enviado
+          echo x > "$L/arquivo/000000010000000000000004"
+          echo x > "$L/arquivo/000000010000000000000005"
+          touch -d '169 hours ago' "$L/arquivo/000000010000000000000004"
+          touch -d '167 hours ago' "$L/arquivo/000000010000000000000005"
+          enviar() { WAL_ARCHIVE_DIR="$L/arquivo" WAL_DESTINO="$L/wal" WAL_RETENCAO_DIAS=7 bash infra/scripts/enviar-wal.sh; }
+          enviar
+          test "$(ls "$L/arquivo" | wc -l)" = "2"
+          enviar
+          test "$(ls "$L/arquivo")" = "000000010000000000000005"
       - name: Logs em caso de falha
         if: failure()
         run: |

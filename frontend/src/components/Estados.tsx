@@ -117,7 +117,10 @@ export function AlertaOperacao({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   // a ação pode ter partido de uma linha lá embaixo, com o aviso fora da tela
-  useEffect(() => ref.current?.scrollIntoView({ block: 'nearest' }), [mensagem]);
+  // com chaves: scrollIntoView devolve Promise no Chrome atual, e o React a chamaria como limpeza
+  useEffect(() => {
+    ref.current?.scrollIntoView({ block: 'nearest' });
+  }, [mensagem]);
 
   return (
     <div ref={ref} className={tipo === 'ok' ? 'alert alert-ok' : 'alert alert-danger'} role={tipo === 'ok' ? 'status' : 'alert'}>

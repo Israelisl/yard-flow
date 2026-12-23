@@ -574,7 +574,12 @@ function MovimentacoesConteudo() {
               {aba !== 'SAIDA_VAZIA' && aba !== 'CORRECAO_NF' ? (
                 <div className="field">
                   <label htmlFor="mov-local">
-                    Local de destino {aba === 'MOVIMENTACAO_INTERNA' ? '(obrigatório)' : '(opcional)'}
+                    Local de destino{' '}
+                    {aba === 'MOVIMENTACAO_INTERNA'
+                      ? '(obrigatório)'
+                      : aba === 'RETORNO_CHEIA'
+                        ? '(obrigatório, salvo divergência acima da tolerância)'
+                        : '(opcional)'}
                   </label>
                   <select
                     id="mov-local"
@@ -582,7 +587,7 @@ function MovimentacoesConteudo() {
                     value={localDestinoId}
                     onChange={(e) => setLocalDestinoId(e.target.value)}
                   >
-                    <option value="">Padrão do sistema</option>
+                    <option value="">{aba === 'RETORNO_CHEIA' ? 'Selecione...' : 'Padrão do sistema'}</option>
                     {locais.map((l) => (
                       <option key={l.id} value={l.id}>
                         {l.nome}
