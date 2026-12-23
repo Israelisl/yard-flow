@@ -252,8 +252,15 @@ describe('avaliarCorrecaoNf', () => {
       });
     });
 
+    it.each([4, null])('recusa divergência que não cabe no banco (tolerância %s)', (toleranciaPercent) => {
+      const e = entrada({ correcao: { pesoNfKg: 0.01 }, justificativa: 'x', toleranciaPercent });
+      expect(violacao(e)).toMatchObject({ codigo: 'DIVERGENCIA_FORA_DO_LIMITE', tipo: 'REGRA' });
+    });
+
     it('o menor peso válido é 0,01 kg', () => {
-      expect(violacao(entrada({ correcao: { pesoNfKg: 0.01 }, justificativa: 'x' }))).toBeUndefined();
+      expect(
+        violacao(entrada({ origem: { pesoBrutoKg: 3430 }, correcao: { pesoNfKg: 0.01 }, justificativa: 'x' })),
+      ).toBeUndefined();
     });
   });
 

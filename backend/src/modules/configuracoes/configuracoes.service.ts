@@ -55,6 +55,12 @@ export class ConfiguracoesService {
         .where(eq(configuracoesEmpresa.tenantId, admin.tenantId))
         .for('update');
 
+      const mudaTolerancia =
+        dto.toleranciaPesoPercent !== undefined && dto.toleranciaPesoPercent.toFixed(2) !== atual.toleranciaPesoPercent;
+      const mudaMotorista =
+        dto.auditorVerMotoristaReal !== undefined && dto.auditorVerMotoristaReal !== atual.auditorVerMotoristaReal;
+      if (mudaTolerancia || mudaMotorista) exigirReautenticacaoRecente(admin);
+
       if (dto.diasCacambaParada !== undefined && dto.diasCacambaParada > atual.tetoDiasParada) {
         throw new UnprocessableEntityException({
           message: `Dias de caçamba parada não pode ultrapassar o teto configurado (${atual.tetoDiasParada}).`,
@@ -89,7 +95,7 @@ export class ConfiguracoesService {
         .where(eq(configuracoesEmpresa.tenantId, admin.tenantId))
         .returning();
 
-      if (dto.auditorVerMotoristaReal !== undefined && dto.auditorVerMotoristaReal !== atual.auditorVerMotoristaReal) {
+      if (mudaMotorista) {
         await this.auditoria.registrar(
           {
             tenantId: admin.tenantId,

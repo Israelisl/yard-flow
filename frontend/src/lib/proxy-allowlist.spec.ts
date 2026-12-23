@@ -29,4 +29,9 @@ describe('proxy-allowlist e proteção anti Open Redirect', () => {
     expect(sanitizarRetornoLogin('/\\evil.example')).toBe('/dashboard');
     expect(sanitizarRetornoLogin(null)).toBe('/dashboard');
   });
+
+  it.each(['//', '/\t/example.com', '/\n/example.com', '/\r/example.com', '/.//example.com', '/x/..//example.com', '/\t\\example.com'])(
+    'recusa destino externo disfarçado %j',
+    (retorno) => expect(sanitizarRetornoLogin(retorno)).toBe('/dashboard'),
+  );
 });

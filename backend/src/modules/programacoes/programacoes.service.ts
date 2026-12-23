@@ -82,7 +82,16 @@ export class ProgramacoesService {
     return linha;
   }
 
-  async criar(dto: CriarProgramacaoDto, usuarioId: number) {
+  async criar(dto: CriarProgramacaoDto, usuarioId: number, agora = new Date()) {
+    const hoje = agora.toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+    if (dto.dataPrevista < hoje) {
+      throw new UnprocessableEntityException({
+        statusCode: 422,
+        error: 'Unprocessable Entity',
+        codigo: 'DATA_PREVISTA_NO_PASSADO',
+        message: 'A data prevista da coleta não pode ser anterior a hoje.',
+      });
+    }
     try {
       return await this.tenantDb.emTransacao(async (tx) => {
         const [cacamba] = await tx.select().from(cacambas).where(eq(cacambas.id, dto.cacambaId)).for('update');
@@ -127,6 +136,17 @@ export class ProgramacoesService {
             codigo: 'COMPRADORA_INATIVA',
             message: `A compradora ${compradora.nome} está inativa.`,
           });
+        }
+        if (cacamba.materialAtualId !== null) {
+          const [material] = await tx.select().from(materiais).where(eq(materiais.id, cacamba.materialAtualId));
+          if (material && material.compradoraId !== compradora.id) {
+            throw new UnprocessableEntityException({
+              statusCode: 422,
+              error: 'Unprocessable Entity',
+              codigo: 'COMPRADORA_DE_OUTRO_MATERIAL',
+              message: `A compradora ${compradora.nome} não compra ${material.nome}, o material da caçamba ${cacamba.numero}.`,
+            });
+          }
         }
 
         const [ativa] = await tx

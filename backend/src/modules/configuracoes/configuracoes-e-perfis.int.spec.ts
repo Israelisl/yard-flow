@@ -178,6 +178,23 @@ describe('Cadastros configuráveis, rótulos de perfil, pseudônimo de motorista
         });
       expect((await salvar({ toleranciaPesoPercent: null })).status).toBe(400);
       expect((await salvar({ nomeRecipiente: 'x'.repeat(150_000) })).status).toBe(413);
+      // tolerância e nome real do motorista só mudam com senha recente; reenviar o valor atual não pede senha
+      for (const corpo of [{ toleranciaPesoPercent: 7 }, { auditorVerMotoristaReal: true }]) {
+        const recusada = await salvar(corpo);
+        expect(recusada.status).toBe(403);
+        expect(((await recusada.json()) as { codigo: string }).codigo).toBe('REAUTENTICACAO_OBRIGATORIA');
+      }
+      const [antes] = await banco.db.select().from(configuracoesEmpresa);
+      expect(antes.auditorVerMotoristaReal).toBe(false);
+      const semMudar = { toleranciaPesoPercent: Number(antes.toleranciaPesoPercent), auditorVerMotoristaReal: false };
+      expect((await salvar({ ...semMudar, diasCacambaParada: 20 })).status).toBe(200);
+      const reauth = await fetch(`${base}/api/auth/reautenticar`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${tokenAdmin}` },
+        body: JSON.stringify({ senha }),
+      });
+      expect(reauth.status).toBe(200);
+
       await Promise.all([salvar({ toleranciaPesoPercent: 7 }), salvar({ diasCacambaParada: 21 })]);
       const [cfg] = await banco.db.select().from(configuracoesEmpresa);
       expect(cfg).toMatchObject({ toleranciaPesoPercent: '7.00', diasCacambaParada: 21 });
@@ -311,7 +328,6 @@ describe('Cadastros configuráveis, rótulos de perfil, pseudônimo de motorista
               rotulosPerfis: { LOGISTICA: 'Administrador' },
               nomeRecipiente: 'Contêiner',
               prefixosCacamba: ['C', 'R'],
-              toleranciaPesoPercent: 6,
               painelPatioInternoAtivo: true,
             }),
           })

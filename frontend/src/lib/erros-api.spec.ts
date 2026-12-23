@@ -4,6 +4,7 @@ import {
   formatarDataSomentePtBr,
   formatarKgPtBr,
   hojeEmSaoPaulo,
+  lerNumeroPtBr,
   rotuloFuncaoLocal,
   rotuloPerfilUso,
   rotuloStatusCarga,
@@ -75,4 +76,20 @@ describe('erros-api helpers de formatação', () => {
     expect(formatarKgPtBr(null)).toBe('-');
     expect(formatarKgPtBr(2450)).toBe('2.450,00 kg');
   });
+});
+
+describe('lerNumeroPtBr', () => {
+  it.each([
+    ['2.400', 2400],
+    ['12.430,5', 12430.5],
+    ['1.234.567,89', 1234567.89],
+    ['2400', 2400],
+    ['4,25', 4.25],
+    ['5400.00', 5400],
+    [' 10 ', 10],
+  ])('lê %s', (texto, valor) => expect(lerNumeroPtBr(texto)).toBe(valor));
+
+  it.each(['', 'abc', '2.40.0', '1,234.5', '10,123', '-5', '1e3'])('recusa %j', (texto) =>
+    expect(lerNumeroPtBr(texto)).toBeNull(),
+  );
 });

@@ -3,14 +3,16 @@
 import { useCallback, useEffect, useState } from 'react';
 import { CampoSenha } from '@/components/CampoSenha';
 import { EstadoErro, SkeletonCards } from '@/components/Estados';
+import { Janela } from '@/components/Janela';
 import { chamarProxyCliente } from '@/lib/erros-api';
 
 interface ConfiguracoesEmpresaDados {
   rotulosPerfis: { ADMIN: string; CONTROLE: string; LOGISTICA: string; AUDITOR: string };
   auditorVerMotoristaReal: boolean;
   painelPatioInternoAtivo: boolean;
-  toleranciaPesoPercent: number;
-  diasCacambaParada: number;
+  /** texto enquanto se digita: converter a cada tecla transforma campo vazio em 0 */
+  toleranciaPesoPercent: number | string;
+  diasCacambaParada: number | string;
   comparacaoPesoAtiva: boolean;
 }
 
@@ -24,6 +26,8 @@ export default function ConfiguracoesPage() {
   const [senhaReauth, setSenhaReauth] = useState('');
   const [totpReauth, setTotpReauth] = useState('');
   const [motivoPeso, setMotivoPeso] = useState('');
+  const [pedirSenha, setPedirSenha] = useState(false);
+  const [erroSenha, setErroSenha] = useState<string | null>(null);
 
   const carregar = useCallback(async () => {
     setCarregando(true);
@@ -43,8 +47,38 @@ export default function ConfiguracoesPage() {
     void carregar();
   }, [carregar]);
 
-  async function salvarGerais(e: React.FormEvent) {
+  function reautenticar() {
+    return chamarProxyCliente('/auth/reautenticar', {
+      metodo: 'POST',
+      corpo: {
+        senha: senhaReauth,
+        ...(totpReauth.trim() ? { codigoTotp: totpReauth.trim() } : {}),
+      },
+    });
+  }
+
+  function fecharSenha() {
+    setPedirSenha(false);
+    setErroSenha(null);
+    setSenhaReauth('');
+    setTotpReauth('');
+  }
+
+  async function confirmarSenha(e: React.FormEvent) {
     e.preventDefault();
+    setErroSenha(null);
+    setSalvando(true);
+    const reauth = await reautenticar();
+    setSalvando(false);
+    if (!reauth.ok) {
+      setErroSenha(reauth.mensagem);
+      return;
+    }
+    fecharSenha();
+    await salvarGerais();
+  }
+
+  async function salvarGerais() {
     if (!cfg) return;
     setErro(null);
     setSucesso(null);
@@ -61,7 +95,8 @@ export default function ConfiguracoesPage() {
     });
     setSalvando(false);
     if (!res.ok) {
-      setErro(res.mensagem);
+      if (res.codigo === 'REAUTENTICACAO_OBRIGATORIA') setPedirSenha(true);
+      else setErro(res.mensagem);
       return;
     }
     setCfg(res.dados);
@@ -75,20 +110,14 @@ export default function ConfiguracoesPage() {
     setSucesso(null);
     setSalvando(true);
 
-    const reauth = await chamarProxyCliente('/auth/reautenticar', {
-      metodo: 'POST',
-      corpo: {
-        senha: senhaReauth,
-        ...(totpReauth.trim() ? { codigoTotp: totpReauth.trim() } : {}),
-      },
-    });
+    const reauth = await reautenticar();
     if (!reauth.ok) {
       setSalvando(false);
       setErro(reauth.mensagem);
       return;
     }
 
-    const res = await chamarProxyCliente<ConfiguracoesEmpresaDados>('/configuracoes/comparacao-peso', {
+    const res = await chamarProxyCliente<Pick<ConfiguracoesEmpresaDados, 'comparacaoPesoAtiva'>>('/configuracoes/comparacao-peso', {
       metodo: 'PATCH',
       corpo: { ativa: !cfg.comparacaoPesoAtiva, motivo: motivoPeso.trim() },
     });
@@ -97,7 +126,7 @@ export default function ConfiguracoesPage() {
       setErro(res.mensagem);
       return;
     }
-    setCfg(res.dados);
+    setCfg({ ...cfg, comparacaoPesoAtiva: res.dados.comparacaoPesoAtiva });
     setSenhaReauth('');
     setTotpReauth('');
     setMotivoPeso('');
@@ -129,7 +158,14 @@ export default function ConfiguracoesPage() {
         <SkeletonCards quantidade={2} />
       ) : !cfg ? null : (
         <>
-          <form onSubmit={salvarGerais} className="card" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              return salvarGerais();
+            }}
+            className="card"
+            style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}
+          >
             <h2 style={{ margin: 0, fontSize: '1.2rem' }}>Parâmetros e rótulos</h2>
             <div className="form-grid">
               {(['ADMIN', 'CONTROLE', 'LOGISTICA', 'AUDITOR'] as const).map((chave) => (
@@ -152,11 +188,12 @@ export default function ConfiguracoesPage() {
                 <input
                   id="tolerancia"
                   type="number"
-                  step="0.5"
+                  step="0.01"
+                  required
                   min={0}
                   max={50}
                   value={cfg.toleranciaPesoPercent}
-                  onChange={(e) => setCfg({ ...cfg, toleranciaPesoPercent: Number(e.target.value) })}
+                  onChange={(e) => setCfg({ ...cfg, toleranciaPesoPercent: e.target.value })}
                 />
               </div>
               <div className="field">
@@ -164,10 +201,11 @@ export default function ConfiguracoesPage() {
                 <input
                   id="diasParada"
                   type="number"
+                  required
                   min={1}
                   max={365}
                   value={cfg.diasCacambaParada}
-                  onChange={(e) => setCfg({ ...cfg, diasCacambaParada: Number(e.target.value) })}
+                  onChange={(e) => setCfg({ ...cfg, diasCacambaParada: e.target.value })}
                 />
               </div>
             </div>
@@ -253,6 +291,51 @@ export default function ConfiguracoesPage() {
           </form>
         </>
       )}
+
+      {pedirSenha ? (
+        <Janela
+          rotulo="Confirmar senha"
+          larguraMaxima="440px"
+          aoFechar={() => {
+            if (!salvando) fecharSenha();
+          }}
+        >
+          <form onSubmit={confirmarSenha} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <h2 style={{ margin: 0, fontSize: '1.2rem' }}>Salvar configurações</h2>
+            <p style={{ margin: 0, color: 'var(--text-muted)' }}>
+              Mudar a tolerância de peso ou o que o auditor vê exige confirmar sua senha.
+            </p>
+            {erroSenha ? <EstadoErro mensagem={erroSenha} /> : null}
+            <CampoSenha
+              id="cfgSenha"
+              rotulo="Sua senha"
+              autoComplete="current-password"
+              autoFocus
+              maxLength={72}
+              value={senhaReauth}
+              onChange={(e) => setSenhaReauth(e.target.value)}
+            />
+            <div className="field">
+              <label htmlFor="cfgTotp">Código de 6 dígitos do autenticador</label>
+              <input
+                id="cfgTotp"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                value={totpReauth}
+                onChange={(e) => setTotpReauth(e.target.value)}
+              />
+            </div>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              <button type="submit" className="btn-primary" disabled={salvando}>
+                {salvando ? 'Confirmando...' : 'Confirmar e salvar'}
+              </button>
+              <button type="button" className="btn-secondary" disabled={salvando} onClick={fecharSenha}>
+                Cancelar
+              </button>
+            </div>
+          </form>
+        </Janela>
+      ) : null}
     </div>
   );
 }

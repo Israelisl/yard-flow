@@ -164,6 +164,7 @@ export default function ProgramacoesPage() {
                 <input
                   id="prog-data"
                   type="date"
+                  min={hojeEmSaoPaulo()}
                   required
                   value={dataPrevista}
                   onChange={(e) => setDataPrevista(e.target.value)}

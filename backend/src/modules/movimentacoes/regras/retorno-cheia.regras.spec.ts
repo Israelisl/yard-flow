@@ -299,6 +299,18 @@ describe('avaliarRetornoCheia', () => {
       expect(violacao(entrada({ pesagem: { pesoNfKg } }))).toMatchObject({ codigo: 'PESO_NF_INVALIDO', tipo: 'REGRA' });
     });
 
+    it('aceita a maior divergência que cabe no banco e recusa a seguinte pedindo para conferir o peso', () => {
+      const com = (pesoBrutoKg: number) =>
+        entrada({ pesagem: { pesoBrutoKg, taraKg: 1, pesoNfKg: 0.01 }, justificativa: 'x' });
+      expect(resultado(com(10_001)).divergenciaPercentual).toBe(99_999_900);
+      expect(violacao(com(10_001.02))).toEqual({
+        codigo: 'DIVERGENCIA_FORA_DO_LIMITE',
+        tipo: 'REGRA',
+        mensagem:
+          'O peso da NF (0,01 kg) está muito distante do peso pesado (10.000,02 kg): confira o peso da NF e o peso bruto.',
+      });
+    });
+
     it.each([
       ['igual à tara', 2430],
       ['menor que a tara', 2000],
