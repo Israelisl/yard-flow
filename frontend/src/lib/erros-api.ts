@@ -34,6 +34,7 @@ const ROTULOS_TIPO_OPERACAO: Record<string, string> = {
   CORRECAO_NF: 'Correção de NF',
   VENDA_COLETA: 'Venda / coleta',
   RETORNO_COMPRADORA: 'Retorno compradora',
+  TROCA_FIXA: 'Troca de fixa',
   MOVIMENTACAO_INTERNA: 'Movimentação interna',
   PREENCHER_NF_VENDA: 'NF de venda',
   ESTORNO: 'Estorno',

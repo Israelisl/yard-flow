@@ -5,7 +5,7 @@ import { YardFlowLogoHorizontal } from '@/components/YardFlowMarca';
 import { REGISTRO_COOKIES_E_STORAGE } from '@/lib/registro-cookies-storage';
 
 export const metadata: Metadata = {
-  title: 'Política de Privacidade | Yard Flow',
+  title: 'Política de Privacidade',
   description: 'Política de privacidade e tratamento de dados do Yard Flow (minuta sujeita a revisão jurídica).',
 };
 

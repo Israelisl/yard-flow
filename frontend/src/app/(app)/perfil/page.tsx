@@ -5,6 +5,8 @@ import { MeuPerfil } from '@/components/MeuPerfil';
 import { chamarApiServidor, nomeCookieSessao, sessaoRecusada } from '@/lib/api-client';
 import type { Usuario } from '@/lib/tipos';
 
+export const metadata = { title: 'Meu perfil' };
+
 export default async function PerfilPage() {
   const token = (await cookies()).get(nomeCookieSessao())?.value;
   if (!token) redirect('/login');

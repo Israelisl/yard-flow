@@ -85,7 +85,6 @@ export function MenuAcoesLinha({
         type="button"
         className={aberto ? 'btn-menu-linha btn-menu-linha-ativo' : 'btn-menu-linha'}
         aria-label={ariaLabel}
-        aria-haspopup="menu"
         aria-expanded={aberto}
         aria-controls={menuId}
         onClick={alternar}
@@ -100,7 +99,8 @@ export function MenuAcoesLinha({
       <div
         ref={painelRef}
         id={menuId}
-        role="menu"
+        role="group"
+        aria-label={ariaLabel}
         className="linha-menu"
         hidden={!aberto}
         style={posicao ? { position: 'fixed', top: 'auto', ...posicao } : undefined}
@@ -112,7 +112,6 @@ export function MenuAcoesLinha({
               <Link
                 key={item.label}
                 href={item.href}
-                role="menuitem"
                 className={classe}
                 onClick={() => setAberto(false)}
               >
@@ -124,7 +123,6 @@ export function MenuAcoesLinha({
             <button
               key={item.label}
               type="button"
-              role="menuitem"
               className={classe}
               disabled={item.desabilitado}
               onClick={() => {

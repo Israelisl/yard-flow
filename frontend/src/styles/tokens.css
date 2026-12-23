@@ -138,6 +138,13 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
 h1,
 h2,
 h3 {
@@ -165,6 +172,26 @@ h2 {
 :focus-visible {
   outline: var(--focus-ring);
   outline-offset: 2px;
+}
+
+.pular-conteudo {
+  position: absolute;
+  top: -100px;
+  left: var(--space-4);
+  z-index: 100;
+  padding: var(--space-3) var(--space-4);
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+}
+
+.pular-conteudo:focus {
+  top: var(--space-2);
+}
+
+#conteudo:focus {
+  outline: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -293,10 +320,11 @@ h2 {
   background: var(--surface-subtle);
 }
 
+/* cor fixa: o --danger do tema escuro é claro demais para texto branco */
 .btn-danger {
-  background: var(--danger);
+  background: #b41e1e;
   color: #ffffff;
-  border: 1px solid var(--danger);
+  border: 1px solid #b41e1e;
 }
 
 .btn-primary:disabled,

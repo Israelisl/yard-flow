@@ -292,13 +292,12 @@ export default function CadastrosPage() {
       {erro ? <EstadoErro mensagem={erro} aoTentarNovamente={recarregar} /> : null}
       {retorno ? <AlertaOperacao tipo={retorno.tipo} mensagem={retorno.mensagem} /> : null}
 
-      <div className="tabs" role="tablist" aria-label="Tipos de cadastro">
+      <div className="tabs" role="group" aria-label="Tipos de cadastro">
         {ABAS.map((item) => (
           <button
             key={item.id}
             type="button"
-            role="tab"
-            aria-selected={aba === item.id}
+            aria-pressed={aba === item.id}
             className={aba === item.id ? 'btn-primary' : 'btn-secondary'}
             onClick={() => {
               setAba(item.id);
@@ -740,7 +739,7 @@ export default function CadastrosPage() {
       ) : null}
 
       {alvoExclusao ? (
-        <Janela rotulo="Confirmar exclusão" larguraMaxima="440px" aoFechar={() => setAlvoExclusao(null)}>
+        <Janela rotulo="Confirmar exclusão" larguraMaxima="440px" fecharAoClicarFora aoFechar={() => setAlvoExclusao(null)}>
           <h2 style={{ margin: 0, fontSize: '1.2rem' }}>Confirmar exclusão</h2>
           <p style={{ margin: 0, color: 'var(--text-muted)' }}>
             Deseja excluir <strong>{alvoExclusao.nome}</strong>? Se houver caçambas ou movimentações vinculadas, o

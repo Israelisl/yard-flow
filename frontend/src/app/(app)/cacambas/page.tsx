@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Suspense, useCallback, useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { AlertaOperacao, EstadoErro, EstadoVazio, SkeletonTabela } from '@/components/Estados';
 import { BotaoExportar } from '@/components/BotaoExportar';
 import { Janela } from '@/components/Janela';
@@ -26,6 +26,8 @@ const PERFIS_USO = ['GIRO_SUBCONTRATADA', 'SOMENTE_FIXA'] as const;
 function CacambasConteudo() {
   const searchParams = useSearchParams();
   const ondeInicial = searchParams.get('onde') ?? '';
+  const unidadeDaUrl = searchParams.get('subcontratadaId') ?? '';
+  const unidadeFiltrada = /^\d+$/.test(unidadeDaUrl) ? unidadeDaUrl : '';
   const [usuario, setUsuario] = useState<Usuario | null>(null);
   const [lista, setLista] = useState<Cacamba[]>([]);
   const [transportadoras, setTransportadoras] = useState<ItemResumo[]>([]);
@@ -40,7 +42,7 @@ function CacambasConteudo() {
   const [erro, setErro] = useState<string | null>(null);
   const [retorno, setRetorno] = useState<{ tipo: 'ok' | 'danger'; mensagem: string } | null>(null);
   const [versao, setVersao] = useState(0);
-  const queryFiltros = montarQueryCacambas({ situacao, onde, busca: buscaAplicada });
+  const queryFiltros = montarQueryCacambas({ situacao, onde, busca: buscaAplicada, subcontratadaId: unidadeFiltrada });
 
   // Modal de nova caçamba / edição cadastral
   const [modalAberto, setModalAberto] = useState(false);
@@ -66,11 +68,11 @@ function CacambasConteudo() {
     return () => clearTimeout(timer);
   }, [busca]);
 
-  const recarregar = useCallback(() => {
+  function recarregar() {
     setCarregando(true);
     setErro(null);
     setVersao((v) => v + 1);
-  }, []);
+  }
 
   useEffect(() => {
     let ativo = true;
@@ -257,6 +259,7 @@ function CacambasConteudo() {
               <option value="VAZIA">Vazia</option>
               <option value="EM_ENCHIMENTO">Em enchimento</option>
               <option value="CHEIA_P_VENDA">Cheia para venda</option>
+              <option value="CHEIA_LIBERADA">Cheia liberada para coleta</option>
               <option value="COLETADA">Coletada</option>
               <option value="BLOQUEADA">Bloqueada</option>
               <option value="NF_PENDENTE">Pendente de NF</option>
@@ -272,6 +275,13 @@ function CacambasConteudo() {
             </select>
           </div>
         </div>
+        {unidadeFiltrada ? (
+          <p style={{ margin: '12px 0 0' }}>
+            Mostrando só as caçambas de{' '}
+            <strong>{lista[0]?.subcontratada?.nome ?? `uma ${VOCABULARIO.unidadeExternaMin}`}</strong>.{' '}
+            <Link href="/cacambas">Ver todas</Link>
+          </p>
+        ) : null}
       </section>
 
       {erro ? <EstadoErro mensagem={erro} aoTentarNovamente={recarregar} /> : null}
@@ -520,7 +530,7 @@ function CacambasConteudo() {
       ) : null}
 
       {alvoExclusao ? (
-        <Janela rotulo="Confirmar exclusão de caçamba" larguraMaxima="440px" aoFechar={() => setAlvoExclusao(null)}>
+        <Janela rotulo="Confirmar exclusão de caçamba" larguraMaxima="440px" fecharAoClicarFora aoFechar={() => setAlvoExclusao(null)}>
           <h2 style={{ margin: 0, fontSize: '1.2rem' }}>Confirmar exclusão</h2>
           <p style={{ margin: 0, color: 'var(--text-muted)' }}>
             Deseja excluir a caçamba <strong>{alvoExclusao.numero}</strong>? Se houver movimentações ou programações

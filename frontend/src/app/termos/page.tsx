@@ -4,7 +4,7 @@ import { ThemeToggle } from '@/components/ThemeToggle';
 import { YardFlowLogoHorizontal } from '@/components/YardFlowMarca';
 
 export const metadata: Metadata = {
-  title: 'Termos de Uso | Yard Flow',
+  title: 'Termos de Uso',
   description: 'Termos de uso do Yard Flow (minuta sujeita a revisão jurídica).',
 };
 

@@ -409,13 +409,12 @@ function MovimentacoesConteudo() {
 
       {abasVisiveis.length > 0 ? (
         <section ref={formRef} className="card" aria-label="Novo lançamento">
-          <div className="tabs" role="tablist" aria-label="Tipo de operação">
+          <div className="tabs" role="group" aria-label="Tipo de operação">
             {abasVisiveis.map((item) => (
               <button
                 key={item.id}
                 type="button"
-                role="tab"
-                aria-selected={aba === item.id}
+                aria-pressed={aba === item.id}
                 className={aba === item.id ? 'btn-primary' : 'btn-secondary'}
                 onClick={() => {
                   setAba(item.id);

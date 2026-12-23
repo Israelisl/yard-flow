@@ -29,7 +29,15 @@ const ITENS_MENU_ADMIN = [
   { href: '/configuracoes', label: 'Configurações' },
 ];
 
-export function AppShell({ usuario, children }: { usuario: Usuario; children?: React.ReactNode }) {
+export function AppShell({
+  usuario,
+  rotuloPerfil,
+  children,
+}: {
+  usuario: Usuario;
+  rotuloPerfil?: string;
+  children?: React.ReactNode;
+}) {
   const pathname = usePathname();
   const [saindo, setSaindo] = useState(false);
   const [menuAberto, setMenuAberto] = useState(false);
@@ -71,6 +79,9 @@ export function AppShell({ usuario, children }: { usuario: Usuario; children?: R
 
   return (
     <div className="shell">
+      <a href="#conteudo" className="pular-conteudo">
+        Ir para o conteúdo
+      </a>
       <header className="header-bar">
         <div className="brand">
           <Link
@@ -80,7 +91,7 @@ export function AppShell({ usuario, children }: { usuario: Usuario; children?: R
           >
             <YardFlowLogoHorizontal height={28} style={{ width: 'auto', display: 'block' }} />
           </Link>
-          <span className="badge badge-info mono">{usuario.perfil}</span>
+          <span className="badge badge-info mono">{rotuloPerfil ?? usuario.perfil}</span>
         </div>
 
         <nav className="nav-links" aria-label="Navegação principal">
@@ -108,7 +119,6 @@ export function AppShell({ usuario, children }: { usuario: Usuario; children?: R
             type="button"
             className={rotaDoMenuAtiva || menuAberto ? 'btn-menu-conta btn-menu-conta-ativo' : 'btn-menu-conta'}
             aria-label="Menu da conta"
-            aria-haspopup="menu"
             aria-expanded={menuAberto}
             aria-controls="menu-conta-painel"
             onClick={() => setMenuAberto((atual) => !atual)}
@@ -120,7 +130,7 @@ export function AppShell({ usuario, children }: { usuario: Usuario; children?: R
             </svg>
           </button>
 
-          <div id="menu-conta-painel" className="conta-menu" role="menu" aria-label="Opções da conta" hidden={!menuAberto}>
+          <div id="menu-conta-painel" className="conta-menu" role="group" aria-label="Opções da conta" hidden={!menuAberto}>
             <div className="conta-menu-usuario">{usuario.nome}</div>
             {itensMenu.map((item) => {
               const ativo = pathname === item.href || pathname.startsWith(`${item.href}/`);
@@ -128,7 +138,6 @@ export function AppShell({ usuario, children }: { usuario: Usuario; children?: R
                 <Link
                   key={item.href}
                   href={item.href}
-                  role="menuitem"
                   aria-current={ativo ? 'page' : undefined}
                   className={ativo ? 'conta-menu-item conta-menu-item-ativo' : 'conta-menu-item'}
                   onClick={() => setMenuAberto(false)}
@@ -140,7 +149,6 @@ export function AppShell({ usuario, children }: { usuario: Usuario; children?: R
             <div className="conta-menu-sep" role="separator" />
             <button
               type="button"
-              role="menuitem"
               className="conta-menu-item conta-menu-sair"
               onClick={sair}
               disabled={saindo}
@@ -151,7 +159,9 @@ export function AppShell({ usuario, children }: { usuario: Usuario; children?: R
         </div>
       </header>
 
-      <main>{children}</main>
+      <main id="conteudo" tabIndex={-1}>
+        {children}
+      </main>
 
       <footer
         style={{

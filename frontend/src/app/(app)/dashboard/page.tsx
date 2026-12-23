@@ -290,7 +290,7 @@ export default function DashboardPage() {
                               ariaLabel={`Ações de ${sub.nome}`}
                               itens={[
                                 { label: 'Editar unidade externa', onClick: () => void abrirEdicaoUnidade(sub.id) },
-                                { label: 'Ver caçambas', href: '/cacambas' },
+                                { label: 'Ver caçambas', href: `/cacambas?subcontratadaId=${sub.id}` },
                               ]}
                             />
                           </td>

@@ -62,7 +62,16 @@ function FormularioLogin() {
   return (
     <main className="shell" style={{ maxWidth: '460px', paddingTop: '64px' }}>
       <section className="card" aria-labelledby="titulo-login">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: '8px',
+            marginBottom: '16px',
+          }}
+        >
           <div className="brand" style={{ color: 'var(--text)' }}>
             <Link
               href="/"
