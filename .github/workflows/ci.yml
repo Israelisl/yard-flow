@@ -298,7 +298,7 @@ jobs:
           source "$RUNNER_TEMP/funcoes.sh"
           REC="$RUNNER_TEMP/recuperacao"
           mkdir -p "$REC"
-          BACKUP_DIR="$REC/backup" bash infra/scripts/backup-criptografado.sh
+          BACKUP_DIR="$REC/backup" BACKUP_DESTINO="$REC/destino" bash infra/scripts/backup-criptografado.sh
 
           # "antes" só existe no WAL e precisa voltar; "depois" passou do instante e não pode voltar
           criar_empresa antes
@@ -337,7 +337,7 @@ jobs:
 
           sudo env BACKUP_AGE_IDENTITY_FILE="$RUNNER_TEMP/chave.txt" WAL_ARCHIVE_DIR="$REC/wal" \
             RECOVERY_TARGET_TIME="$INSTANTE" \
-            bash infra/scripts/restaurar-banco.sh "$(ls "$REC"/backup/base_*.tar.gz.age)" "$REC/pgdata"
+            bash infra/scripts/restaurar-banco.sh "$(ls "$REC"/destino/base_*.tar.gz.age)" "$REC/pgdata"
           sudo chown -R 70:70 "$REC/pgdata" "$REC/pgdata_wal"
           docker run -d --name yf-restaurado -e PGDATA="$REC/pgdata" -v "$REC:$REC" postgres:16-alpine
           for i in $(seq 1 60); do
@@ -350,6 +350,38 @@ jobs:
           test -s "$REC/esperado.txt"
           diff "$REC/esperado.txt" "$REC/restaurado.txt"
           echo "Restauração conferida: $(wc -l < "$REC/restaurado.txt") tabelas com a mesma contagem"
+      - name: Limpeza do que venceu, sem apagar o que ainda serve
+        run: |
+          L="$RUNNER_TEMP/limpeza"
+          mkdir -p "$L/local" "$L/destino" "$L/wal" "$L/arquivo"
+          base() { date -u -d "$1 days ago" +base_%Y%m%dT%H%M%SZ.tar.gz.age; }
+          B40=$(base 40); B10=$(base 10); B9=$(base 9); B3=$(base 3)
+          for nome in "$B40" "$B10" "$B3"; do echo x | tee "$L/local/$nome" > "$L/destino/$nome"; done
+          echo x > "$L/local/$B9" # nunca chegou ao destino
+          wal() { echo x > "$L/wal/$1"; touch -d "$2 days ago" "$L/wal/$1"; }
+          wal 000000010000000000000001.age 12
+          wal 000000010000000000000002.gz.age 12
+          wal 000000010000000000000003.gz.age 10
+          wal 00000002.history.gz.age 90
+
+          BACKUP_DIR="$L/local" BACKUP_DESTINO="$L/destino" WAL_DESTINO="$L/wal" \
+            BACKUP_RETENCAO_DIAS=30 BACKUP_LOCAL_RETENCAO_DIAS=7 bash infra/scripts/backup-criptografado.sh
+
+          NOVO=$(basename "$(ls "$L"/destino/base_*.tar.gz.age | tail -1)")
+          diff <(ls "$L/destino") <(printf '%s\n' "$B10" "$B3" "$NOVO")
+          diff <(ls "$L/local") <(printf '%s\n' "$B9" "$B3" "$NOVO")
+          diff <(ls "$L/wal") <(printf '%s\n' 000000010000000000000003.gz.age 00000002.history.gz.age)
+
+          # retenção local do WAL: 7 dias exatos, e só depois de enviado
+          echo x > "$L/arquivo/000000010000000000000004"
+          echo x > "$L/arquivo/000000010000000000000005"
+          touch -d '169 hours ago' "$L/arquivo/000000010000000000000004"
+          touch -d '167 hours ago' "$L/arquivo/000000010000000000000005"
+          enviar() { WAL_ARCHIVE_DIR="$L/arquivo" WAL_DESTINO="$L/wal" WAL_RETENCAO_DIAS=7 bash infra/scripts/enviar-wal.sh; }
+          enviar
+          test "$(ls "$L/arquivo" | wc -l)" = "2"
+          enviar
+          test "$(ls "$L/arquivo")" = "000000010000000000000005"
       - name: Logs em caso de falha
         if: failure()
         run: |
