@@ -268,6 +268,12 @@ export default async function HomePage() {
             <Link href="/termos" style={{ color: 'var(--text-muted)', textDecoration: 'none' }}>
               Termos de uso
             </Link>
+            <span>
+              Foto do tablet:{' '}
+              <a href="https://www.magnific.com" target="_blank" rel="noopener noreferrer" style={{ color: 'inherit' }}>
+                Designed by Magnific
+              </a>
+            </span>
             <Link href={autenticado ? '/dashboard' : '/login'} style={{ color: 'var(--text)', textDecoration: 'none' }}>
               {autenticado ? 'Ir para o painel operacional' : 'Acessar área operacional'}
             </Link>
