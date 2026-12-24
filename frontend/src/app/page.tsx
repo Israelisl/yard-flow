@@ -95,10 +95,10 @@ export default async function HomePage() {
   const autenticado = resumoReal !== null;
   const indicadoresReais = resumoReal ? calcularIndicadoresPainel(resumoReal) : null;
   const indicadores = {
-    total: indicadoresReais ? indicadoresReais.total : 107,
-    vazias: indicadoresReais ? indicadoresReais.vazias : 14,
-    cheias: indicadoresReais ? indicadoresReais.cheiasLiberadas : 6,
-    bloqueadas: indicadoresReais ? indicadoresReais.bloqueadas : 2,
+    total: indicadoresReais ? indicadoresReais.total : 67,
+    vazias: indicadoresReais ? indicadoresReais.vazias : 15,
+    cheias: indicadoresReais ? indicadoresReais.cheiasLiberadas : 10,
+    bloqueadas: indicadoresReais ? indicadoresReais.bloqueadas : 3,
   };
 
   return (
