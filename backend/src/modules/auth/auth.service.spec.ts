@@ -143,7 +143,7 @@ describe('senha e contrato do token de sessão', () => {
 });
 
 describe('comprovante de navegador conhecido', () => {
-  const cofre = 'ab'.repeat(32);
+  const cofre = { 1: 'ab'.repeat(32) };
   const [ana, bia] = ['ana@exemplo.com', 'bia@exemplo.com'].map((e) => chaveTentativaLogin('demo', e));
 
   it('vale só para a conta que entrou, convive com outras no mesmo navegador e vence', () => {
@@ -158,14 +158,26 @@ describe('comprovante de navegador conhecido', () => {
     expect(renovarDispositivo(deAmbas, ana, 4_000, cofre)!.split('~')).toHaveLength(2);
   });
 
+  it('na troca de chave aceita o comprovante antigo, assina com a nova e esquece o antigo quando a V1 sai', () => {
+    const nova = { 2: 'cd'.repeat(32) };
+    const duas = { ...cofre, ...nova };
+    const antigo = renovarDispositivo(undefined, ana, 1_000, cofre)!;
+    expect(dispositivoConhecido(antigo, ana, 2_000, duas)).toBeTruthy();
+    expect(dispositivoConhecido(antigo, ana, 2_000, nova)).toBeNull();
+
+    const renovado = renovarDispositivo(antigo, ana, 2_000, duas)!;
+    expect(renovado.split('~')).toHaveLength(1);
+    expect(dispositivoConhecido(renovado, ana, 3_000, nova)).toBeTruthy();
+  });
+
   it('recusa comprovante alterado, de outra chave ou lixo, e limita quantos guarda', () => {
     const valido = renovarDispositivo(undefined, ana, 1_000, cofre)!;
     const [emitido, id, assinatura] = valido.split('.');
     for (const ruim of [`${emitido}x.${id}.${assinatura}`, `${emitido}.outro.${assinatura}`, 'a.b', '~~', { a: 1 }]) {
       expect(dispositivoConhecido(ruim, ana, 2_000, cofre)).toBeNull();
     }
-    expect(dispositivoConhecido(valido, ana, 2_000, 'cd'.repeat(32))).toBeNull();
-    expect(dispositivoConhecido(valido, ana, 2_000, '')).toBeNull();
+    expect(dispositivoConhecido(valido, ana, 2_000, { 1: 'cd'.repeat(32) })).toBeNull();
+    expect(dispositivoConhecido(valido, ana, 2_000, {})).toBeNull();
 
     let muitos = '<script>~';
     for (let i = 0; i < 30; i++) muitos = renovarDispositivo(muitos, `conta-${i}`, 1_000, cofre)!;

@@ -6,7 +6,7 @@ import { empresas, filaEspelhoPlanilha, integracoesEspelho } from '../../../db/s
 import { TenantDbService } from '../../../db/tenant-db.service';
 import { AuditoriaService } from '../../auditoria/auditoria.service';
 import type { UsuarioAutenticado } from '../../auth/auth.types';
-import { cifrarSegredoEmpresa, decifrarSegredoEmpresa } from './cofre-cripto';
+import { cifrarSegredoEmpresa, decifrarSegredoEmpresa, lerChavesCofre, versaoAtualCofre } from './cofre-cripto';
 import { validarUrlAppsScript } from './sheets-url';
 
 const MAX_TENTATIVAS = 5;
@@ -29,12 +29,14 @@ export class EspelhoFilaService {
     private readonly config: ConfigService,
   ) {}
 
-  private obterChavesCofre(): { versaoAtual: number; chaves: Record<number, string> } {
-    const chaveV1 = this.config.get<string>('COFRE_CHAVE_V1')?.trim();
-    if (!chaveV1) {
-      throw new Error('COFRE_CHAVE_V1 não configurada no ambiente.');
-    }
-    return { versaoAtual: 1, chaves: { 1: chaveV1 } };
+  private obterChavesCofre() {
+    const chaves = lerChavesCofre({
+      COFRE_CHAVE_V1: this.config.get<string>('COFRE_CHAVE_V1'),
+      COFRE_CHAVE_V2: this.config.get<string>('COFRE_CHAVE_V2'),
+    });
+    const versaoAtual = versaoAtualCofre(chaves);
+    if (!versaoAtual) throw new Error('Nenhuma chave do cofre (COFRE_CHAVE_V1 ou COFRE_CHAVE_V2) no ambiente.');
+    return { versaoAtual, chaves };
   }
 
   async configurarIntegracao(

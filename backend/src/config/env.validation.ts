@@ -11,6 +11,7 @@ import {
   ValidateIf,
   validateSync,
 } from 'class-validator';
+import { lerChavesCofre, versaoAtualCofre } from '../modules/integracoes/sheets/cofre-cripto';
 import { validarUrlAppsScript } from '../modules/integracoes/sheets/sheets-url';
 
 class EnvironmentVariables {
@@ -58,10 +59,27 @@ class EnvironmentVariables {
   @Matches(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, { message: 'deve ser o id (UUID) da empresa da planilha' })
   GOOGLE_ESPELHO_EMPRESA_ID?: string;
 
-  // cifra o segredo do MFA e as credenciais de integração; fora de produção pode ficar vazia
-  @ValidateIf((env: EnvironmentVariables) => env.NODE_ENV === 'production' || Boolean(env.COFRE_CHAVE_V1))
-  @Matches(/^[0-9a-f]{64}$/i, { message: 'deve ter 64 caracteres hexadecimais (32 bytes aleatórios)' })
+  // cifram o segredo do MFA e as credenciais de integração; formato e exigência ficam em exigirChavesCofre
+  @IsOptional()
+  @IsString()
   COFRE_CHAVE_V1?: string;
+
+  @IsOptional()
+  @IsString()
+  COFRE_CHAVE_V2?: string;
+}
+
+/** Durante a troca as duas chaves convivem; fora de produção podem faltar. */
+function exigirChavesCofre({ NODE_ENV, COFRE_CHAVE_V1, COFRE_CHAVE_V2 }: EnvironmentVariables): void {
+  let versao: number;
+  try {
+    versao = versaoAtualCofre(lerChavesCofre({ COFRE_CHAVE_V1, COFRE_CHAVE_V2 }));
+  } catch (erro) {
+    throw new Error(`Variáveis de ambiente inválidas:\n  ${(erro as Error).message}`, { cause: erro });
+  }
+  if (NODE_ENV === 'production' && !versao) {
+    throw new Error('Variáveis de ambiente inválidas:\n  defina COFRE_CHAVE_V1 ou COFRE_CHAVE_V2 em produção');
+  }
 }
 
 export function validateEnv(config: Record<string, unknown>): EnvironmentVariables {
@@ -74,6 +92,8 @@ export function validateEnv(config: Record<string, unknown>): EnvironmentVariabl
     const detalhes = errors.map((e) => `${e.property}: ${Object.values(e.constraints ?? {}).join(', ')}`).join('\n  ');
     throw new Error(`Variáveis de ambiente inválidas:\n  ${detalhes}`);
   }
+
+  exigirChavesCofre(validated);
 
   const urlSheets = validated.GOOGLE_APPS_SCRIPT_URL?.trim();
   if (urlSheets) {

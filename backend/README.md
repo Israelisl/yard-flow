@@ -78,7 +78,8 @@ Copie `.env.example` para `.env`. A API recusa iniciar se uma variável obrigat�
 | `GOOGLE_APPS_SCRIPT_URL` | Não | | URL `https://script.google.com/macros/s/...` do espelho assíncrono no Google Sheets |
 | `GOOGLE_WEBHOOK_TOKEN` | Não | | Token enviado no cabeçalho `X-Webhook-Token` para autenticar o espelho no Apps Script |
 | `GOOGLE_ESPELHO_EMPRESA_ID` | Com o espelho | | Id da única empresa cujas movimentações vão para a planilha |
-| `COFRE_CHAVE_V1` | Em produção | | 32 bytes em hexadecimal; cifra o segredo do MFA e as credenciais de integração, e assina o comprovante de navegador conhecido no login |
+| `COFRE_CHAVE_V1` | Em produção, ao menos uma das duas | | 32 bytes em hexadecimal; cifra o segredo do MFA e as credenciais de integração, e assina o comprovante de navegador conhecido no login |
+| `COFRE_CHAVE_V2` | Na troca da chave | | Mesmo formato, diferente da V1. Quando existe, cifra e assina tudo o que é novo; a V1 fica só para ler o antigo. Passo a passo no `SECURITY.md` |
 
 ## Scripts
 

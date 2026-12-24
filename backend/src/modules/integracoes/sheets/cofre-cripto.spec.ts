@@ -26,5 +26,16 @@ describe('cofre-cripto (AES-256-GCM + AAD da empresa + IV 96 bits + key_version)
     // Versão de chave ausente ou chave com tamanho errado falha
     expect(() => decifrarSegredoEmpresa(env1, TENANT_A, { 2: CHAVE_V1 })).toThrow();
     expect(() => cifrarSegredoEmpresa(segredo, TENANT_A, 'curta', 1)).toThrow();
+
+    // Texto ou tag adulterados falham
+    const adulterar = (base64: string) => {
+      const bytes = Buffer.from(base64, 'base64');
+      bytes[0] ^= 1;
+      return bytes.toString('base64');
+    };
+    for (const campo of ['credenciaisCifradas', 'authTagBase64'] as const) {
+      const adulterado = { ...env1, [campo]: adulterar(env1[campo]) };
+      expect(() => decifrarSegredoEmpresa(adulterado, TENANT_A, { 1: CHAVE_V1 })).toThrow();
+    }
   });
 });

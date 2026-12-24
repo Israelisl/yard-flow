@@ -11,6 +11,7 @@ import {
   revelarSegredoMfa,
   hashCodigoRecuperacao,
   verificarCodigoTotp,
+  versaoSegredoMfa,
 } from './mfa-totp';
 
 describe('mfa-totp e senha temporária', () => {
@@ -53,7 +54,8 @@ describe('mfa-totp e senha temporária', () => {
 });
 
 describe('segredo TOTP cifrado no banco', () => {
-  const chave = 'ab'.repeat(32);
+  const chave = { 1: 'ab'.repeat(32) };
+  const duas = { ...chave, 2: 'cd'.repeat(32) };
   const tenant = '11111111-1111-4111-8111-111111111111';
 
   it('cifra, cabe na coluna e só abre para o mesmo usuário da mesma empresa', () => {
@@ -63,11 +65,23 @@ describe('segredo TOTP cifrado no banco', () => {
     expect(gravado.length).toBeLessThanOrEqual(128);
     expect(revelarSegredoMfa(gravado, tenant, 7, chave)).toBe(segredo);
     expect(() => revelarSegredoMfa(gravado, tenant, 8, chave)).toThrow();
-    expect(() => revelarSegredoMfa(gravado, tenant, 7, '')).toThrow();
+    expect(() => revelarSegredoMfa(gravado, tenant, 7, {})).toThrow();
+  });
+
+  it('com duas chaves grava na mais nova e lê cada segredo pela versão gravada', () => {
+    const segredo = gerarSegredoTotp();
+    const antigo = protegerSegredoMfa(segredo, tenant, 7, chave);
+    const novo = protegerSegredoMfa(segredo, tenant, 7, duas);
+    expect([versaoSegredoMfa(antigo), versaoSegredoMfa(novo), versaoSegredoMfa(segredo)]).toEqual([1, 2, 0]);
+    expect(novo.length).toBeLessThanOrEqual(128);
+    expect(revelarSegredoMfa(antigo, tenant, 7, duas)).toBe(segredo);
+    expect(revelarSegredoMfa(novo, tenant, 7, { 2: duas[2] })).toBe(segredo);
+    expect(() => revelarSegredoMfa(antigo, tenant, 7, { 2: duas[2] })).toThrow();
+    expect(() => revelarSegredoMfa(antigo.replace('v1:', 'v2:'), tenant, 7, duas)).toThrow();
   });
 
   it('lê o formato antigo em claro e, sem chave, grava como veio', () => {
     expect(revelarSegredoMfa('ABCDEFGH', tenant, 7, chave)).toBe('ABCDEFGH');
-    expect(protegerSegredoMfa('ABCDEFGH', tenant, 7, '')).toBe('ABCDEFGH');
+    expect(protegerSegredoMfa('ABCDEFGH', tenant, 7, {})).toBe('ABCDEFGH');
   });
 });

@@ -14,11 +14,17 @@ describe('validateEnv', () => {
     expect(() => validateEnv({ ...minimo, COFRE_CHAVE_V1: '', GOOGLE_ESPELHO_EMPRESA_ID: '' })).not.toThrow();
   });
 
-  it('em produção exige a chave do cofre, com 32 bytes em hexadecimal', () => {
+  it('em produção exige ao menos uma chave do cofre, com 32 bytes em hexadecimal, e a V1 diferente da V2', () => {
     const producao = { ...minimo, NODE_ENV: 'production' };
     expect(() => validateEnv(producao)).toThrow('COFRE_CHAVE_V1');
     expect(() => validateEnv({ ...producao, COFRE_CHAVE_V1: 'curta' })).toThrow('COFRE_CHAVE_V1');
     expect(() => validateEnv({ ...producao, COFRE_CHAVE_V1: CHAVE })).not.toThrow();
+    expect(() => validateEnv({ ...producao, COFRE_CHAVE_V1: '', COFRE_CHAVE_V2: CHAVE })).not.toThrow();
+    expect(() => validateEnv({ ...producao, COFRE_CHAVE_V1: CHAVE, COFRE_CHAVE_V2: 'curta' })).toThrow(
+      'COFRE_CHAVE_V2',
+    );
+    const repetida = { COFRE_CHAVE_V1: CHAVE, COFRE_CHAVE_V2: CHAVE.toUpperCase() };
+    expect(() => validateEnv({ ...producao, ...repetida })).toThrow('diferente');
   });
 
   it('espelho do Sheets exige a empresa dona da planilha', () => {

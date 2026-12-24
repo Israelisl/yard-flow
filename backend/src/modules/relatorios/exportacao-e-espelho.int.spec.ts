@@ -60,7 +60,7 @@ describe('Exportação .xlsx por empresa, cofre AES-256-GCM e fila do espelho (i
     espelhoFila = new EspelhoFilaService(
       tenantDb,
       new AuditoriaService(tenantDb),
-      new ConfigService({ COFRE_CHAVE_V1: CHAVE_COFRE_TESTE }),
+      new ConfigService({ COFRE_CHAVE_V1: 'ab'.repeat(32), COFRE_CHAVE_V2: CHAVE_COFRE_TESTE }),
     );
   });
 
@@ -269,7 +269,7 @@ describe('Exportação .xlsx por empresa, cofre AES-256-GCM e fila do espelho (i
       .from(integracoesEspelho)
       .where(eq(integracoesEspelho.tenantId, empA.id));
     expect(linhaCofre.credenciaisCifradas).not.toContain(segredoReal);
-    expect(linhaCofre.keyVersion).toBe(1);
+    expect(linhaCofre.keyVersion).toBe(2);
 
     // Enfileira 2 eventos e consome o primeiro com sucesso
     await espelhoFila.enfileirar(empA.id, 'MOVIMENTACAO_REGISTRADA', { numero: 'R101' });
