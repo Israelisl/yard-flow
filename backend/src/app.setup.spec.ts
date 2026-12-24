@@ -62,6 +62,29 @@ describe('configurarApp — proteções HTTP', () => {
     expect(bloqueada.headers.get('access-control-allow-origin')).toBeNull();
   });
 
+  it.each(['__proto__', 'constructor', 'prototype'])(
+    'recusa a chave %s no corpo com 400, mesmo aninhada',
+    async (chave) => {
+      for (const corpo of [`{"${chave}":{"perfil":"ADMIN"}}`, `{"a":[{"${chave}":{"x":1}}]}`]) {
+        const res = await fetch(`${base}/api/teste-seguranca/eco`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: corpo,
+        });
+        expect(res.status).toBe(400);
+      }
+    },
+  );
+
+  it('aceita as mesmas palavras como valor', async () => {
+    const res = await fetch(`${base}/api/teste-seguranca/eco`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{"observacao":"constructor __proto__"}',
+    });
+    expect(res.status).toBe(201);
+  });
+
   it('recusa payload acima de 100kb com status 413', async () => {
     const textoGrande = 'a'.repeat(120 * 1024);
     const res = await fetch(`${base}/api/teste-seguranca/eco`, {

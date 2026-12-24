@@ -8,6 +8,14 @@ import { SanitizarUnicodePipe } from './common/pipes/sanitizar-unicode.pipe';
 
 export const LIMITE_CORPO_HTTP = '100kb';
 
+const CHAVES_DE_PROTOTIPO = new Set(['__proto__', 'constructor', 'prototype']);
+
+/** O class-transformer descarta essas chaves sem avisar; os outros campos desconhecidos já recebem 400. */
+function recusarChaveDePrototipo(chave: string, valor: unknown): unknown {
+  if (CHAVES_DE_PROTOTIPO.has(chave)) throw new SyntaxError('Chave não permitida no corpo');
+  return valor;
+}
+
 export function parseCorsOrigins(raw?: string): string[] {
   if (!raw) return [];
   return raw
@@ -40,7 +48,7 @@ export function configurarApp(app: INestApplication, env: NodeJS.ProcessEnv = pr
     }),
   );
 
-  expressApp.useBodyParser('json', { limit: LIMITE_CORPO_HTTP });
+  expressApp.useBodyParser('json', { limit: LIMITE_CORPO_HTTP, reviver: recusarChaveDePrototipo });
   expressApp.useBodyParser('urlencoded', { extended: true, limit: LIMITE_CORPO_HTTP });
 
   const origensPermitidas = parseCorsOrigins(env.CORS_ORIGINS);
