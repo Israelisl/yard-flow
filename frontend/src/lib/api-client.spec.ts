@@ -101,6 +101,13 @@ describe('API fora do ar ou com erro', () => {
     });
   });
 
+  it('cookie de sessão corrompido vale como sessão inválida, sem chamar a API', async () => {
+    const chamada = vi.fn();
+    vi.stubGlobal('fetch', chamada);
+    expect(await chamarApiServidor('/auth/me', { token: 'a\r\nX-Injetado: 1' })).toMatchObject({ ok: false, status: 401 });
+    expect(chamada).not.toHaveBeenCalled();
+  });
+
   it('só 401 e 403 contam como sessão recusada', () => {
     expect([401, 403, 429, 500, 503].filter(sessaoRecusada)).toEqual([401, 403]);
   });
