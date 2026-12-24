@@ -44,3 +44,30 @@ it('mostra 3 unidades externas e abre as demais em "Ver todas"', async () => {
   await tela.assentar();
   expect(tela.html()).toContain('Unidade 4');
 });
+
+it('caçambas paradas ficam recolhidas, com as 5 mais antigas e o resto em "Ver todas"', async () => {
+  const itens = [1, 2, 3, 4, 5, 6].map((n) => ({
+    numero: `R00${n}`,
+    statusCarga: 'VAZIA',
+    local: 'Pátio',
+    unidadeExterna: null,
+    material: null,
+    ultimaAtualizacao: '2026-11-12T12:00:00.000Z',
+  }));
+  const api = simularApi({
+    'GET /api/sessao/me': { usuario: { id: 2, nome: 'Auditor', perfil: 'AUDITOR' } },
+    'GET /dashboard/resumo': { total: 0, porStatus: {}, bloqueadas: 0, porLocal: [], porSubcontratada: [] },
+    'GET /dashboard/subcontratadas': { subcontratadas: [] },
+    'GET /dashboard/paradas': { dias: 15, total: 130, itens },
+    'GET /dashboard/pendencias-operacionais': { coletasProgramadas: { total: 0 }, coletadasSemNfVenda: { total: 0 } },
+  });
+  vi.stubGlobal('fetch', api.fetchFalso);
+  const tela = montar(DashboardPage);
+  await tela.assentar();
+  expect(tela.html()).toMatch(/<details class="linha-abrivel"><summary>.*Há mais de.*15.*dias.*130 caçambas/);
+  expect(tela.html()).toContain('R005');
+  expect(tela.html()).not.toContain('R006');
+  await tela.clicar('Ver todas (6)');
+  expect(tela.html()).toContain('R006');
+  expect(tela.html()).toMatch(/Mostrando as.*6.*paradas há mais tempo, de.*130/);
+});
