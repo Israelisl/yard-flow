@@ -8,12 +8,18 @@ export function situacaoInicial(params: Pick<URLSearchParams, 'get'>): string {
   return STATUS_CARGA.has(statusCarga) ? statusCarga : '';
 }
 
+export function idDaUrl(params: Pick<URLSearchParams, 'get'>, nome: string): string {
+  const valor = params.get(nome) ?? '';
+  return /^\d+$/.test(valor) ? valor : '';
+}
+
 // a lista e a exportação usam a mesma query para a planilha sair igual à tela
 export function montarQueryCacambas(filtro: {
   situacao: string;
   onde: string;
   busca: string;
   subcontratadaId?: string;
+  materialId?: string;
 }): string {
   const params = new URLSearchParams();
   if (filtro.situacao === 'BLOQUEADA') params.set('bloqueada', 'true');
@@ -24,6 +30,7 @@ export function montarQueryCacambas(filtro: {
   } else if (filtro.situacao) params.set('statusCarga', filtro.situacao);
   if (filtro.onde) params.set('onde', filtro.onde);
   if (filtro.subcontratadaId) params.set('subcontratadaId', filtro.subcontratadaId);
+  if (filtro.materialId) params.set('materialId', filtro.materialId);
   if (filtro.busca) params.set('busca', filtro.busca);
   const qs = params.toString();
   return qs ? `?${qs}` : '';

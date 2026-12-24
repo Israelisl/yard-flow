@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { AlertaOperacao, EstadoErro, EstadoVazio, SkeletonPainelQuadro, SkeletonTabela } from '@/components/Estados';
 import { Janela } from '@/components/Janela';
-import { MenuAcoesLinha } from '@/components/MenuAcoesLinha';
 import { calcularIndicadoresPainel, montarCelulasSituacaoPainel } from '@/lib/dashboard-indicadores';
 import { chamarProxyCliente, formatarDataPtBr, rotuloStatusCarga, rotuloTipoParceiro } from '@/lib/erros-api';
 import {
@@ -17,7 +16,11 @@ import {
 } from '@/lib/tipos';
 import { VOCABULARIO } from '@/lib/vocabulario';
 
+const UNIDADES_VISIVEIS = 3;
+const PARADAS_VISIVEIS = 5;
 const TIPOS_PARCEIRO: TipoParceiro[] = ['UNIDADE_EXTERNA', 'SUBCONTRATADA', 'CLIENTE', 'OPERACAO_EXTERNA'];
+
+const contar = (n: number, singular: string, plural: string) => `${n} ${n === 1 ? singular : plural}`;
 
 interface ParadasDashboard {
   dias: number;
@@ -48,6 +51,8 @@ export default function DashboardPage() {
   const [erro, setErro] = useState<string | null>(null);
   const [retorno, setRetorno] = useState<{ tipo: 'ok' | 'danger'; mensagem: string } | null>(null);
   const [versao, setVersao] = useState(0);
+  const [verTodasUnidades, setVerTodasUnidades] = useState(false);
+  const [verTodasParadas, setVerTodasParadas] = useState(false);
 
   const [unidadeEditando, setUnidadeEditando] = useState<UnidadeExternaCadastro | null>(null);
   const [uniNome, setUniNome] = useState('');
@@ -102,6 +107,9 @@ export default function DashboardPage() {
   const indicadores = resumo ? calcularIndicadoresPainel(resumo) : null;
   const celulasSituacao = indicadores ? montarCelulasSituacaoPainel(indicadores) : [];
   const segmentosBarra = celulasSituacao.filter((c) => c.valor > 0);
+  const unidades = estoque?.subcontratadas ?? [];
+  const unidadesVisiveis = verTodasUnidades ? unidades : unidades.slice(0, UNIDADES_VISIVEIS);
+  const paradasVisiveis = verTodasParadas ? paradas?.itens : paradas?.itens.slice(0, PARADAS_VISIVEIS);
   const baseBarra = indicadores
     ? Math.max(
         indicadores.total,
@@ -144,7 +152,15 @@ export default function DashboardPage() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: '12px',
+        }}
+      >
         <div>
           <h1 className="page-title">Painel operacional</h1>
           <p style={{ margin: '4px 0 0', color: 'var(--text-muted)' }}>
@@ -261,52 +277,58 @@ export default function DashboardPage() {
                 }
               />
             ) : (
-              <div className="table-wrap">
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>{VOCABULARIO.unidadeExterna}</th>
-                      <th>Total</th>
-                      <th>Materiais e caçambas</th>
-                      {ehAdmin ? <th>Ações</th> : null}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {estoque.subcontratadas.map((sub) => (
-                      <tr key={sub.id}>
-                        <td style={{ fontWeight: 600 }}>{sub.nome}</td>
-                        <td className="mono">{sub.total}</td>
-                        <td>
-                          {sub.materiais.map((m) => (
-                            <div key={m.material} style={{ marginBottom: '4px' }}>
-                              <span>{m.material}: </span>
-                              <span className="mono">{m.cacambas.join(', ')}</span>
-                            </div>
-                          ))}
-                        </td>
+              <>
+                <div className="table-wrap">
+                  {unidadesVisiveis.map((sub) => (
+                    <details key={sub.id} className="linha-abrivel">
+                      <summary>
+                        <span className="linha-abrivel-nome">{sub.nome}</span>
+                        <span className="linha-abrivel-total">{contar(sub.total, 'caçamba', 'caçambas')}</span>
+                      </summary>
+                      <ul>
+                        {sub.materiais.map((m) => (
+                          <li key={m.material}>
+                            <span>{m.material}</span>
+                            <span className="mono">{m.quantidade}</span>
+                          </li>
+                        ))}
+                      </ul>
+                      <div className="linha-abrivel-acoes">
+                        <Link href={`/cacambas?subcontratadaId=${sub.id}`} className="btn-secondary">
+                          Ver caçambas
+                        </Link>
                         {ehAdmin ? (
-                          <td>
-                            <MenuAcoesLinha
-                              ariaLabel={`Ações de ${sub.nome}`}
-                              itens={[
-                                { label: 'Editar unidade externa', onClick: () => void abrirEdicaoUnidade(sub.id) },
-                                { label: 'Ver caçambas', href: `/cacambas?subcontratadaId=${sub.id}` },
-                              ]}
-                            />
-                          </td>
+                          <button
+                            type="button"
+                            className="btn-secondary"
+                            onClick={() => void abrirEdicaoUnidade(sub.id)}
+                          >
+                            Editar unidade
+                          </button>
                         ) : null}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                      </div>
+                    </details>
+                  ))}
+                </div>
+                {unidades.length > UNIDADES_VISIVEIS ? (
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    style={{ marginTop: '12px' }}
+                    aria-expanded={verTodasUnidades}
+                    onClick={() => setVerTodasUnidades((v) => !v)}
+                  >
+                    {verTodasUnidades ? 'Mostrar menos' : `Ver todas (${unidades.length})`}
+                  </button>
+                ) : null}
+              </>
             )}
           </section>
 
           {paradas ? (
             <section aria-labelledby="titulo-paradas">
               <h2 id="titulo-paradas" style={{ fontSize: '1.25rem', marginBottom: '12px' }}>
-                Caçambas paradas há mais de {paradas.dias} dias ({paradas.total})
+                Caçambas paradas
               </h2>
               {paradas.itens.length === 0 ? (
                 <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: '0.9rem' }}>
@@ -314,30 +336,55 @@ export default function DashboardPage() {
                 </p>
               ) : (
                 <div className="table-wrap">
-                  <table className="data-table">
-                    <thead>
-                      <tr>
-                        <th>Caçamba</th>
-                        <th>Situação</th>
-                        <th>Localização</th>
-                        <th>Material</th>
-                        <th>Última atualização</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {paradas.itens.map((item) => (
-                        <tr key={item.numero}>
-                          <td className="mono" style={{ fontWeight: 600 }}>
-                            {item.numero}
-                          </td>
-                          <td>{rotuloStatusCarga(item.statusCarga)}</td>
-                          <td>{item.unidadeExterna ?? item.local ?? '-'}</td>
-                          <td>{item.material ?? '-'}</td>
-                          <td className="mono">{formatarDataPtBr(item.ultimaAtualizacao)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                  <details className="linha-abrivel">
+                    <summary>
+                      <span className="linha-abrivel-nome">Há mais de {paradas.dias} dias</span>
+                      <span className="linha-abrivel-total">{contar(paradas.total, 'caçamba', 'caçambas')}</span>
+                    </summary>
+                    <div style={{ overflowX: 'auto', borderTop: '1px solid var(--border)' }}>
+                      <table className="data-table">
+                        <thead>
+                          <tr>
+                            <th>Caçamba</th>
+                            <th>Situação</th>
+                            <th>Localização</th>
+                            <th>Material</th>
+                            <th>Última atualização</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {paradasVisiveis?.map((item) => (
+                            <tr key={item.numero}>
+                              <td className="mono" style={{ fontWeight: 600 }}>
+                                {item.numero}
+                              </td>
+                              <td>{rotuloStatusCarga(item.statusCarga)}</td>
+                              <td>{item.unidadeExterna ?? item.local ?? '-'}</td>
+                              <td>{item.material ?? '-'}</td>
+                              <td className="mono">{formatarDataPtBr(item.ultimaAtualizacao)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    {paradas.itens.length > PARADAS_VISIVEIS ? (
+                      <div className="linha-abrivel-acoes">
+                        <button
+                          type="button"
+                          className="btn-secondary"
+                          aria-expanded={verTodasParadas}
+                          onClick={() => setVerTodasParadas((v) => !v)}
+                        >
+                          {verTodasParadas ? 'Mostrar menos' : `Ver todas (${paradas.itens.length})`}
+                        </button>
+                      </div>
+                    ) : null}
+                    {verTodasParadas && paradas.total > paradas.itens.length ? (
+                      <p style={{ margin: 0, padding: '0 16px 16px', color: 'var(--text-muted)' }}>
+                        Mostrando as {paradas.itens.length} paradas há mais tempo, de {paradas.total}.
+                      </p>
+                    ) : null}
+                  </details>
                 </div>
               )}
             </section>
@@ -346,7 +393,11 @@ export default function DashboardPage() {
       ) : null}
 
       {unidadeEditando ? (
-        <Janela rotulo={`Editar ${VOCABULARIO.unidadeExternaMin}`} larguraMaxima="460px" aoFechar={() => setUnidadeEditando(null)}>
+        <Janela
+          rotulo={`Editar ${VOCABULARIO.unidadeExternaMin}`}
+          larguraMaxima="460px"
+          aoFechar={() => setUnidadeEditando(null)}
+        >
           <div className="modal-header">
             <h2 style={{ margin: 0, fontSize: '1.25rem' }}>Editar {VOCABULARIO.unidadeExternaMin}</h2>
             <button type="button" className="btn-secondary" onClick={() => setUnidadeEditando(null)}>
@@ -372,11 +423,7 @@ export default function DashboardPage() {
             </div>
             <div className="field">
               <label htmlFor="dash-uni-tipo">Classificação</label>
-              <select
-                id="dash-uni-tipo"
-                value={uniTipo}
-                onChange={(e) => setUniTipo(e.target.value as TipoParceiro)}
-              >
+              <select id="dash-uni-tipo" value={uniTipo} onChange={(e) => setUniTipo(e.target.value as TipoParceiro)}>
                 {TIPOS_PARCEIRO.map((tipo) => (
                   <option key={tipo} value={tipo}>
                     {rotuloTipoParceiro(tipo)}

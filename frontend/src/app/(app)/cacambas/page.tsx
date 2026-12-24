@@ -8,7 +8,7 @@ import { BotaoExportar } from '@/components/BotaoExportar';
 import { Janela } from '@/components/Janela';
 import { MenuAcoesLinha } from '@/components/MenuAcoesLinha';
 import { chamarProxyCliente, formatarKgPtBr, lerNumeroPtBr, rotuloPerfilUso, rotuloTipoRecipiente } from '@/lib/erros-api';
-import { montarQueryCacambas, situacaoInicial } from '@/lib/filtro-cacambas';
+import { idDaUrl, montarQueryCacambas, situacaoInicial } from '@/lib/filtro-cacambas';
 import { podeExportar, type Cacamba, type ItemResumo, type Usuario } from '@/lib/tipos';
 import { VOCABULARIO } from '@/lib/vocabulario';
 
@@ -23,11 +23,17 @@ const ONDE_VALIDOS = new Set<string>(['PATIO', 'UNIDADE_EXTERNA']);
 const TIPOS_RECIPIENTE = ['ROLL_ON_RETA', 'ROLL_ON_ECOLOGICA', 'POLI_CONVENCIONAL', 'POLI_ECOLOGICA'] as const;
 const PERFIS_USO = ['GIRO_SUBCONTRATADA', 'SOMENTE_FIXA'] as const;
 
+// um cadastro desativado não vem na lista, mas pode ter chegado pela URL
+const comEscolhido = (itens: ItemResumo[], id: string) =>
+  !id || itens.some((i) => String(i.id) === id) ? itens : [...itens, { id: Number(id), nome: 'Cadastro inativo' }];
+
+const ondeDaUrl = (params: Pick<URLSearchParams, 'get'>) => {
+  const onde = params.get('onde') ?? '';
+  return ONDE_VALIDOS.has(onde) ? onde : '';
+};
+
 function CacambasConteudo() {
   const searchParams = useSearchParams();
-  const ondeInicial = searchParams.get('onde') ?? '';
-  const unidadeDaUrl = searchParams.get('subcontratadaId') ?? '';
-  const unidadeFiltrada = /^\d+$/.test(unidadeDaUrl) ? unidadeDaUrl : '';
   const [usuario, setUsuario] = useState<Usuario | null>(null);
   const [lista, setLista] = useState<Cacamba[]>([]);
   const [transportadoras, setTransportadoras] = useState<ItemResumo[]>([]);
@@ -35,14 +41,32 @@ function CacambasConteudo() {
   const [unidades, setUnidades] = useState<ItemResumo[]>([]);
   const [materiais, setMateriais] = useState<ItemResumo[]>([]);
   const [situacao, setSituacao] = useState(() => situacaoInicial(searchParams));
-  const [onde, setOnde] = useState(ONDE_VALIDOS.has(ondeInicial) ? ondeInicial : '');
+  const [onde, setOnde] = useState(() => ondeDaUrl(searchParams));
+  const [unidadeFiltrada, setUnidadeFiltrada] = useState(() => idDaUrl(searchParams, 'subcontratadaId'));
+  const [materialFiltrado, setMaterialFiltrado] = useState(() => idDaUrl(searchParams, 'materialId'));
+  const [urlLida, setUrlLida] = useState(() => searchParams.toString());
   const [busca, setBusca] = useState('');
   const [buscaAplicada, setBuscaAplicada] = useState('');
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
   const [retorno, setRetorno] = useState<{ tipo: 'ok' | 'danger'; mensagem: string } | null>(null);
   const [versao, setVersao] = useState(0);
-  const queryFiltros = montarQueryCacambas({ situacao, onde, busca: buscaAplicada, subcontratadaId: unidadeFiltrada });
+  const queryFiltros = montarQueryCacambas({
+    situacao,
+    onde,
+    busca: buscaAplicada,
+    subcontratadaId: unidadeFiltrada,
+    materialId: materialFiltrado,
+  });
+
+  // o menu leva à mesma tela com outra URL, sem remontar o componente
+  if (searchParams.toString() !== urlLida) {
+    setUrlLida(searchParams.toString());
+    setSituacao(situacaoInicial(searchParams));
+    setOnde(ondeDaUrl(searchParams));
+    setUnidadeFiltrada(idDaUrl(searchParams, 'subcontratadaId'));
+    setMaterialFiltrado(idDaUrl(searchParams, 'materialId'));
+  }
 
   // Modal de nova caçamba / edição cadastral
   const [modalAberto, setModalAberto] = useState(false);
@@ -101,24 +125,46 @@ function CacambasConteudo() {
   const ehAdmin = usuario?.perfil === 'ADMIN';
 
   useEffect(() => {
-    if (!ehAdmin) return;
     let ativo = true;
     void Promise.all([
-      chamarProxyCliente<ItemResumo[]>('/transportadoras?ativo=true'),
-      chamarProxyCliente<ItemResumo[]>('/locais?ativo=true'),
       chamarProxyCliente<ItemResumo[]>('/subcontratadas?ativo=true'),
       chamarProxyCliente<ItemResumo[]>('/materiais?ativo=true'),
-    ]).then(([rT, rL, rU, rM]) => {
+    ]).then(([rU, rM]) => {
       if (!ativo) return;
-      if (rT.ok) setTransportadoras(rT.dados);
-      if (rL.ok) setLocais(rL.dados);
       if (rU.ok) setUnidades(rU.dados);
       if (rM.ok) setMateriais(rM.dados);
     });
     return () => {
       ativo = false;
     };
+  }, []);
+
+  useEffect(() => {
+    if (!ehAdmin) return;
+    let ativo = true;
+    void Promise.all([
+      chamarProxyCliente<ItemResumo[]>('/transportadoras?ativo=true'),
+      chamarProxyCliente<ItemResumo[]>('/locais?ativo=true'),
+    ]).then(([rT, rL]) => {
+      if (!ativo) return;
+      if (rT.ok) setTransportadoras(rT.dados);
+      if (rL.ok) setLocais(rL.dados);
+    });
+    return () => {
+      ativo = false;
+    };
   }, [ehAdmin]);
+
+  // pátio e unidade externa se excluem: juntos, a lista viria sempre vazia
+  function escolherOnde(valor: string) {
+    setOnde(valor);
+    if (valor === 'PATIO') setUnidadeFiltrada('');
+  }
+
+  function escolherUnidade(id: string) {
+    setUnidadeFiltrada(id);
+    if (id && onde === 'PATIO') setOnde('');
+  }
 
   function abrirNova() {
     setEditandoId(null);
@@ -240,7 +286,7 @@ function CacambasConteudo() {
       </div>
 
       <section className="card" aria-label="Filtros de caçambas">
-        <div className="form-grid">
+        <div className="grade-filtros">
           <div className="field">
             <label htmlFor="filtro-busca">Buscar por número</label>
             <input
@@ -268,20 +314,41 @@ function CacambasConteudo() {
 
           <div className="field">
             <label htmlFor="filtro-onde">Localização</label>
-            <select id="filtro-onde" value={onde} onChange={(e) => setOnde(e.target.value)}>
+            <select id="filtro-onde" value={onde} onChange={(e) => escolherOnde(e.target.value)}>
               <option value="">Todas</option>
               <option value="PATIO">No pátio interno</option>
               <option value="UNIDADE_EXTERNA">Em unidades externas</option>
             </select>
           </div>
+
+          <div className="field">
+            <label htmlFor="filtro-unidade">{VOCABULARIO.unidadeExterna}</label>
+            <select id="filtro-unidade" value={unidadeFiltrada} onChange={(e) => escolherUnidade(e.target.value)}>
+              <option value="">Todas</option>
+              {comEscolhido(unidades, unidadeFiltrada).map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.nome}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="field">
+            <label htmlFor="filtro-material">Material</label>
+            <select
+              id="filtro-material"
+              value={materialFiltrado}
+              onChange={(e) => setMaterialFiltrado(e.target.value)}
+            >
+              <option value="">Todos</option>
+              {comEscolhido(materiais, materialFiltrado).map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.nome}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
-        {unidadeFiltrada ? (
-          <p style={{ margin: '12px 0 0' }}>
-            Mostrando só as caçambas de{' '}
-            <strong>{lista[0]?.subcontratada?.nome ?? `uma ${VOCABULARIO.unidadeExternaMin}`}</strong>.{' '}
-            <Link href="/cacambas">Ver todas</Link>
-          </p>
-        ) : null}
       </section>
 
       {erro ? <EstadoErro mensagem={erro} aoTentarNovamente={recarregar} /> : null}
@@ -294,7 +361,7 @@ function CacambasConteudo() {
           titulo="Nenhuma caçamba encontrada"
           descricao="Ajuste os filtros de busca ou situação para ver outros resultados."
           acao={
-            situacao || onde || busca ? (
+            situacao || onde || busca || unidadeFiltrada || materialFiltrado ? (
               <button
                 type="button"
                 className="btn-secondary"
@@ -302,6 +369,8 @@ function CacambasConteudo() {
                   setSituacao('');
                   setOnde('');
                   setBusca('');
+                  setUnidadeFiltrada('');
+                  setMaterialFiltrado('');
                 }}
               >
                 Limpar filtros

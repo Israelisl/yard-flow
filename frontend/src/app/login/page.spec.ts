@@ -36,6 +36,12 @@ describe('tela de login', () => {
     expect(html).toMatch(/<form[^>]*method="post"/i);
   });
 
+  it('a senha começa escondida e tem o botão de mostrar', () => {
+    const html = renderToStaticMarkup(createElement(LoginPage));
+    expect(html).toMatch(/<input[^>]*id="senha"[^>]*type="password"|<input[^>]*type="password"[^>]*id="senha"/);
+    expect(html).toMatch(/aria-label="Mostrar senha"[^>]*aria-pressed="false"/);
+  });
+
   it('oferece o pedido de nova senha, que também não põe o e-mail na URL', () => {
     expect(renderToStaticMarkup(createElement(LoginPage))).toContain('href="/esqueci-senha"');
     expect(renderToStaticMarkup(createElement(EsqueciSenhaPage))).toMatch(/<form[^>]*method="post"/i);
