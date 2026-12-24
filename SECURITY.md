@@ -66,7 +66,7 @@ Quem fechar um risco aceito remove o item daqui no mesmo PR e acrescenta o contr
 
 **Riscos aceitos com correção planejada:**
 
-- Nenhum aviso automático de indisponibilidade, backup parado, disco cheio ou pico de recusas.
+- Avisos de indisponibilidade, backup parado, disco cheio e pico de recusas prontos e testados no job `recuperacao` do CI (`infra/scripts/verificar-saude.sh`), mas **não agendados**: até o agendamento, antes de entrar dado real, nada avisa sozinho. Backup em S3 continua com conferência manual.
 - `'unsafe-inline'` em `script-src` na CSP. Em `style-src` ele continua.
 - Trocar a chave do cofre exige recadastrar o MFA.
 

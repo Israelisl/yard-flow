@@ -294,6 +294,117 @@ jobs:
           done
           echo "FALHA: login pelo web devolveu ${login}"
           exit 1
+      - name: Avisos de saúde contra um servidor falso
+        run: |
+          S="$RUNNER_TEMP/saude"
+          mkdir -p "$S/destino" "$S/docker-quebrado"
+          printf '#!/bin/sh\nexit 1\n' > "$S/docker-quebrado/docker"
+          chmod +x "$S/docker-quebrado/docker"
+          cat > "$S/servidor.py" <<'FIM'
+          import glob, http.server, sys
+          pasta = sys.argv[1]
+          def anotar(nome, texto):
+              with open(f'{pasta}/{nome}', 'a', encoding='utf-8', newline='\n') as arquivo:
+                  arquivo.write(texto + '\n')
+          class Servidor(http.server.BaseHTTPRequestHandler):
+              def responder(self):
+                  corpo = self.rfile.read(int(self.headers.get('content-length', 0))).decode('utf-8')
+                  # o curl ainda está vivo aqui: se a URL fosse argumento, apareceria no ps
+                  for caminho in glob.glob('/proc/[0-9]*/cmdline'):
+                      try:
+                          with open(caminho, 'rb') as processo:
+                              if b'-secreto' in processo.read():
+                                  anotar('no-ps.txt', caminho)
+                      except OSError:
+                          pass
+                  anotar('pedidos.txt', f"{self.command} {self.path} {self.headers.get('content-type', '')}".strip())
+                  if corpo:
+                      anotar('mensagem.txt', corpo)
+                  self.send_response(500 if self.path.startswith('/falha') else 200)
+                  self.end_headers()
+              do_GET = do_POST = responder
+              def log_message(self, *args):
+                  pass
+          http.server.HTTPServer(('127.0.0.1', 8099), Servidor).serve_forever()
+          FIM
+          python3 "$S/servidor.py" "$S" &
+          trap "kill $!" EXIT
+          curl -s -o /dev/null --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8099/pronto
+
+          falhar() { echo "FALHA: $1"; cat "$S/pedidos.txt" "$S/mensagem.txt" "$S/saida.txt"; exit 1; }
+          novo_estado() { ESTADO="$(mktemp -d)/novo"; }
+          novo_estado
+          verificar() {
+            : > "$S/pedidos.txt"
+            : > "$S/mensagem.txt"
+            local codigo=0
+            env ALERTA_WEBHOOK_URL=http://127.0.0.1:8099/topico-secreto HEARTBEAT_URL=http://127.0.0.1:8099/ping-secreto \
+              BACKUP_DESTINO="$S/destino" ESTADO_DIR="$ESTADO" LIMITE_DISCO=100 LIMITE_401=1000 "$@" \
+              bash infra/scripts/verificar-saude.sh > "$S/saida.txt" 2>&1 || codigo=$?
+            cat "$S/mensagem.txt" "$S/saida.txt" >> "$S/tudo.txt"
+            return "$codigo"
+          }
+          pedidos() { diff <(printf '%s' "$1") "$S/pedidos.txt" || falhar "pedidos diferentes do esperado"; }
+          # números de disco e de recusas variam com a máquina: comparar o texto com N no lugar
+          aviso() {
+            pedidos $'POST /topico-secreto text/plain; charset=utf-8\n'
+            diff <(printf 'yard-flow\n%s\n' "$1") <(sed -E 's/[0-9]+/N/g' "$S/mensagem.txt") || falhar "mensagem diferente do esperado"
+            novo_estado
+          }
+          PING=$'GET /ping-secreto\n'
+
+          touch "$S/destino/base_20260101T000000Z.tar.gz.age"
+          echo x > "$S/destino/base_20260102T000000Z.tar.gz.age"
+          verificar || falhar "tudo bem devia sair com 0"
+          pedidos "$PING"
+          verificar HEARTBEAT_URL= || falhar "sem HEARTBEAT_URL devia sair com 0"
+          pedidos ""
+
+          # backup vazio não conta; o mesmo aviso só volta depois de 6 h e nunca vem com ping
+          touch -d '3 days ago' "$S/destino/base_20260102T000000Z.tar.gz.age"
+          verificar || falhar "aviso entregue devia sair com 0"
+          grep -qx 'backup base: nenhum com menos de 2 dias' "$S/mensagem.txt" || falhar "faltou o aviso de backup"
+          verificar || falhar "aviso repetido devia sair com 0"
+          pedidos ""
+          touch -d '7 hours ago' "$ESTADO"/*
+          verificar || falhar "aviso depois de 6 h devia sair com 0"
+          aviso 'backup base: nenhum com menos de N dias'
+          verificar BACKUP_DESTINO="$S/nao-existe" || falhar "pasta ausente devia virar aviso"
+          aviso 'backup base: não verificado'
+          touch "$S/destino/base_20260102T000000Z.tar.gz.age"
+
+          verificar LIMITE_DISCO=1 || falhar "disco devia virar aviso"
+          aviso 'disco: N% em uso (limite N%)'
+          verificar LIMITE_DISCO=abc || falhar "limite inválido devia virar aviso"
+          grep -qx 'configuração: limite inválido' "$S/mensagem.txt" || falhar "faltou o aviso de configuração"
+          novo_estado
+
+          # recusas de verdade, para o teste quebrar se o formato do log mudar
+          for i in 1 2 3; do
+            test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/api/usuarios)" = "401"
+          done
+          docker compose logs api | grep '"evento":"http.recusado"' | grep -q '"ip":"'
+          verificar LIMITE_401=2 || falhar "401 em excesso devia virar aviso"
+          aviso 'recusas N: N em N min (limite N)'
+          verificar PATH="$S/docker-quebrado:$PATH" || falhar "docker sem resposta devia virar aviso"
+          aviso 'recusas: não verificado'
+
+          # aviso não entregue: sai com erro, sem ping e sem marcar como enviado
+          if verificar LIMITE_DISCO=1 ALERTA_WEBHOOK_URL=http://127.0.0.1:8099/falha-secreto; then falhar "webhook com erro devia sair com erro"; fi
+          pedidos $'POST /falha-secreto text/plain; charset=utf-8\n'
+          verificar LIMITE_DISCO=1 || falhar "aviso não entregue devia ser refeito"
+          aviso 'disco: N% em uso (limite N%)'
+          if verificar ALERTA_WEBHOOK_URL=; then falhar "sem ALERTA_WEBHOOK_URL devia sair com erro"; fi
+
+          docker compose stop web
+          verificar || falhar "site fora devia virar aviso"
+          aviso 'site: fora (código N)'
+          docker compose stop api
+          verificar || falhar "API fora devia virar aviso"
+          aviso $'API: fora (código N)\nsite: fora (código N)'
+
+          test ! -e "$S/no-ps.txt" || falhar "URL visível no ps"
+          if grep -nE '127\.0\.0\.1|@|https?:|-secreto' "$S/tudo.txt"; then falhar "IP, e-mail ou URL na mensagem ou na saída"; fi
       - name: Backup base, envio de WAL e restauração até um instante
         run: |
           source "$RUNNER_TEMP/funcoes.sh"

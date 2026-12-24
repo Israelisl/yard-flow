@@ -106,7 +106,7 @@ WAL_RETENCAO_DIAS=7
 
 Mais que um WAL cheio a cada 5 minutos (carga em massa) passa desses valores. Somar os backups base: 8 vezes o tamanho de um no servidor e 31 vezes no destino. Se o envio falhar, o WAL do servidor não é apagado e cresce até 4,5 GB por dia: o alerta de disco precisa dar tempo de agir.
 
-**Alerta de backup parado** (obrigatório, sobretudo em S3): avisar quando não houver backup base com menos de 2 dias. Em pasta: `find "$BACKUP_DESTINO" -name 'base_*.tar.gz.age' -mtime -2 | grep -q . || echo "backup parado"`.
+**Alerta de backup parado** (obrigatório, sobretudo em S3): avisar quando não houver backup base com menos de 2 dias. Em pasta, `verificar-saude.sh` faz isso (seção 4.2). Em S3 o script não cobre: conferir à mão com `aws s3 ls`.
 
 **Ciclo de vida no S3** (preparado, não validado em nuvem). O script não apaga nada em `s3://`, para que a credencial do servidor não precise dessa permissão. No bucket versionado, com Object Lock de no máximo 30 dias:
 
@@ -122,6 +122,50 @@ Mais que um WAL cheio a cada 5 minutos (carga em massa) passa desses valores. So
 ```
 
 O WAL dura 1 dia a mais para o backup base mais antigo continuar restaurável. **Limite conhecido:** essa regra não preserva o último backup. Se o backup parar por 30 dias, o S3 apaga todos; por isso o alerta acima é obrigatório.
+
+### 4.2. Avisos de saúde
+
+`infra/scripts/verificar-saude.sh` roda na VM do Docker e avisa no celular pelo ntfy. **Agendar só antes de entrar dado real**, junto do `enviar-wal.sh`. Até lá nada avisa sozinho.
+
+| Verificação | Avisa quando |
+|---|---|
+| API e banco | `/api/health` não responde 200 |
+| Site | `/login` na porta 3001 não responde 200 |
+| Backup base, em pasta | nenhum arquivo com menos de 2 dias em `BACKUP_DESTINO` |
+| Disco (`/`, `/var/lib/docker` e `BACKUP_DESTINO`) | o mais cheio chega a 80% |
+| Recusas nos últimos 10 minutos | mais de 50 respostas `401`, 20 `403` ou 20 `429` |
+
+Verificação que não conseguiu rodar também vira aviso ("não verificado"). O mesmo aviso só se repete depois de 6 horas, mesmo que o problema tenha sumido e voltado nesse intervalo.
+
+```bash
+# /etc/yard-flow/alerta.env (dono root, permissão 600)
+ALERTA_WEBHOOK_URL=https://ntfy.sh/<nome longo e aleatório>
+BACKUP_DESTINO=/mnt/disco2/yard-flow/base
+# opcional: ping do Healthchecks.io, só com tudo bem
+HEARTBEAT_URL=
+LIMITE_401=50
+LIMITE_403=20
+LIMITE_429=20
+LIMITE_DISCO=80
+```
+
+- Quem souber o nome do tópico no ntfy.sh lê as mensagens. Gerar com `openssl rand -hex 16`. A mensagem só leva o nome da verificação e números.
+- Sem `HEARTBEAT_URL`, VM parada ou ntfy fora do ar não avisam ninguém. Com ela, desligar a VM de propósito também gera aviso no Healthchecks.io.
+
+Antes de agendar, provar que o aviso chega ao celular (o limite de 1% força o aviso de disco, e a pasta temporária não silencia o aviso real):
+
+```bash
+sudo bash -c 'set -a; . /etc/yard-flow/alerta.env; LIMITE_DISCO=1 ESTADO_DIR=$(mktemp -d) bash /opt/yard-flow/infra/scripts/verificar-saude.sh'
+```
+
+Linha para `/etc/cron.d/yard-flow-alerta`:
+
+```cron
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+*/10 * * * * root set -a; . /etc/yard-flow/alerta.env; bash /opt/yard-flow/infra/scripts/verificar-saude.sh 2>&1 | logger -t yard-flow-saude
+```
+
+Ao agendar, remover o item correspondente dos riscos aceitos no `SECURITY.md`.
 
 ## 5. Requisitos de nuvem (gatilho: primeiro cliente real)
 
