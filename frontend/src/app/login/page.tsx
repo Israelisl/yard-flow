@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
+import { CampoSenha } from '@/components/CampoSenha';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { YardFlowLogoHorizontal } from '@/components/YardFlowMarca';
 import { sanitizarRetornoLogin } from '@/lib/proxy-allowlist';
@@ -129,18 +130,14 @@ function FormularioLogin() {
             />
           </div>
 
-          <div className="field">
-            <label htmlFor="senha">Senha</label>
-            <input
-              id="senha"
-              name="senha"
-              type="password"
-              autoComplete="current-password"
-              required
-              value={senha}
-              onChange={(e) => setSenha(e.target.value)}
-            />
-          </div>
+          <CampoSenha
+            rotulo="Senha"
+            id="senha"
+            name="senha"
+            autoComplete="current-password"
+            value={senha}
+            onChange={(e) => setSenha(e.target.value)}
+          />
 
           <button type="submit" className="btn-primary" disabled={enviando}>
             {enviando ? 'Entrando...' : 'Entrar'}
