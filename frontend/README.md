@@ -44,7 +44,7 @@ Os rótulos voltados ao usuário para destinos externos (padrão: `Unidade exter
 
 - Sessão armazenada exclusivamente em cookie `HttpOnly` no BFF (`/api/sessao/*`).
 - Proxy `/api/proxy/*` restrito à allowlist em `src/lib/proxy-allowlist.ts`.
-- Cabeçalhos CSP, `X-Frame-Options: DENY` e `nosniff` configurados em `next.config.ts`.
+- CSP das páginas com nonce por pedido em `src/proxy.ts`; CSP fixa de `/api` e dos arquivos estáticos, `X-Frame-Options: DENY` e `nosniff` em `next.config.ts`. Pasta nova em `public/` entra nas duas listas.
 - Detalhes completos em [../SECURITY.md](../SECURITY.md).
 
 ## Scripts
