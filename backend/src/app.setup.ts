@@ -45,6 +45,7 @@ export function configurarApp(app: INestApplication, env: NodeJS.ProcessEnv = pr
           frameAncestors: ["'none'"],
         },
       },
+      frameguard: { action: 'deny' },
     }),
   );
 
