@@ -22,6 +22,11 @@ describe('proxy-allowlist e proteção anti Open Redirect', () => {
     expect(validarCaminhoProxy(['cacambas', '%2e%2e'])).toBeNull();
   });
 
+  it.each(['.\t.', '.\n.', '.\r.', '\t..', '..\t', '\t', '1?x=1', '1#x', 'a b', 'é'])(
+    'recusa segmento %j, que o fetch reescreveria no caminho da API',
+    (segmento) => expect(validarCaminhoProxy(['cacambas', segmento, 'auth', 'me'])).toBeNull(),
+  );
+
   it('bloqueia Open Redirect no parâmetro retorno do login', () => {
     expect(sanitizarRetornoLogin('/movimentacoes?cacambaId=1')).toBe('/movimentacoes?cacambaId=1');
     expect(sanitizarRetornoLogin('https://evil.example')).toBe('/dashboard');

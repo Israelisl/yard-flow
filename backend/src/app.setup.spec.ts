@@ -46,7 +46,7 @@ describe('configurarApp — proteções HTTP', () => {
     const res = await fetch(`${base}/api/teste-seguranca/ip`);
     expect(res.status).toBe(200);
     expect(res.headers.get('x-content-type-options')).toBe('nosniff');
-    expect(res.headers.get('x-frame-options')).toBe('SAMEORIGIN');
+    expect(res.headers.get('x-frame-options')).toBe('DENY');
     expect(res.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
   });
 
@@ -60,6 +60,29 @@ describe('configurarApp — proteções HTTP', () => {
       headers: { Origin: 'https://malicioso.exemplo.com' },
     });
     expect(bloqueada.headers.get('access-control-allow-origin')).toBeNull();
+  });
+
+  it.each(['__proto__', 'constructor', 'prototype'])(
+    'recusa a chave %s no corpo com 400, mesmo aninhada',
+    async (chave) => {
+      for (const corpo of [`{"${chave}":{"perfil":"ADMIN"}}`, `{"a":[{"${chave}":{"x":1}}]}`]) {
+        const res = await fetch(`${base}/api/teste-seguranca/eco`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: corpo,
+        });
+        expect(res.status).toBe(400);
+      }
+    },
+  );
+
+  it('aceita as mesmas palavras como valor', async () => {
+    const res = await fetch(`${base}/api/teste-seguranca/eco`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{"observacao":"constructor __proto__"}',
+    });
+    expect(res.status).toBe(201);
   });
 
   it('recusa payload acima de 100kb com status 413', async () => {

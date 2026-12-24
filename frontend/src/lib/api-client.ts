@@ -112,6 +112,10 @@ export async function chamarApiServidor<T>(
   } = {},
 ): Promise<{ ok: true; status: number; dados: T } | { ok: false; status: number; erro: ErroApi }> {
   const { metodo = 'GET', token, corpo, ipCliente, chaveIdempotencia } = opcoes;
+  // caractere proibido em cabeçalho faria o fetch falhar e a tela mostrar "sistema indisponível"
+  if (token && !/^[\w.-]+$/.test(token)) {
+    return { ok: false, status: 401, erro: { statusCode: 401, message: 'Sessão inválida.' } };
+  }
   const url = `${obterApiUrlServidor()}${caminho}`;
   const resposta = await fetch(url, {
     method: metodo,

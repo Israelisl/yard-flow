@@ -23,11 +23,8 @@ const PREFIXOS_PERMITIDOS = [
 
 export function validarCaminhoProxy(segmentos: string[]): string | null {
   if (!segmentos.length) return null;
-  for (const s of segmentos) {
-    if (!s || s === '.' || s === '..' || s.includes('/') || s.includes('\\') || s.includes('%')) {
-      return null;
-    }
-  }
+  // só o que as rotas da API usam: o fetch apaga tabulação e quebra de linha, e ".\t." viraria ".."
+  if (segmentos.some((s) => !/^[\w.-]+$/.test(s) || s === '.' || s === '..')) return null;
   const caminho = segmentos.join('/');
   const permitido = PREFIXOS_PERMITIDOS.some((p) => caminho === p || caminho.startsWith(`${p}/`));
   return permitido ? `/${caminho}` : null;
