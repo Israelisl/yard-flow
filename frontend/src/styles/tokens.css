@@ -122,6 +122,15 @@ html {
   scroll-behavior: smooth;
 }
 
+a:not([class]) {
+  color: var(--accent);
+  text-underline-offset: 3px;
+}
+
+a:not([class]):hover {
+  color: var(--accent-hover);
+}
+
 html,
 body {
   margin: 0;
