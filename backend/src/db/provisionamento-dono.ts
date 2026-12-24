@@ -1,6 +1,19 @@
-import { and, eq, isNull } from 'drizzle-orm';
-import { gerarSenhaTemporaria, VALIDADE_SENHA_TEMPORARIA_MS } from '../modules/auth/mfa-totp';
+import { and, eq, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import {
+  decodificarBase32,
+  gerarSenhaTemporaria,
+  protegerSegredoMfa,
+  revelarSegredoMfa,
+  VALIDADE_SENHA_TEMPORARIA_MS,
+  versaoSegredoMfa,
+} from '../modules/auth/mfa-totp';
 import { hashSenha } from '../modules/auth/senha';
+import {
+  type ChavesCofre,
+  cifrarSegredoEmpresa,
+  decifrarSegredoEmpresa,
+  versaoAtualCofre,
+} from '../modules/integracoes/sheets/cofre-cripto';
 import type { Database } from './db.types';
 import type { Transacao } from './tenant-db.service';
 import {
@@ -322,4 +335,153 @@ export async function redefinirAdminDono(
     senhaTemporaria,
     senhaTemporariaExpiraEm: senhaTemporariaExpiraEm.toISOString(),
   };
+}
+
+/** Com RLS forçada, uma role comum veria zero linhas e a conferência "provaria" que a chave antiga está livre. */
+async function exigirRoleQueIgnoraRls(tx: Transacao) {
+  const { rows } = await tx.execute<{ ignora_rls: boolean }>(
+    sql`SELECT (rolsuper OR rolbypassrls) AS ignora_rls FROM pg_roles WHERE rolname = current_user`,
+  );
+  if (!rows[0]?.ignora_rls) {
+    throw new Error(
+      'A role do banco não enxerga todas as empresas: use a role de migração (superusuário ou BYPASSRLS).',
+    );
+  }
+}
+
+/** Cada segredo do cofre com o alvo que o identifica sem expor e-mail; `abrir` falha se estiver ilegível. */
+async function listarSegredosCofre(tx: Transacao, travar: boolean) {
+  const buscaIntegracoes = tx.select().from(integracoesEspelho).orderBy(integracoesEspelho.tenantId).$dynamic();
+  const buscaUsuarios = tx
+    .select({
+      id: usuarios.id,
+      tenantId: usuarios.tenantId,
+      mfaSegredo: usuarios.mfaSegredo,
+      mfaSegredoPendente: usuarios.mfaSegredoPendente,
+    })
+    .from(usuarios)
+    .where(or(isNotNull(usuarios.mfaSegredo), isNotNull(usuarios.mfaSegredoPendente)))
+    .orderBy(usuarios.id)
+    .$dynamic();
+  // integrações antes de usuários: a tela que grava integração trava nesta ordem (a auditoria referencia o autor)
+  const integracoes = await (travar ? buscaIntegracoes.for('update') : buscaIntegracoes);
+  const linhasUsuarios = await (travar ? buscaUsuarios.for('update') : buscaUsuarios);
+
+  return [
+    ...integracoes.map((i) => ({
+      tipo: 'integracoes' as const,
+      tenantId: i.tenantId,
+      alvo: `integracoes_espelho da empresa ${i.tenantId}`,
+      versao: i.keyVersion,
+      abrir: (chaves: ChavesCofre) => decifrarSegredoEmpresa(i, i.tenantId, chaves),
+      regravar: async (texto: string, chaves: ChavesCofre) => {
+        const versao = versaoAtualCofre(chaves);
+        await tx
+          .update(integracoesEspelho)
+          .set(cifrarSegredoEmpresa(texto, i.tenantId, chaves[versao], versao))
+          .where(eq(integracoesEspelho.tenantId, i.tenantId));
+      },
+    })),
+    ...linhasUsuarios.flatMap((u) =>
+      (['mfaSegredo', 'mfaSegredoPendente'] as const).flatMap((coluna) => {
+        const gravado = u[coluna];
+        if (gravado === null) return [];
+        return {
+          tipo: 'segredosMfa' as const,
+          tenantId: u.tenantId,
+          alvo: `${coluna} do usuário ${u.id}`,
+          versao: versaoSegredoMfa(gravado),
+          abrir: (chaves: ChavesCofre) => {
+            const segredo = revelarSegredoMfa(gravado, u.tenantId, u.id, chaves);
+            decodificarBase32(segredo); // texto em claro corrompido não pode virar segredo cifrado "válido"
+            return segredo;
+          },
+          regravar: async (texto: string, chaves: ChavesCofre) => {
+            await tx
+              .update(usuarios)
+              .set({ [coluna]: protegerSegredoMfa(texto, u.tenantId, u.id, chaves) })
+              .where(eq(usuarios.id, u.id));
+          },
+        };
+      }),
+    ),
+  ];
+}
+
+async function conferirSegredosCofre(tx: Transacao, chaves: ChavesCofre) {
+  const versao = versaoAtualCofre(chaves);
+  const contagem = { total: 0, naVersaoAtual: 0, emVersaoAntiga: 0, emClaro: 0, ilegiveis: 0 };
+  for (const segredo of await listarSegredosCofre(tx, false)) {
+    contagem.total++;
+    if (segredo.versao === 0) contagem.emClaro++;
+    else if (segredo.versao !== versao) contagem.emVersaoAntiga++;
+    else {
+      try {
+        segredo.abrir({ [versao]: chaves[versao] });
+        contagem.naVersaoAtual++;
+      } catch {
+        contagem.ilegiveis++;
+      }
+    }
+  }
+  return contagem;
+}
+
+/** Só leitura: decifra tudo apenas com a chave mais nova. É a prova para retirar a antiga do ambiente. */
+export async function conferirCofreDono(db: Database, chaves: ChavesCofre) {
+  return db.transaction(
+    async (tx) => {
+      await exigirRoleQueIgnoraRls(tx);
+      return conferirSegredosCofre(tx, chaves);
+    },
+    { isolationLevel: 'repeatable read', accessMode: 'read only' },
+  );
+}
+
+/** Passa para a chave mais nova todos os segredos, de todas as empresas, ou nenhum: qualquer falha desfaz tudo. */
+export async function recifrarCofreDono(db: Database, chaves: ChavesCofre) {
+  const versao = versaoAtualCofre(chaves);
+  return db.transaction(async (tx) => {
+    await exigirRoleQueIgnoraRls(tx);
+
+    const porEmpresa = new Map<string, { segredosMfa: number; integracoes: number }>();
+    for (const segredo of await listarSegredosCofre(tx, true)) {
+      if (segredo.versao === versao) continue;
+      let texto: string;
+      try {
+        texto = segredo.abrir(chaves);
+      } catch {
+        throw new Error(`Não foi possível decifrar ${segredo.alvo} (versão ${segredo.versao}). Nada foi alterado.`);
+      }
+      await segredo.regravar(texto, chaves);
+      const contagem = porEmpresa.get(segredo.tenantId) ?? { segredosMfa: 0, integracoes: 0 };
+      contagem[segredo.tipo]++;
+      porEmpresa.set(segredo.tenantId, contagem);
+    }
+
+    const conferencia = await conferirSegredosCofre(tx, chaves);
+    if (conferencia.naVersaoAtual !== conferencia.total) {
+      throw new Error('A releitura encontrou segredo fora da chave nova ou ilegível. Nada foi alterado.');
+    }
+
+    if (porEmpresa.size > 0) {
+      await tx.insert(auditoria).values(
+        [...porEmpresa].map(([tenantId, contagem]) => ({
+          tenantId,
+          autorTipo: 'DONO',
+          acao: 'COFRE_RECIFRADO',
+          alvoTipo: 'empresas',
+          alvoId: tenantId,
+          estadoNovo: { keyVersion: versao, ...contagem },
+        })),
+      );
+    }
+
+    const contagens = [...porEmpresa.values()];
+    return {
+      empresas: contagens.length,
+      segredosMfa: contagens.reduce((soma, c) => soma + c.segredosMfa, 0),
+      integracoes: contagens.reduce((soma, c) => soma + c.integracoes, 0),
+    };
+  });
 }

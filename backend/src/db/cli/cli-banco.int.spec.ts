@@ -2,15 +2,19 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { eq } from 'drizzle-orm';
 import { Pool } from 'pg';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { gerarCodigoTotp, gerarSegredoTotp, protegerSegredoMfa, revelarSegredoMfa } from '../../modules/auth/mfa-totp';
+import { hashSenha } from '../../modules/auth/senha';
+import { cifrarSegredoEmpresa, decifrarSegredoEmpresa } from '../../modules/integracoes/sheets/cofre-cripto';
 import { criarAppDeTeste } from '../../test-utils/app-teste';
 import { abrirBancoDeTeste } from '../../test-utils/banco-teste';
 import { mainMigrar } from '../migrar';
 import { ROLE_MANUTENCAO, ROLE_RUNTIME, urlComoRole } from '../roles';
-import { auditoria, empresas, sessoes, suporteRegistros, usuarios } from '../schema';
+import { auditoria, empresas, integracoesEspelho, sessoes, suporteRegistros, usuarios } from '../schema';
 import { mainFaxinaSessoes } from './faxina-sessoes';
 import { mainProvisionarEmpresa } from './provisionar-empresa';
 import { mainReativarEmpresa } from './reativar-empresa';
+import { mainRecifrarCofre } from './recifrar-cofre';
 import { mainRedefinirAdmin } from './redefinir-admin';
 import { mainRoles } from './roles';
 import { mainSuporteDono } from './suporte-dono';
@@ -299,5 +303,178 @@ describe('CLIs compiladas de banco (integração ponta a ponta)', () => {
       await poolAdmin.query(`DROP DATABASE IF EXISTS "${nomeBancoVazio}"`);
       await poolAdmin.end();
     }
+  });
+});
+
+describe('CLI recifrar-cofre (integração)', () => {
+  const V1 = { 1: 'ab'.repeat(32) };
+  const V2 = { 2: 'cd'.repeat(32) };
+  const SENHA = 'SenhaCofreForte123!';
+  const CREDENCIAIS = JSON.stringify({ webhookUrl: 'https://exemplo.local/exec', segredo: 'tok-cofre-999' });
+  let banco: Awaited<ReturnType<typeof abrirBancoDeTeste>>;
+  let env: Record<string, string>;
+
+  beforeAll(async () => {
+    banco = await abrirBancoDeTeste();
+    await mainRoles([], {
+      DATABASE_URL_MIGRACAO: banco.url,
+      SENHA_ROLE_APP: SENHA_APP,
+      SENHA_ROLE_MANUTENCAO: SENHA_MANUT,
+    });
+    env = { DATABASE_URL_MIGRACAO: banco.url, COFRE_CHAVE_V1: V1[1], COFRE_CHAVE_V2: V2[2] };
+  });
+
+  beforeEach(async () => {
+    await banco.limpar();
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  afterAll(async () => {
+    await banco?.encerrar();
+  });
+
+  const rodar = async (args: string[] = [], ambiente: Record<string, string> = env) => {
+    const linhas: string[] = [];
+    let erro = '';
+    await mainRecifrarCofre(args, ambiente, (l) => linhas.push(l)).catch((e: Error) => (erro = e.message));
+    return { saida: linhas.join('\n'), erro };
+  };
+
+  const lerTudo = async () => ({
+    usuarios: await banco.db.select().from(usuarios).orderBy(usuarios.id),
+    integracoes: await banco.db.select().from(integracoesEspelho).orderBy(integracoesEspelho.tenantId),
+    auditoria: await banco.db.select().from(auditoria),
+  });
+
+  /** Empresa ativa com MFA em V1 e outra, suspensa, com um segredo antigo em claro e um pendente em V1. */
+  async function montarCofreV1() {
+    const [ativa, suspensa] = await banco.db
+      .insert(empresas)
+      .values([
+        { codigo: 'cofre-a', nome: 'Cofre A', estado: 'ATIVA' },
+        { codigo: 'cofre-b', nome: 'Cofre B', estado: 'SUSPENSA' },
+      ])
+      .returning();
+    const senhaHash = await hashSenha(SENHA);
+    const criar = async (tenantId: string, email: string) => {
+      const valores = { tenantId, nome: 'Admin Cofre', email, senhaHash, perfil: 'ADMIN' as const, mfaAtivo: true };
+      return (await banco.db.insert(usuarios).values(valores).returning())[0];
+    };
+    const ana = await criar(ativa.id, 'ana@cofre.local');
+    const bia = await criar(suspensa.id, 'bia@cofre.local');
+    const segredos = { ana: gerarSegredoTotp(), bia: gerarSegredoTotp(), biaPendente: gerarSegredoTotp() };
+    await banco.db
+      .update(usuarios)
+      .set({ mfaSegredo: protegerSegredoMfa(segredos.ana, ativa.id, ana.id, V1) })
+      .where(eq(usuarios.id, ana.id));
+    await banco.db
+      .update(usuarios)
+      .set({
+        mfaSegredo: segredos.bia,
+        mfaSegredoPendente: protegerSegredoMfa(segredos.biaPendente, suspensa.id, bia.id, V1),
+      })
+      .where(eq(usuarios.id, bia.id));
+    for (const { id } of [ativa, suspensa]) {
+      await banco.db
+        .insert(integracoesEspelho)
+        .values({ tenantId: id, ...cifrarSegredoEmpresa(CREDENCIAIS, id, V1[1], 1) });
+    }
+    return { ativa, suspensa, ana, bia, segredos };
+  }
+
+  it('recifra todas as empresas, o mesmo autenticador entra sem a V1 e a segunda execução altera 0', async () => {
+    const { ativa, suspensa, ana, bia, segredos } = await montarCofreV1();
+
+    const antes = await rodar(['--conferir']);
+    expect(antes.saida).toContain('total=5, na V2=0, em versão antiga=4, em claro=1, ilegíveis=0');
+    expect(antes.erro).toContain('não retire a COFRE_CHAVE_V1');
+
+    const troca = await rodar();
+    expect(troca).toEqual({
+      saida: 'Cofre recifrado para a V2: segredos de MFA=3, integrações=2, empresas=2',
+      erro: '',
+    });
+
+    const depois = await lerTudo();
+    const [linhaAna, linhaBia] = depois.usuarios;
+    expect(revelarSegredoMfa(linhaAna.mfaSegredo!, ativa.id, ana.id, V2)).toBe(segredos.ana);
+    expect(revelarSegredoMfa(linhaBia.mfaSegredo!, suspensa.id, bia.id, V2)).toBe(segredos.bia);
+    expect(revelarSegredoMfa(linhaBia.mfaSegredoPendente!, suspensa.id, bia.id, V2)).toBe(segredos.biaPendente);
+    for (const i of depois.integracoes) expect(decifrarSegredoEmpresa(i, i.tenantId, V2)).toBe(CREDENCIAIS);
+    expect(depois.auditoria.map((a) => [a.tenantId, a.acao, a.autorTipo]).sort()).toEqual(
+      [ativa.id, suspensa.id].map((id) => [id, 'COFRE_RECIFRADO', 'DONO']).sort(),
+    );
+
+    // a V1 já saiu do ambiente
+    const semV1 = { DATABASE_URL_MIGRACAO: banco.url, COFRE_CHAVE_V2: V2[2] };
+    const prova = await rodar(['--conferir'], semV1);
+    expect(prova.erro).toBe('');
+    expect(prova.saida).toContain('total=5, na V2=5');
+
+    const exposto = JSON.stringify([antes, troca, prova, depois.auditoria]);
+    for (const proibido of [...Object.values(segredos), V1[1], V2[2], 'tok-cofre-999', '@cofre.local']) {
+      expect(exposto).not.toContain(proibido);
+    }
+
+    const segunda = await rodar();
+    expect(segunda.saida).toContain('segredos de MFA=0, integrações=0, empresas=0');
+    expect(await lerTudo()).toEqual(depois);
+
+    vi.stubEnv('COFRE_CHAVE_V1', '');
+    vi.stubEnv('COFRE_CHAVE_V2', V2[2]);
+    const { app, base } = await criarAppDeTeste(urlComoRole(banco.url, ROLE_RUNTIME, SENHA_APP));
+    try {
+      const postar = (rota: string, corpo: object, token?: string) =>
+        fetch(`${base}/api/auth/${rota}`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+          body: JSON.stringify(corpo),
+        });
+      const login = await postar('login', { codigoEmpresa: 'cofre-a', email: 'ana@cofre.local', senha: SENHA });
+      const { accessToken } = (await login.json()) as { accessToken: string };
+      const mfa = await postar('mfa/verificar', { codigo: gerarCodigoTotp(segredos.ana) }, accessToken);
+      expect(mfa.status).toBe(200);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('um registro ilegível no meio desfaz tudo e identifica o alvo sem expor o segredo', async () => {
+    const { bia, segredos } = await montarCofreV1();
+    await banco.db.update(usuarios).set({ mfaSegredoPendente: 'v1:AAAA:BBBB:CCCC' }).where(eq(usuarios.id, bia.id));
+    const antes = await lerTudo();
+
+    const { saida, erro } = await rodar();
+    expect(saida).toBe('');
+    expect(erro).toContain(`mfaSegredoPendente do usuário ${bia.id}`);
+    expect(erro).not.toContain(segredos.bia);
+    expect(await lerTudo()).toEqual(antes);
+  });
+
+  it('--conferir acusa segredo marcado como V2 que não abre com ela', async () => {
+    const { bia } = await montarCofreV1();
+    await rodar();
+    await banco.db.update(usuarios).set({ mfaSegredo: 'v2:AAAA:BBBB:CCCC' }).where(eq(usuarios.id, bia.id));
+
+    const { saida, erro } = await rodar(['--conferir']);
+    expect(saida).toContain('na V2=4, em versão antiga=0, em claro=0, ilegíveis=1');
+    expect(erro).toContain('não retire a COFRE_CHAVE_V1');
+    // a releitura antes do commit também barra o que a troca pulou por já estar na V2
+    expect((await rodar()).erro).toContain('releitura');
+  });
+
+  it('recusa a role restrita nos dois modos, em vez de ver zero linhas e aprovar', async () => {
+    await montarCofreV1();
+    const antes = await lerTudo();
+    const restrito = { ...env, DATABASE_URL_MIGRACAO: urlComoRole(banco.url, ROLE_RUNTIME, SENHA_APP) };
+    for (const args of [[], ['--conferir']]) {
+      const { saida, erro } = await rodar(args, restrito);
+      expect(saida).toBe('');
+      expect(erro).toContain('BYPASSRLS');
+    }
+    expect(await lerTudo()).toEqual(antes);
   });
 });

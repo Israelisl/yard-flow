@@ -31,7 +31,7 @@ docker compose -f docker-compose.prod.yml run --rm \
     --codigo demo --nome "Empresa Demo" --admin-nome "Admin Demo" --admin-email admin@exemplo.local
 ```
 
-Outras CLIs compiladas disponíveis em `dist/db/cli/`: `suspender-empresa.js`, `reativar-empresa.js`, `redefinir-admin.js`, `faxina-sessoes.js` (usa `DATABASE_URL_MANUTENCAO`) e `suporte-dono.js`.
+Outras CLIs compiladas disponíveis em `dist/db/cli/`: `suspender-empresa.js`, `reativar-empresa.js`, `redefinir-admin.js`, `faxina-sessoes.js` (usa `DATABASE_URL_MANUTENCAO`), `suporte-dono.js` e `recifrar-cofre.js` (troca da chave do cofre; passo a passo no `SECURITY.md`).
 
 ### 2.1. Atualização das imagens
 
@@ -63,7 +63,7 @@ FROM pg_stat_archiver;
 - **Envio de WAL (a cada 5 min):** `infra/scripts/enviar-wal.sh` comprime, cifra com a mesma `BACKUP_AGE_PUBLIC_KEY` e copia apenas WALs novos (`.gz.age`) para `WAL_DESTINO`, sem sobrescrever. O que já foi enviado no formato antigo (`.age`, sem compressão) continua valendo. Cópias antigas em claro no destino não são apagadas: remover à mão depois de conferir que a versão cifrada existe.
 - **Retenção e espaço em disco:** ver a seção 4.1. Sem as variáveis de retenção nada é apagado, e o volume `postgres_wal_archive` cheio para o banco.
 - **Restauração com WAL cifrado:** `restaurar-banco.sh` lê os dois formatos de `WAL_ARCHIVE_DIR`, pula o que é anterior ao backup base e grava o resto aberto em `<pgdata>_wal`, com 16 MB por arquivo (até 4,5 GB por dia de WAL). Usar o backup base mais próximo antes do instante desejado. Apagar essa pasta depois de conferir a restauração.
-- **`COFRE_CHAVE_V1`:** guardar uma cópia fora do servidor, separada do backup. O backup sozinho não recupera o segredo do MFA: se a chave for perdida ou trocada, todos precisam recadastrar o autenticador.
+- **`COFRE_CHAVE_V1` e `COFRE_CHAVE_V2`:** guardar uma cópia fora do servidor, separada do backup. O backup sozinho não recupera o segredo do MFA: se a chave for perdida, todos precisam recadastrar o autenticador. Para trocá-la sem recadastro, seguir "Troca da chave do cofre" no `SECURITY.md`. Backup anterior à troca só abre com a V1: mantê-la offline por 31 dias, até o último deles vencer, e colocá-la de volta no ambiente ao restaurar um deles.
 
 ### 4.1. Retenção, agendamento e espaço
 

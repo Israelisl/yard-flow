@@ -18,7 +18,7 @@ Este documento descreve os controles de segurança aplicados no backend (`yard-f
   - Logs estruturados com `X-Request-Id` e redação automática de senhas, senhas temporárias, tokens, cookies e e-mails em claro. Toda requisição recusada (`400` a `503`) gera a linha `http.recusado` com status, rota, IP, usuário, empresa e código; toda exportação `.xlsx` grava `RELATORIO_EXPORTADO` na `auditoria`.
 - **Força bruta, validação e integrações:**
   - Rate limit por empresa nas rotas autenticadas (`TenantThrottlerGuard`), limitador de falhas `401` de sessão por IP antes do banco, no login, 5 falhas por minuto por IP, bloqueio progressivo persistido por `(empresa, e-mail, IP)` após 5 falhas e por `(empresa, e-mail)` após 20 falhas somadas de qualquer origem (este não alcança IP de onde a pessoa já entrou, para que terceiros não a tranquem para fora) e `TRUST_PROXY` aceitando apenas número inteiro explícito de saltos (nunca `true`).
-  - Navegador em que a conta já entrou recebe um comprovante assinado (HMAC derivado de `COFRE_CHAVE_V1`, 180 dias, cookie `HttpOnly` `yard_flow_dispositivo`, com prefixo `__Host-` em HTTPS). Ele não autentica: só dá contagem de falhas e cota próprias, para que tentativas de terceiros não bloqueiem a pessoa. Senha no formato temporário (96 bits sorteados) não passa pelo bloqueio por falhas, só pelo teto de 30 logins por minuto, então redefinir a senha libera quem está em aparelho novo. Limite conhecido: durante um ataque, quem entra com a própria senha em aparelho nunca usado pode esperar até 15 minutos se a conta for o alvo, ou até 1 minuto se o atacante só estiver na mesma rede.
+  - Navegador em que a conta já entrou recebe um comprovante assinado (HMAC derivado da chave mais nova do cofre, 180 dias, cookie `HttpOnly` `yard_flow_dispositivo`, com prefixo `__Host-` em HTTPS). Ele não autentica: só dá contagem de falhas e cota próprias, para que tentativas de terceiros não bloqueiem a pessoa. Senha no formato temporário (96 bits sorteados) não passa pelo bloqueio por falhas, só pelo teto de 30 logins por minuto, então redefinir a senha libera quem está em aparelho novo. Limite conhecido: durante um ataque, quem entra com a própria senha em aparelho nunca usado pode esperar até 15 minutos se a conta for o alvo, ou até 1 minuto se o atacante só estiver na mesma rede.
   - `ValidationPipe` (`whitelist: true`, `forbidNonWhitelisted: true`), payload máximo de `100kb`, remoção de Unicode invisível/BiDi, exportação `.xlsx` síncrona em memória com anti *Formula Injection* e teto de linhas por empresa, cofre AES-256-GCM com AAD por empresa e IV de 96 bits para credenciais do espelho Google Sheets com fila `FOR UPDATE SKIP LOCKED` (essa integração por empresa **ainda não está em uso**: nenhum fluxo a configura, preenche ou consome), e chat somente leitura com catálogo fechado de 9 consultas.
 
 ## Controles no Frontend (`frontend/`)
@@ -49,6 +49,7 @@ Quem fechar um risco aceito remove o item daqui no mesmo PR e acrescenta o contr
 | Script injetado na página (XSS) | escape do React e CSP com nonce por pedido, sem `'unsafe-inline'` em `script-src` | `frontend/src/lib/security-headers.spec.ts`, `frontend/src/lib/xss-e-permissoes.spec.ts`, `frontend/e2e/fluxos.e2e.ts` |
 | Apagar rastros pela aplicação | auditoria só de acréscimo para a role de runtime | `backend/src/modules/auditoria/auditoria.int.spec.ts` |
 | Copiar segredo cifrado entre empresas ou usuários | AES-GCM com AAD da empresa e, no MFA, também do usuário | `backend/src/modules/integracoes/sheets/cofre-cripto.spec.ts` (empresa), `backend/src/modules/auth/mfa-totp.spec.ts` (usuário) |
+| Chave do cofre que precisa ser trocada | troca em transação única, com releitura pela chave nova antes do commit e conferência antes de retirar a antiga | `backend/src/db/cli/cli-banco.int.spec.ts`, `backend/src/config/env.validation.spec.ts` |
 | Perda de dados | backup base, WAL e restauração até um instante | job `recuperacao` do CI |
 | Backup roubado | cifra `age`, com a chave privada fora do servidor (procedimento do guia de operação, sem teste) | `backend/src/db/infra-producao.spec.ts`, job `recuperacao` do CI |
 | Dependência maliciosa ou vulnerável | lockfile com `npm ci`, actions fixadas por SHA, `npm audit` e varredura semanal das imagens | `backend/src/db/infra-producao.spec.ts` (`npm ci` nas imagens, SHA e checksum do Trivy), jobs `backend` e `frontend` do CI, `auditoria.yml` |
@@ -70,7 +71,6 @@ Quem fechar um risco aceito remove o item daqui no mesmo PR e acrescenta o contr
 **Riscos aceitos com correção planejada:**
 
 - Avisos de indisponibilidade, backup parado, disco cheio e pico de recusas prontos e testados no job `recuperacao` do CI (`infra/scripts/verificar-saude.sh`), mas **não agendados**: até o agendamento, antes de entrar dado real, nada avisa sozinho. Backup em S3 continua com conferência manual.
-- Trocar a chave do cofre exige recadastrar o MFA.
 
 ## CI e gestão de segredos
 
@@ -96,7 +96,7 @@ Fluxo padrão em 6 passos cobrindo: **segredo vazado no Git**, **entrada malicio
    sed -nE 's/.*"evento":"(auth\.login_recusado|auth\.login_ip_bloqueado|auth\.conta_bloqueada)".*"ip":"([^"]+)".*/\1 \2/p' ~/incidente-*.log | sort | uniq -c | sort -rn
    ```
 2. **Contenção imediata:**
-   - *Segredo no Git:* revogar e rotacionar imediatamente a credencial/chave exposta (`COFRE_CHAVE_V1`, senha de banco, webhook) antes de limpar histórico; revalidar com `gitleaks detect`.
+   - *Segredo no Git:* revogar e rotacionar imediatamente a credencial/chave exposta (chave do cofre, senha de banco, webhook) antes de limpar histórico; para a chave do cofre, seguir "Troca da chave do cofre"; revalidar com `gitleaks detect`.
    - *Entrada maliciosa ou abuso de conta:* bloquear origem no proxy reverso, verificar se o payload foi barrado por `ValidationPipe`/guarda de consulta e revogar sessões suspeitas. Uma conta: na tela Usuários, desativar (a sessão cai na hora) e redefinir a senha. `ADMIN` comprometido: comando `redefinir-admin` abaixo.
    - *Suspeita de vazamento entre empresas:* suspender imediatamente a empresa afetada com o comando `suspender-empresa` abaixo (bloqueia login, revoga sessões abertas, pausa fila do espelho e grava auditoria) e preservar logs pelo `requestId`.
    - *Banco comprometido:* revogar privilégios da role afetada e isolar a instância.
@@ -120,6 +120,38 @@ Fluxo padrão em 6 passos cobrindo: **segredo vazado no Git**, **entrada malicio
    ```
 5. **Comunicação:** notificar o administrador da empresa afetada (troca de senha, reconfiguração de MFA ou reativação) e, havendo incidente de dado pessoal com risco relevante, cumprir o art. 48 da LGPD.
 6. **Pós-incidente:** registrar causa raiz, janela de impacto, evidência de auditoria e teste automatizado que impeça recorrência.
+
+## Troca da chave do cofre
+
+Troca `COFRE_CHAVE_V1` por `COFRE_CHAVE_V2` sem ninguém recadastrar o MFA. Vale para troca preventiva. A função `cli` é a do passo 2 do playbook.
+
+1. Fazer um backup e conferir que ele terminou.
+2. Gerar a V2 com `openssl rand -hex 32` e guardar uma cópia fora do servidor, separada do backup.
+3. Definir `COFRE_CHAVE_V2` no ambiente, **mantendo a V1**, e publicar: `docker compose -f docker-compose.prod.yml up -d api`. Daqui em diante o que é novo já sai cifrado com a V2.
+4. Recifrar o que está gravado, de todas as empresas, inclusive suspensas:
+
+   ```bash
+   cli recifrar-cofre
+   ```
+
+   É uma transação só: se um registro falhar, nada muda, e a mensagem diz qual é. Pode ser repetido. Enquanto roda, logins com MFA esperam.
+5. Conferir. Este comando não grava e usa só a V2:
+
+   ```bash
+   cli recifrar-cofre --conferir
+   ```
+
+   Só seguir se terminar sem erro.
+6. Retirar `COFRE_CHAVE_V1` do ambiente e repetir o `up -d api` do passo 3.
+7. Testar um login com MFA. Se falhar, recolocar a V1 e reiniciar.
+
+Cuidados:
+
+- Depois da primeira gravação em V2, voltar a uma versão do sistema anterior a esta troca quebra o MFA.
+- Os backups feitos antes da troca (até 31 dias) só abrem com a V1: guardá-la offline até o último vencer.
+- Navegador que não entrar entre os passos 3 e 6 perde só o comprovante de navegador conhecido, e o recebe de novo no próximo login.
+- O comando, nos dois modos, exige a role de migração: com uma role sujeita à RLS ele veria zero linhas, por isso recusa.
+- **Se a V1 vazou junto com uma cópia do banco, recifrar não basta:** quem tem as duas já leu os segredos. É preciso recadastrar os autenticadores e trocar as credenciais de integração.
 
 ## Reporte de vulnerabilidades
 

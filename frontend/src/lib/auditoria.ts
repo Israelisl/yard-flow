@@ -5,6 +5,7 @@ const ROTULOS_ACAO: Record<string, string> = {
   CACAMBA_ATUALIZADA: 'Caçamba atualizada',
   CACAMBA_CRIADA: 'Caçamba criada',
   CACAMBA_EXCLUIDA: 'Caçamba excluída',
+  COFRE_RECIFRADO: 'Chave de cifra dos segredos trocada',
   COMPARACAO_PESO_ALTERADA: 'Comparação de peso alterada',
   COMPRADORA_ATUALIZADA: 'Compradora atualizada',
   COMPRADORA_CRIADA: 'Compradora criada',
