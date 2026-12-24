@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cifrarSegredoEmpresa, decifrarSegredoEmpresa } from './cofre-cripto';
+import { cifrarSegredoEmpresa, decifrarSegredoEmpresa, lerChavesCofre, versaoAtualCofre } from './cofre-cripto';
 
 const CHAVE_V1 = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
 const TENANT_A = '11111111-1111-4111-8111-111111111111';
@@ -26,5 +26,23 @@ describe('cofre-cripto (AES-256-GCM + AAD da empresa + IV 96 bits + key_version)
     // Versão de chave ausente ou chave com tamanho errado falha
     expect(() => decifrarSegredoEmpresa(env1, TENANT_A, { 2: CHAVE_V1 })).toThrow();
     expect(() => cifrarSegredoEmpresa(segredo, TENANT_A, 'curta', 1)).toThrow();
+
+    // Texto ou tag adulterados falham
+    const adulterar = (base64: string) => {
+      const bytes = Buffer.from(base64, 'base64');
+      bytes[0] ^= 1;
+      return bytes.toString('base64');
+    };
+    for (const campo of ['credenciaisCifradas', 'authTagBase64'] as const) {
+      const adulterado = { ...env1, [campo]: adulterar(env1[campo]) };
+      expect(() => decifrarSegredoEmpresa(adulterado, TENANT_A, { 1: CHAVE_V1 })).toThrow();
+    }
+  });
+
+  it('lê as chaves do ambiente sem mudar o texto delas, e a maior versão é a atual', () => {
+    const V1 = 'AB'.repeat(32);
+    expect(lerChavesCofre({ COFRE_CHAVE_V1: ` ${V1} `, COFRE_CHAVE_V2: '' })).toEqual({ 1: V1 });
+    expect(versaoAtualCofre(lerChavesCofre({ COFRE_CHAVE_V1: V1, COFRE_CHAVE_V2: CHAVE_V1 }))).toBe(2);
+    expect(versaoAtualCofre(lerChavesCofre({}))).toBe(0);
   });
 });

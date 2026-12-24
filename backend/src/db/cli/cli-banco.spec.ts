@@ -4,6 +4,7 @@ import { exigirArg, exigirEnv, lerArg, recusarSenhaEmArgv } from './comum';
 import { mainFaxinaSessoes } from './faxina-sessoes';
 import { mainProvisionarEmpresa } from './provisionar-empresa';
 import { mainReativarEmpresa } from './reativar-empresa';
+import { mainRecifrarCofre } from './recifrar-cofre';
 import { mainRedefinirAdmin } from './redefinir-admin';
 import { mainRoles } from './roles';
 import { mainSuporteDono } from './suporte-dono';
@@ -29,6 +30,7 @@ describe('CLIs de banco: política anti-senha em argv e parsers', () => {
       mainRedefinirAdmin,
       mainFaxinaSessoes,
       mainSuporteDono,
+      mainRecifrarCofre,
     ];
 
     for (const fn of funcoes) {
@@ -36,6 +38,14 @@ describe('CLIs de banco: política anti-senha em argv e parsers', () => {
         await expect(fn(argv, {})).rejects.toThrow(/variável de ambiente/);
       }
     }
+  });
+
+  it('recifrar-cofre recusa parâmetro desconhecido, V2 ausente e V2 igual à V1 antes de abrir o banco', async () => {
+    const V1 = 'ab'.repeat(32);
+    const env = { DATABASE_URL_MIGRACAO: 'postgresql://u@localhost/x', COFRE_CHAVE_V1: V1 };
+    await expect(mainRecifrarCofre(['--confirir'], env)).rejects.toThrow(/--conferir/);
+    await expect(mainRecifrarCofre([], env)).rejects.toThrow(/COFRE_CHAVE_V2/);
+    await expect(mainRecifrarCofre([], { ...env, COFRE_CHAVE_V2: V1 })).rejects.toThrow(/diferente/);
   });
 
   it('valida helpers recusarSenhaEmArgv, lerArg, exigirArg e exigirEnv', () => {

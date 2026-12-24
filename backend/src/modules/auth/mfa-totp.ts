@@ -1,5 +1,11 @@
 import { createHash, createHmac, randomBytes } from 'node:crypto';
-import { cifrarSegredoEmpresa, decifrarSegredoEmpresa } from '../integracoes/sheets/cofre-cripto';
+import {
+  type ChavesCofre,
+  cifrarSegredoEmpresa,
+  decifrarSegredoEmpresa,
+  lerChavesCofre,
+  versaoAtualCofre,
+} from '../integracoes/sheets/cofre-cripto';
 import { compararEmTempoConstante } from './senha';
 
 const BASE32_ALFABETO = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
@@ -94,20 +100,24 @@ export function verificarCodigoTotp(
   return { valido: false };
 }
 
-const PREFIXO_SEGREDO_CIFRADO = 'v1:';
-
 const contextoSegredoMfa = (tenantId: string, usuarioId: number) => `${tenantId}:mfa:${usuarioId}`;
+
+/** Versão da chave que cifrou o segredo (`v1:`, `v2:`); 0 para o formato antigo, em claro. */
+export function versaoSegredoMfa(gravado: string): number {
+  return Number(/^v(\d+):/.exec(gravado)?.[1] ?? 0);
+}
 
 /** Cifra o segredo TOTP para gravar no banco; sem chave (só fora de produção, ver env.validation) grava como veio. */
 export function protegerSegredoMfa(
   segredo: string,
   tenantId: string,
   usuarioId: number,
-  chave = process.env.COFRE_CHAVE_V1?.trim(),
+  chaves: ChavesCofre = lerChavesCofre(),
 ): string {
-  if (!chave) return segredo;
-  const e = cifrarSegredoEmpresa(segredo, contextoSegredoMfa(tenantId, usuarioId), chave, 1);
-  return `${PREFIXO_SEGREDO_CIFRADO}${e.ivBase64}:${e.authTagBase64}:${e.credenciaisCifradas}`;
+  const versao = versaoAtualCofre(chaves);
+  if (!versao) return segredo;
+  const e = cifrarSegredoEmpresa(segredo, contextoSegredoMfa(tenantId, usuarioId), chaves[versao], versao);
+  return `v${versao}:${e.ivBase64}:${e.authTagBase64}:${e.credenciaisCifradas}`;
 }
 
 /** Aceita o formato antigo em claro: ele é regravado cifrado na próxima verificação válida. */
@@ -115,14 +125,15 @@ export function revelarSegredoMfa(
   gravado: string,
   tenantId: string,
   usuarioId: number,
-  chave = process.env.COFRE_CHAVE_V1?.trim(),
+  chaves: ChavesCofre = lerChavesCofre(),
 ): string {
-  if (!gravado.startsWith(PREFIXO_SEGREDO_CIFRADO)) return gravado;
-  const [ivBase64, authTagBase64, credenciaisCifradas] = gravado.slice(PREFIXO_SEGREDO_CIFRADO.length).split(':');
+  const keyVersion = versaoSegredoMfa(gravado);
+  if (!keyVersion) return gravado;
+  const [, ivBase64, authTagBase64, credenciaisCifradas] = gravado.split(':');
   return decifrarSegredoEmpresa(
-    { ivBase64, authTagBase64, credenciaisCifradas, keyVersion: 1 },
+    { ivBase64, authTagBase64, credenciaisCifradas, keyVersion },
     contextoSegredoMfa(tenantId, usuarioId),
-    chave ? { 1: chave } : {},
+    chaves,
   );
 }
 

@@ -7,6 +7,33 @@ export interface EnvelopeCifrado {
   keyVersion: number;
 }
 
+/** Chave em hexadecimal por versão. */
+export type ChavesCofre = Record<number, string>;
+
+const VARIAVEIS_COFRE = { 1: 'COFRE_CHAVE_V1', 2: 'COFRE_CHAVE_V2' } as const;
+
+/** Único lugar que lê as chaves do cofre: variável vazia conta como ausente, inválida ou repetida é recusada. */
+export function lerChavesCofre(env: Record<string, string | undefined> = process.env): ChavesCofre {
+  const chaves: ChavesCofre = {};
+  for (const [versao, nome] of Object.entries(VARIAVEIS_COFRE)) {
+    const chave = env[nome]?.trim();
+    if (!chave) continue;
+    if (!/^[0-9a-f]{64}$/i.test(chave)) {
+      throw new Error(`${nome}: deve ter 64 caracteres hexadecimais (32 bytes aleatórios)`);
+    }
+    chaves[Number(versao)] = chave;
+  }
+  // compara sem diferenciar maiúsculas, mas devolve como veio: o comprovante de navegador assina o texto da chave
+  if (chaves[1] && chaves[1].toLowerCase() === chaves[2]?.toLowerCase())
+    throw new Error('COFRE_CHAVE_V2: deve ser diferente de COFRE_CHAVE_V1');
+  return chaves;
+}
+
+/** Versão que cifra os registros novos (a maior); 0 quando não há chave. */
+export function versaoAtualCofre(chaves: ChavesCofre): number {
+  return Math.max(0, ...Object.keys(chaves).map(Number));
+}
+
 const TAMANHO_CHAVE_BYTES = 32;
 const TAMANHO_IV_BYTES = 12; // 96 bits recomendados pelo NIST para AES-GCM
 
@@ -51,7 +78,7 @@ export function cifrarSegredoEmpresa(
 export function decifrarSegredoEmpresa(
   envelope: EnvelopeCifrado,
   tenantId: string,
-  chavesPorVersao: Record<number, string>,
+  chavesPorVersao: ChavesCofre,
 ): string {
   const chaveHex = chavesPorVersao[envelope.keyVersion];
   if (!chaveHex) {

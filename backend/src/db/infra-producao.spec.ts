@@ -16,6 +16,9 @@ describe('Invariantes de segurança da infraestrutura de produção', () => {
     expect(compose).toContain('archive_mode=on');
     expect(compose).toContain('archive_timeout=300');
     expect(compose).not.toMatch(/TRUST_PROXY:\s*["']?true["']?/i);
+    // obrigatória no Compose, a V1 nunca poderia sair depois da troca; quem barra a falta das duas é a API
+    expect(compose).toContain('COFRE_CHAVE_V1: ${COFRE_CHAVE_V1:-}');
+    expect(compose).toContain('COFRE_CHAVE_V2: ${COFRE_CHAVE_V2:-}');
     expect(compose).toContain('COOKIE_SECURE: "true"');
     expect(compose).toContain('API_URL: http://api:3000/api');
     expect(compose.match(/no-new-privileges:true/g)).toHaveLength(3);
