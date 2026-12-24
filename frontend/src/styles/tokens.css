@@ -797,6 +797,27 @@ h2 {
   gap: var(--space-4);
 }
 
+.grade-filtros {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.grade-filtros .field:first-child {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 900px) {
+  .grade-filtros {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: var(--space-4);
+  }
+
+  .grade-filtros .field:first-child {
+    grid-column: auto;
+  }
+}
+
 .field {
   display: flex;
   flex-direction: column;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { montarQueryCacambas, situacaoInicial } from './filtro-cacambas';
+import { idDaUrl, montarQueryCacambas, situacaoInicial } from './filtro-cacambas';
 
 describe('filtro de caçambas', () => {
   it('traduz a situação para o parâmetro certo da API', () => {
@@ -19,6 +19,19 @@ describe('filtro de caçambas', () => {
 
   it('filtra por unidade externa', () => {
     expect(montarQueryCacambas({ situacao: '', onde: '', busca: '', subcontratadaId: '7' })).toBe('?subcontratadaId=7');
+  });
+
+  it('filtra por material, sozinho ou junto da unidade externa', () => {
+    expect(montarQueryCacambas({ situacao: '', onde: '', busca: '', materialId: '4' })).toBe('?materialId=4');
+    expect(montarQueryCacambas({ situacao: '', onde: '', busca: '', subcontratadaId: '7', materialId: '4' })).toBe(
+      '?subcontratadaId=7&materialId=4',
+    );
+  });
+
+  it('só aceita id numérico na URL', () => {
+    expect(idDaUrl(new URLSearchParams('materialId=4'), 'materialId')).toBe('4');
+    expect(idDaUrl(new URLSearchParams('materialId=4x'), 'materialId')).toBe('');
+    expect(idDaUrl(new URLSearchParams(), 'materialId')).toBe('');
   });
 
   it('combina situação, localização e busca, escapando o texto digitado', () => {
