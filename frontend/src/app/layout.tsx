@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
+import { connection } from 'next/server';
 import { AcoesFlutuantes } from '@/components/AcoesFlutuantes';
 import '../styles/tokens.css';
 
@@ -37,7 +38,9 @@ export const viewport: Viewport = {
   ],
 };
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  // página estática não recebe o nonce da CSP e ficaria sem JavaScript
+  await connection();
   return (
     <html
       lang="pt-BR"

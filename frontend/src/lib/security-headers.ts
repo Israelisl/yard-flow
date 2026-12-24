@@ -3,9 +3,12 @@ export interface CabecalhoHttp {
   value: string;
 }
 
-export function montarCsp(producao: boolean): string {
-  // Em produção não permitimos unsafe-eval; em dev o Fast Refresh do Next.js exige eval.
-  const scriptSrc = producao ? "script-src 'self' 'unsafe-inline'" : "script-src 'self' 'unsafe-inline' 'unsafe-eval'";
+/** Sem nonce, a CSP de produção não libera nenhum script inline: serve à API e aos arquivos estáticos. */
+export function montarCsp(producao: boolean, nonce?: string): string {
+  let scriptSrc = "script-src 'self'";
+  // em dev o Fast Refresh do Next.js exige eval, e um nonce anularia o unsafe-inline
+  if (!producao) scriptSrc += " 'unsafe-inline' 'unsafe-eval'";
+  else if (nonce) scriptSrc += ` 'nonce-${nonce}' 'strict-dynamic'`;
 
   return [
     "default-src 'self'",
@@ -23,7 +26,6 @@ export function montarCsp(producao: boolean): string {
 
 export function montarCabecalhosSeguranca(producao: boolean): CabecalhoHttp[] {
   return [
-    { key: 'Content-Security-Policy', value: montarCsp(producao) },
     { key: 'X-Frame-Options', value: 'DENY' },
     { key: 'X-Content-Type-Options', value: 'nosniff' },
     { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },

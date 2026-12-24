@@ -25,7 +25,7 @@ Este documento descreve os controles de segurança aplicados no backend (`yard-f
 
 - **Sessão via BFF (`HttpOnly` + `__Host-`):** o token de sessão nunca é exposto ao JavaScript do navegador; fica em cookie `HttpOnly`, `SameSite=Lax`, `Path=/`, `Secure` e prefixo `__Host-` em HTTPS/produção (`COOKIE_SECURE=true` para Tailscale HTTPS).
 - **CSRF completo e anti-cache:** todas as mutações no BFF (`POST`, `PATCH`, `PUT`, `DELETE`) exigem `Origin` ou `Referer` idêntico a `APP_PUBLIC_ORIGIN` (obrigatória no boot em produção; nunca deriva de `Host`/`X-Forwarded-Host`), recusam `Origin: null` e exigem `Sec-Fetch-Site: same-origin`. Todas as respostas autenticadas e downloads `.xlsx` enviam `Cache-Control: private, no-store` e `Vary: Cookie`.
-- **Proxy com allowlist e CSP:** `/api/proxy/[...caminho]` aceita apenas prefixos autorizados, bloqueia *path traversal* e repassa o IP real do cliente; `Content-Security-Policy` sem `unsafe-eval` em produção, `X-Frame-Options: DENY` `Strict-Transport-Security` em produção e proteção anti Open Redirect. Corpo acima de 100 KB é recusado (`413`) antes de ser lido por inteiro, e a API tem 30 s para responder.
+- **Proxy com allowlist e CSP:** `/api/proxy/[...caminho]` aceita apenas prefixos autorizados, bloqueia *path traversal* e repassa o IP real do cliente; `Content-Security-Policy` em produção sem `unsafe-eval` e, em scripts, sem `unsafe-inline`: cada página recebe um nonce por pedido (`frontend/src/proxy.ts`), e a API e os arquivos estáticos, uma política fixa; `X-Frame-Options: DENY` `Strict-Transport-Security` em produção e proteção anti Open Redirect. Corpo acima de 100 KB é recusado (`413`) antes de ser lido por inteiro, e a API tem 30 s para responder.
 
 ## Modelo de ameaças
 
@@ -46,6 +46,7 @@ Quem fechar um risco aceito remove o item daqui no mesmo PR e acrescenta o contr
 | Burlar ou repetir o MFA | TOTP sem replay e bloqueio após 5 falhas | `backend/src/modules/auth/onboarding-mfa.int.spec.ts`, `backend/src/modules/auth/mfa-totp.spec.ts` |
 | CSRF e desvio pelo BFF | origem exata e allowlist de rotas | `frontend/src/lib/csrf.spec.ts`, `frontend/src/lib/proxy-allowlist.spec.ts` |
 | Injeção (SQL, HTML, planilha, chat) | consultas parametrizadas, escape e catálogo fechado | `backend/src/modules/cacambas/cacambas.sqli.int.spec.ts`, `frontend/src/lib/xss-e-permissoes.spec.ts`, `backend/src/modules/relatorios/xlsx.spec.ts`, `backend/src/modules/consulta-ia/consulta-ia.guard.spec.ts` |
+| Script injetado na página (XSS) | escape do React e CSP com nonce por pedido, sem `'unsafe-inline'` em `script-src` | `frontend/src/lib/security-headers.spec.ts`, `frontend/src/lib/xss-e-permissoes.spec.ts`, `frontend/e2e/fluxos.e2e.ts` |
 | Apagar rastros pela aplicação | auditoria só de acréscimo para a role de runtime | `backend/src/modules/auditoria/auditoria.int.spec.ts` |
 | Copiar segredo cifrado entre empresas ou usuários | AES-GCM com AAD da empresa e, no MFA, também do usuário | `backend/src/modules/integracoes/sheets/cofre-cripto.spec.ts` (empresa), `backend/src/modules/auth/mfa-totp.spec.ts` (usuário) |
 | Perda de dados | backup base, WAL e restauração até um instante | job `recuperacao` do CI |
@@ -63,11 +64,12 @@ Quem fechar um risco aceito remove o item daqui no mesmo PR e acrescenta o contr
 - Senha vazada passa quando o serviço de consulta está indisponível; a falha fica na auditoria.
 - Espera de até 15 minutos para entrar em aparelho novo enquanto a conta está sob ataque.
 - Backup em S3 preparado, mas não validado em nuvem.
+- `'unsafe-inline'` em `style-src` na CSP: estilo injetado não é bloqueado.
+- A página de erro global do Next.js é estática, não recebe nonce e pode ficar sem interação.
 
 **Riscos aceitos com correção planejada:**
 
 - Avisos de indisponibilidade, backup parado, disco cheio e pico de recusas prontos e testados no job `recuperacao` do CI (`infra/scripts/verificar-saude.sh`), mas **não agendados**: até o agendamento, antes de entrar dado real, nada avisa sozinho. Backup em S3 continua com conferência manual.
-- `'unsafe-inline'` em `script-src` na CSP. Em `style-src` ele continua.
 - Trocar a chave do cofre exige recadastrar o MFA.
 
 ## CI e gestão de segredos

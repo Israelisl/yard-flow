@@ -64,6 +64,19 @@ async function entrarPelaPrimeiraVez(page: Page, perfil: PerfilUsuario) {
   return { email, segredo, passoUsado };
 }
 
+/** Recusas da CSP em todas as páginas abertas pelo teste. */
+async function vigiarCsp(page: Page) {
+  const recusas: string[] = [];
+  await page.exposeFunction('anotarRecusaCsp', (recusa: string) => recusas.push(recusa));
+  await page.addInitScript(() => {
+    document.addEventListener('securitypolicyviolation', (e) => {
+      const { anotarRecusaCsp } = window as unknown as { anotarRecusaCsp: (recusa: string) => void };
+      anotarRecusaCsp(`${e.effectiveDirective} ${e.blockedURI}`);
+    });
+  });
+  return recusas;
+}
+
 const linhaDoHistorico = (page: Page, operacao: string, cacamba: string) =>
   page
     .getByRole('row')
@@ -83,6 +96,25 @@ test('login: senha temporária, senha nova e entrada direta no painel', async ({
 
   await entrar(page, email, SENHA);
   await expect(page.getByRole('heading', { name: 'Painel operacional' })).toBeVisible();
+});
+
+test('CSP: login e painel sem recusas, e script inline sem nonce bloqueado', async ({ page }) => {
+  const recusas = await vigiarCsp(page);
+  await entrarPelaPrimeiraVez(page, 'CONTROLE');
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Painel operacional' })).toBeVisible();
+  expect(recusas).toEqual([]);
+
+  // como chegaria num XSS: dentro do HTML da página, sem o nonce do pedido
+  await page.route('**/login', async (rota) => {
+    const resposta = await rota.fetch();
+    const injetado = "<script>document.title = 'injetado'</script><img src='data:,' onerror=\"document.title = 'injetado'\">";
+    await rota.fulfill({ response: resposta, body: (await resposta.text()).replace('</body>', `${injetado}</body>`) });
+  });
+  await page.context().clearCookies();
+  await page.goto('/login');
+  await expect.poll(() => [...recusas].sort()).toEqual(['script-src-attr inline', 'script-src-elem inline']);
+  await expect(page).not.toHaveTitle('injetado');
 });
 
 test('retorno cheia: 12.430 é doze mil quatrocentos e trinta quilos', async ({ page }) => {
