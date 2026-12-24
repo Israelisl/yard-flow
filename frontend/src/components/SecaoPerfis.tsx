@@ -42,7 +42,7 @@ const PERFIS_OPERACIONAIS: readonly PerfilResumo[] = [
     descricao: 'Consulta painel, histórico, relatórios e chat operacional em modo somente leitura, sem alterar registros.',
     escopo: 'Leitura e acompanhamento',
     imagem: '/images/perfil-auditor.webp',
-    alt: 'Mesa de acompanhamento operacional com notebook e relatórios impressos voltada para o pátio industrial',
+    alt: 'Mesa de acompanhamento com notebook exibindo a lista de caçambas do Yard Flow e relatórios impressos, voltada para o pátio industrial',
   },
 ];
 

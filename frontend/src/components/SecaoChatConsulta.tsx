@@ -3,10 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 
 const LINHAS_RESPOSTA_DEMO = [
-  '2 caçambas bloqueadas no momento:',
-  'R014 · Unidade Alfa · Divergência +6,2% · NF 48210',
-  'P008 · Obra Centro · Divergência -5,1% · NF 48219',
-  'Ação: aguarda conferência e correção de NF pelo Controle.',
+  'Bloqueadas por NF',
+  'Há 3 caçamba(s) bloqueada(s) por divergência de NF: R040, R041, R007.',
 ] as const;
 
 export function SecaoChatConsulta() {
@@ -86,8 +84,8 @@ export function SecaoChatConsulta() {
             <img
               src="/images/print-chat-consulta.webp"
               alt="Captura da tela de consulta operacional mostrando perguntas prontas e resposta sobre caçambas bloqueadas por divergência de NF"
-              width={1344}
-              height={756}
+              width={1024}
+              height={696}
               loading="lazy"
             />
           </div>

@@ -8,7 +8,7 @@
 - `frontend/public/images/perfil-admin.webp`: composição do print do painel operacional do Yard Flow sobre fotografia de tablet com tela verde (`tablet-with-blank-chromakey-screen.jpg`, banco de imagens local; autor: **PREENCHER** se exigido pela fonte original).
 - `frontend/public/images/perfil-controle.webp`: imagem editorial ilustrativa gerada com Gemini (posto de conferência de balança e NF).
 - `frontend/public/images/perfil-logistica.webp`: fotografia obtida no Pexels (`https://www.pexels.com/photo/33842119/`), autor: `Jan van der Wolf` (arquivo original `pexels-jan-van-der-wolf-11680885-33842119.jpg`).
-- `frontend/public/images/perfil-auditor.webp`: imagem editorial ilustrativa gerada com Gemini (acompanhamento operacional em modo leitura).
+- `frontend/public/images/perfil-auditor.webp`: composição do print da tela de caçambas do Yard Flow sobre imagem editorial ilustrativa gerada com Gemini (acompanhamento operacional em modo leitura).
 
 ## Capturas de tela do produto
 - `frontend/public/images/print-chat-consulta.webp` e `frontend/public/images/print-dashboard-painel.webp`: capturas de interface do próprio sistema Yard Flow preenchidas exclusivamente com dados de demonstração.
