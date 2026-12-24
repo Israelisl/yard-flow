@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
@@ -71,5 +73,10 @@ describe('Seções da Fase 2 da página inicial (render)', () => {
     expect(html).toContain('Acessar painel');
     expect(html).toContain('href="/login"');
     expect(html).not.toMatch(/RLS|bcrypt|AES|PostgreSQL|HttpOnly/i);
+  });
+
+  it('a home credita a foto do tablet, como a licença gratuita exige', () => {
+    const home = readFileSync(resolve(__dirname, '../app/page.tsx'), 'utf8');
+    expect(home).toMatch(/href="https:\/\/www\.magnific\.com"[^>]*>\s*Designed by Magnific/);
   });
 });

@@ -10,8 +10,8 @@ describe('SecaoChatConsulta', () => {
     expect(html).toContain('Pergunte ao sistema e receba a resposta pronta');
     expect(html).toContain('Quais caçambas estão bloqueadas por divergência de NF?');
     expect(html).toContain('/images/print-chat-consulta.webp');
-    expect(html).toContain('width="1344"');
-    expect(html).toContain('height="756"');
+    expect(html).toContain('width="1024"');
+    expect(html).toContain('height="696"');
     expect(html).toContain('alt="');
   });
 });

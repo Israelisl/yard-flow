@@ -95,10 +95,10 @@ export default async function HomePage() {
   const autenticado = resumoReal !== null;
   const indicadoresReais = resumoReal ? calcularIndicadoresPainel(resumoReal) : null;
   const indicadores = {
-    total: indicadoresReais ? indicadoresReais.total : 107,
-    vazias: indicadoresReais ? indicadoresReais.vazias : 14,
-    cheias: indicadoresReais ? indicadoresReais.cheiasLiberadas : 6,
-    bloqueadas: indicadoresReais ? indicadoresReais.bloqueadas : 2,
+    total: indicadoresReais ? indicadoresReais.total : 67,
+    vazias: indicadoresReais ? indicadoresReais.vazias : 15,
+    cheias: indicadoresReais ? indicadoresReais.cheiasLiberadas : 10,
+    bloqueadas: indicadoresReais ? indicadoresReais.bloqueadas : 3,
   };
 
   return (
@@ -268,6 +268,12 @@ export default async function HomePage() {
             <Link href="/termos" style={{ color: 'var(--text-muted)', textDecoration: 'none' }}>
               Termos de uso
             </Link>
+            <span>
+              Foto do tablet:{' '}
+              <a href="https://www.magnific.com" target="_blank" rel="noopener noreferrer" style={{ color: 'inherit' }}>
+                Designed by Magnific
+              </a>
+            </span>
             <Link href={autenticado ? '/dashboard' : '/login'} style={{ color: 'var(--text)', textDecoration: 'none' }}>
               {autenticado ? 'Ir para o painel operacional' : 'Acessar área operacional'}
             </Link>
