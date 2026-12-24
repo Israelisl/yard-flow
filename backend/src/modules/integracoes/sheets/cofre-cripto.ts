@@ -16,14 +16,16 @@ const VARIAVEIS_COFRE = { 1: 'COFRE_CHAVE_V1', 2: 'COFRE_CHAVE_V2' } as const;
 export function lerChavesCofre(env: Record<string, string | undefined> = process.env): ChavesCofre {
   const chaves: ChavesCofre = {};
   for (const [versao, nome] of Object.entries(VARIAVEIS_COFRE)) {
-    const chave = env[nome]?.trim().toLowerCase();
+    const chave = env[nome]?.trim();
     if (!chave) continue;
-    if (!/^[0-9a-f]{64}$/.test(chave)) {
+    if (!/^[0-9a-f]{64}$/i.test(chave)) {
       throw new Error(`${nome}: deve ter 64 caracteres hexadecimais (32 bytes aleatórios)`);
     }
     chaves[Number(versao)] = chave;
   }
-  if (chaves[1] && chaves[1] === chaves[2]) throw new Error('COFRE_CHAVE_V2: deve ser diferente de COFRE_CHAVE_V1');
+  // compara sem diferenciar maiúsculas, mas devolve como veio: o comprovante de navegador assina o texto da chave
+  if (chaves[1] && chaves[1].toLowerCase() === chaves[2]?.toLowerCase())
+    throw new Error('COFRE_CHAVE_V2: deve ser diferente de COFRE_CHAVE_V1');
   return chaves;
 }
 
