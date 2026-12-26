@@ -20,7 +20,9 @@ function criarUsuario(perfil: PerfilUsuario) {
 }
 
 function codigoTotp(segredo: string, passo: number): string {
-  const bits = [...segredo].map((c) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c).toString(2).padStart(5, '0')).join('');
+  const bits = [...segredo]
+    .map((c) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c).toString(2).padStart(5, '0'))
+    .join('');
   const chave = Buffer.from((bits.match(/.{8}/g) ?? []).map((b) => Number.parseInt(b, 2)));
   const contador = Buffer.alloc(8);
   contador.writeBigUInt64BE(BigInt(passo));
@@ -108,7 +110,8 @@ test('CSP: login e painel sem recusas, e script inline sem nonce bloqueado', asy
   // como chegaria num XSS: dentro do HTML da página, sem o nonce do pedido
   await page.route('**/login', async (rota) => {
     const resposta = await rota.fetch();
-    const injetado = "<script>document.title = 'injetado'</script><img src='data:,' onerror=\"document.title = 'injetado'\">";
+    const injetado =
+      "<script>document.title = 'injetado'</script><img src='data:,' onerror=\"document.title = 'injetado'\">";
     await rota.fulfill({ response: resposta, body: (await resposta.text()).replace('</body>', `${injetado}</body>`) });
   });
   await page.context().clearCookies();
@@ -166,7 +169,9 @@ test('comparação de peso: senha errada não muda nada nem derruba a sessão; a
 test('corrigir lançamento: estorna, recarrega os dados e registra de novo', async ({ page }) => {
   await entrarPelaPrimeiraVez(page, 'CONTROLE');
   await page.goto('/movimentacoes');
-  const acoes = linhaDoHistorico(page, 'Retorno cheia', 'R007').getByRole('button', { name: 'Ações da movimentação R007' });
+  const acoes = linhaDoHistorico(page, 'Retorno cheia', 'R007').getByRole('button', {
+    name: 'Ações da movimentação R007',
+  });
   // rolar fecha o menu: a rolagem precisa terminar antes do clique
   await acoes.scrollIntoViewIfNeeded();
   await acoes.click();

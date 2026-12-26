@@ -277,7 +277,15 @@ export default function CadastrosPage() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: '12px',
+        }}
+      >
         <div>
           <h1 className="page-title">Cadastros</h1>
           <p style={{ margin: '4px 0 0', color: 'var(--text-muted)' }}>
@@ -589,7 +597,10 @@ export default function CadastrosPage() {
       )}
 
       {modalAberto ? (
-        <Janela rotulo={editandoId === null ? `Novo cadastro: ${abaAtual.label}` : `Editar: ${abaAtual.label}`} aoFechar={() => setModalAberto(false)}>
+        <Janela
+          rotulo={editandoId === null ? `Novo cadastro: ${abaAtual.label}` : `Editar: ${abaAtual.label}`}
+          aoFechar={() => setModalAberto(false)}
+        >
           <div className="modal-header">
             <h2 style={{ margin: 0, fontSize: '1.25rem' }}>
               {editandoId === null ? `Novo registro (${abaAtual.label})` : `Editar (${abaAtual.label})`}
@@ -709,11 +720,7 @@ export default function CadastrosPage() {
                 </div>
 
                 <label style={{ display: 'inline-flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}>
-                  <input
-                    type="checkbox"
-                    checked={permitePoli}
-                    onChange={(e) => setPermitePoli(e.target.checked)}
-                  />
+                  <input type="checkbox" checked={permitePoli} onChange={(e) => setPermitePoli(e.target.checked)} />
                   <span>Permitir em caçambas poliguindaste</span>
                 </label>
               </>
@@ -739,7 +746,12 @@ export default function CadastrosPage() {
       ) : null}
 
       {alvoExclusao ? (
-        <Janela rotulo="Confirmar exclusão" larguraMaxima="440px" fecharAoClicarFora aoFechar={() => setAlvoExclusao(null)}>
+        <Janela
+          rotulo="Confirmar exclusão"
+          larguraMaxima="440px"
+          fecharAoClicarFora
+          aoFechar={() => setAlvoExclusao(null)}
+        >
           <h2 style={{ margin: 0, fontSize: '1.2rem' }}>Confirmar exclusão</h2>
           <p style={{ margin: 0, color: 'var(--text-muted)' }}>
             Deseja excluir <strong>{alvoExclusao.nome}</strong>? Se houver caçambas ou movimentações vinculadas, o

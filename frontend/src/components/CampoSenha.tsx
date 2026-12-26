@@ -2,7 +2,10 @@
 
 import { useState } from 'react';
 
-export function CampoSenha({ rotulo, ...campo }: { rotulo: string; id: string } & React.InputHTMLAttributes<HTMLInputElement>) {
+export function CampoSenha({
+  rotulo,
+  ...campo
+}: { rotulo: string; id: string } & React.InputHTMLAttributes<HTMLInputElement>) {
   const [visivel, setVisivel] = useState(false);
   return (
     <div className="field">

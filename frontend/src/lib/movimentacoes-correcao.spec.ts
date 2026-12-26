@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { cacambaServeParaAba, dataHoraDoCampo, dataHoraParaCampo, prepararFormularioParaCorrecao } from './movimentacoes-correcao';
+import {
+  cacambaServeParaAba,
+  dataHoraDoCampo,
+  dataHoraParaCampo,
+  prepararFormularioParaCorrecao,
+} from './movimentacoes-correcao';
 import type { Cacamba, Movimentacao } from './tipos';
 
 function criarMovBase(tipoOperacao: string): Movimentacao {

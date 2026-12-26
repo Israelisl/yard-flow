@@ -51,8 +51,7 @@ const ETAPAS_FLUXO: readonly EtapaFluxo[] = [
     codigo: '03',
     titulo: `Estoque em ${VOCABULARIO.unidadeExternaMin}`,
     resumo: 'Posição consolidada por empresa e por material',
-    detalhe:
-      `Visualize em segundos quantas caçambas estão em cada ${VOCABULARIO.unidadeExternaMin}, quais números estão em enchimento e o material alocado em cada uma.`,
+    detalhe: `Visualize em segundos quantas caçambas estão em cada ${VOCABULARIO.unidadeExternaMin}, quais números estão em enchimento e o material alocado em cada uma.`,
     registros: [
       `Quantidade ativa por ${VOCABULARIO.unidadeExternaMin} e por material em enchimento`,
       'Tempo de permanência fora do pátio e movimentações internas vinculadas',
@@ -124,7 +123,10 @@ export default async function HomePage() {
               >
                 <YardFlowLogoHorizontal height={52} style={{ width: 'auto', display: 'block' }} />
               </Link>
-              <span className="mono" style={{ fontSize: '0.75rem', color: 'rgba(244,242,236,0.75)', letterSpacing: '0.06em' }}>
+              <span
+                className="mono"
+                style={{ fontSize: '0.75rem', color: 'rgba(244,242,236,0.75)', letterSpacing: '0.06em' }}
+              >
                 GESTÃO DE PÁTIO
               </span>
             </div>

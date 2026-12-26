@@ -5,7 +5,11 @@ import type { AvisoApi } from '@/lib/tipos';
 
 export function SkeletonPainelQuadro() {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }} aria-busy="true" aria-label="Carregando painel">
+    <div
+      style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}
+      aria-busy="true"
+      aria-label="Carregando painel"
+    >
       <div className="painel-quadro">
         <div className="painel-total-col">
           <div className="skeleton" style={{ width: '50%', height: '14px', marginBottom: '12px' }} />
@@ -96,7 +100,9 @@ export function SistemaIndisponivel() {
       <section className="card" role="alert">
         <span className="badge badge-danger">Sem conexão com o sistema</span>
         <h1 style={{ marginTop: '12px' }}>Sistema temporariamente indisponível</h1>
-        <p style={{ color: 'var(--text-muted)' }}>Você continua conectado. Aguarde alguns instantes e tente novamente.</p>
+        <p style={{ color: 'var(--text-muted)' }}>
+          Você continua conectado. Aguarde alguns instantes e tente novamente.
+        </p>
         {/* href vazio recarrega o endereço atual, mesmo sem JavaScript */}
         <a href="" className="btn-primary">
           Tentar novamente
@@ -123,7 +129,11 @@ export function AlertaOperacao({
   }, [mensagem]);
 
   return (
-    <div ref={ref} className={tipo === 'ok' ? 'alert alert-ok' : 'alert alert-danger'} role={tipo === 'ok' ? 'status' : 'alert'}>
+    <div
+      ref={ref}
+      className={tipo === 'ok' ? 'alert alert-ok' : 'alert alert-danger'}
+      role={tipo === 'ok' ? 'status' : 'alert'}
+    >
       <p style={{ margin: 0, fontWeight: 600 }}>{mensagem}</p>
       {avisos && avisos.length > 0 ? (
         <ul style={{ margin: '8px 0 0', paddingLeft: '20px' }}>

@@ -42,7 +42,9 @@ describe('CSP com nonce', () => {
     vi.stubEnv('NODE_ENV', 'production');
     const csps = [1, 2].map(() => {
       const res = proxy(
-        new NextRequest('http://localhost/login', { headers: { 'content-security-policy': "script-src 'nonce-forjado'" } }),
+        new NextRequest('http://localhost/login', {
+          headers: { 'content-security-policy': "script-src 'nonce-forjado'" },
+        }),
       );
       const csp = res.headers.get('content-security-policy');
       expect(res.headers.get('x-middleware-request-content-security-policy')).toBe(csp);

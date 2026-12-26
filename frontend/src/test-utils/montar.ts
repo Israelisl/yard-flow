@@ -117,7 +117,13 @@ export function montar<P>(componente: (props: P) => unknown, props = {} as P) {
     marcar: (el: Elemento, checked: boolean) => acionar(el, 'onChange', { target: { checked } }),
     clicar: (texto: string) =>
       acionar(
-        achar((el) => typeof el.props.onClick === 'function' && html(el).replace(/<[^>]+>/g, '').trim() === texto),
+        achar(
+          (el) =>
+            typeof el.props.onClick === 'function' &&
+            html(el)
+              .replace(/<[^>]+>/g, '')
+              .trim() === texto,
+        ),
         'onClick',
       ),
     /** Envia o formulário que contém o campo com este id. */

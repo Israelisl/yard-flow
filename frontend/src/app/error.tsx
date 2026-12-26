@@ -6,9 +6,7 @@ export default function GlobalError({ reset }: { error: Error; reset: () => void
       <section className="card" role="alert">
         <span className="badge badge-danger">Erro inesperado</span>
         <h1 style={{ marginTop: '12px' }}>Algo deu errado ao carregar esta tela</h1>
-        <p style={{ color: 'var(--text-muted)' }}>
-          Confira se a última ação foi registrada antes de repetir.
-        </p>
+        <p style={{ color: 'var(--text-muted)' }}>Confira se a última ação foi registrada antes de repetir.</p>
         <button type="button" className="btn-primary" onClick={reset}>
           Tentar novamente
         </button>

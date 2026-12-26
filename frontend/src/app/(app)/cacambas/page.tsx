@@ -7,7 +7,13 @@ import { AlertaOperacao, EstadoErro, EstadoVazio, SkeletonTabela } from '@/compo
 import { BotaoExportar } from '@/components/BotaoExportar';
 import { Janela } from '@/components/Janela';
 import { MenuAcoesLinha } from '@/components/MenuAcoesLinha';
-import { chamarProxyCliente, formatarKgPtBr, lerNumeroPtBr, rotuloPerfilUso, rotuloTipoRecipiente } from '@/lib/erros-api';
+import {
+  chamarProxyCliente,
+  formatarKgPtBr,
+  lerNumeroPtBr,
+  rotuloPerfilUso,
+  rotuloTipoRecipiente,
+} from '@/lib/erros-api';
 import { idDaUrl, montarQueryCacambas, situacaoInicial } from '@/lib/filtro-cacambas';
 import { podeExportar, type Cacamba, type ItemResumo, type Usuario } from '@/lib/tipos';
 import { VOCABULARIO } from '@/lib/vocabulario';
@@ -266,7 +272,15 @@ function CacambasConteudo() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: '12px',
+        }}
+      >
         <div>
           <h1 className="page-title">Caçambas</h1>
           <p style={{ margin: '4px 0 0', color: 'var(--text-muted)' }}>
@@ -335,11 +349,7 @@ function CacambasConteudo() {
 
           <div className="field">
             <label htmlFor="filtro-material">Material</label>
-            <select
-              id="filtro-material"
-              value={materialFiltrado}
-              onChange={(e) => setMaterialFiltrado(e.target.value)}
-            >
+            <select id="filtro-material" value={materialFiltrado} onChange={(e) => setMaterialFiltrado(e.target.value)}>
               <option value="">Todos</option>
               {comEscolhido(materiais, materialFiltrado).map((m) => (
                 <option key={m.id} value={m.id}>
@@ -414,7 +424,9 @@ function CacambasConteudo() {
                       </div>
                     </td>
                     <td>
-                      {c.subcontratada ? `${VOCABULARIO.unidadeExterna}: ${c.subcontratada.nome}` : (c.local?.nome ?? '-')}
+                      {c.subcontratada
+                        ? `${VOCABULARIO.unidadeExterna}: ${c.subcontratada.nome}`
+                        : (c.local?.nome ?? '-')}
                     </td>
                     <td>{c.materialAtual?.nome ?? '-'}</td>
                     <td className="mono">{formatarKgPtBr(c.taraPadraoKg)}</td>
@@ -599,7 +611,12 @@ function CacambasConteudo() {
       ) : null}
 
       {alvoExclusao ? (
-        <Janela rotulo="Confirmar exclusão de caçamba" larguraMaxima="440px" fecharAoClicarFora aoFechar={() => setAlvoExclusao(null)}>
+        <Janela
+          rotulo="Confirmar exclusão de caçamba"
+          larguraMaxima="440px"
+          fecharAoClicarFora
+          aoFechar={() => setAlvoExclusao(null)}
+        >
           <h2 style={{ margin: 0, fontSize: '1.2rem' }}>Confirmar exclusão</h2>
           <p style={{ margin: 0, color: 'var(--text-muted)' }}>
             Deseja excluir a caçamba <strong>{alvoExclusao.numero}</strong>? Se houver movimentações ou programações

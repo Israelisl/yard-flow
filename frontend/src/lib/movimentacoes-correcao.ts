@@ -1,12 +1,7 @@
 import type { Cacamba, Movimentacao } from './tipos';
 
 export type AbaMovimentacao =
-  | 'SAIDA_VAZIA'
-  | 'RETORNO_CHEIA'
-  | 'CORRECAO_NF'
-  | 'VENDA_COLETA'
-  | 'RETORNO_COMPRADORA'
-  | 'MOVIMENTACAO_INTERNA';
+  'SAIDA_VAZIA' | 'RETORNO_CHEIA' | 'CORRECAO_NF' | 'VENDA_COLETA' | 'RETORNO_COMPRADORA' | 'MOVIMENTACAO_INTERNA';
 
 /** Só organiza a lista (a situação pode ter mudado desde que a tela abriu): quem recusa é a API. */
 export function cacambaServeParaAba(aba: AbaMovimentacao, c: Cacamba): boolean {

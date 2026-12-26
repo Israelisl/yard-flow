@@ -89,8 +89,8 @@ export function CadastroAutenticador({
     <form onSubmit={confirmar} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
       <Titulo style={estiloTitulo}>{titulo}</Titulo>
       <p style={estiloTexto}>
-        Adicione a chave no aplicativo autenticador (Google Authenticator, 1Password, Authy ou similar) e digite o código
-        que ele mostrar.
+        Adicione a chave no aplicativo autenticador (Google Authenticator, 1Password, Authy ou similar) e digite o
+        código que ele mostrar.
       </p>
       <div className="field">
         <label htmlFor="chaveMfa">Chave manual (Base32)</label>

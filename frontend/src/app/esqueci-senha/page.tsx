@@ -63,8 +63,8 @@ export default function EsqueciSenhaPage() {
               {enviado}
             </div>
             <p style={{ margin: 0, color: 'var(--text-muted)' }}>
-              Fale com o administrador da sua empresa: é ele quem entrega a senha temporária. Se você é o administrador, o
-              suporte entra em contato para confirmar sua identidade.
+              Fale com o administrador da sua empresa: é ele quem entrega a senha temporária. Se você é o administrador,
+              o suporte entra em contato para confirmar sua identidade.
             </p>
           </>
         ) : (

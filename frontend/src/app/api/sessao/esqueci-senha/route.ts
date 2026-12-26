@@ -12,7 +12,10 @@ import { extrairMensagemErro } from '@/lib/erros-api';
 export async function POST(req: NextRequest) {
   const csrf = validarCsrfMutacao(req);
   if (!csrf.ok) {
-    return NextResponse.json({ message: 'Origem da requisição não permitida.' }, { status: 403, headers: CABECALHOS_PRIVADOS });
+    return NextResponse.json(
+      { message: 'Origem da requisição não permitida.' },
+      { status: 403, headers: CABECALHOS_PRIVADOS },
+    );
   }
 
   const lido = await lerCorpoJson(req);
@@ -32,7 +35,9 @@ export async function POST(req: NextRequest) {
   });
   if (!res.ok) {
     const message =
-      res.status === 429 ? 'Muitos pedidos deste endereço. Aguarde 1 minuto e tente de novo.' : extrairMensagemErro(res.erro);
+      res.status === 429
+        ? 'Muitos pedidos deste endereço. Aguarde 1 minuto e tente de novo.'
+        : extrairMensagemErro(res.erro);
     return NextResponse.json({ message }, { status: res.status, headers: CABECALHOS_PRIVADOS });
   }
   return NextResponse.json({ message: res.dados.message }, { status: 200, headers: CABECALHOS_PRIVADOS });

@@ -4,7 +4,10 @@ import { detalhesDaMudanca, rotuloAcao, rotuloAlvo } from './auditoria';
 describe('auditoria', () => {
   it('mostra antes e depois só no que mudou', () => {
     expect(
-      detalhesDaMudanca({ ativo: true, perfil: 'LOGISTICA', local: null }, { ativo: false, perfil: 'LOGISTICA', nf: '12' }),
+      detalhesDaMudanca(
+        { ativo: true, perfil: 'LOGISTICA', local: null },
+        { ativo: false, perfil: 'LOGISTICA', nf: '12' },
+      ),
     ).toEqual([
       { campo: 'ativo', valor: 'sim → não' },
       { campo: 'perfil', valor: 'LOGISTICA' },
