@@ -40,7 +40,7 @@ O Jest 30 com `ts-jest` não carrega os pacotes ESM do NestJS 12 nessa configura
 
 ## Movimentações imutáveis
 
-Movimentações não são editadas nem apagadas. Um erro é corrigido por estorno, preservando o histórico. Cada movimentação grava a tara usada, de modo que alterar a tara cadastrada depois não muda registros antigos.
+Movimentações não são editadas nem apagadas. Um erro é corrigido por estorno, preservando o histórico. A única exceção é o número da NF da venda (veja abaixo). Cada movimentação grava a tara usada, de modo que alterar a tara cadastrada depois não muda registros antigos.
 
 ## Dados reais fora do repositório
 
@@ -104,7 +104,7 @@ O material que a caçamba já leva não é conferido de novo, pela mesma razão 
 
 ## NF da venda pendente, preenchida por operação própria
 
-O número da NF da venda é opcional, porque a nota da compradora nem sempre existe no dia da coleta, e exigir o número deixaria a caçamba carregada parada no pátio. Sem o número, a venda é registrada com o aviso `NF_PENDENTE`. Como as movimentações não são editadas, o número será informado depois por uma operação própria, e não alterando a venda. A NF da venda guarda só o número: o peso é o da pesagem feita na coleta, então não há peso da NF nem divergência.
+O número da NF da venda é opcional, porque a nota da compradora nem sempre existe no dia da coleta, e exigir o número deixaria a caçamba carregada parada no pátio. Sem o número, a venda é registrada com o aviso `NF_PENDENTE`. O número é informado depois por uma operação própria, que aceita só a NF pendente. Se foi digitado errado, outra operação o corrige com justificativa: o estorno só desfaz a última movimentação da caçamba e não serviria depois que ela voltou. O número antigo fica na auditoria. A NF da venda guarda só o número: o peso é o da pesagem feita na coleta, então não há peso da NF nem divergência.
 
 ## Troca de fixas registrada na chegada da vazia
 

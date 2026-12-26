@@ -294,6 +294,14 @@ Dados malformados (campo ausente, tipo errado, mais de 2 casas decimais, peso fo
 - Preenche `numeroNf` e grava quem preencheu (`nfPreenchidaPorId`) e quando (`nfPreenchidaEm`), sem alterar peso, material, compradora, `usuarioId` original nem o estado atual da caçamba.
 - Executa sob trava `for('update')` na movimentação para impedir preenchimento duplo concorrente (`409` na segunda tentativa).
 
+### Correção da NF da venda
+
+**Em vigor.** `PATCH /api/movimentacoes/:id/nf-venda/correcao`, com `numeroNf` e `justificativa` (5 a 1000 caracteres). Perfis permitidos: `ADMIN` e `CONTROLE`.
+
+- Vale para a `VENDA_COLETA` não estornada que já tem NF, inclusive depois que a caçamba voltou. NF ainda pendente devolve `409` `NF_VENDA_PENDENTE`; número igual ao atual, `422` `CORRECAO_SEM_ALTERACAO`.
+- Muda só o número, quem o informou e quando. Peso, material, compradora e caçamba não mudam.
+- O número anterior, o novo e a justificativa ficam na auditoria (`NF_VENDA_CORRIGIDA`). Executa sob a mesma trava do preenchimento.
+
 ### Retorno da compradora
 
 **Em vigor.** `POST /api/movimentacoes/retorno-compradora`.

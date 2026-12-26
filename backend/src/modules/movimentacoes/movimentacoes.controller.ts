@@ -32,7 +32,7 @@ import {
   SaidaVaziaResponseDto,
   VendaColetaResponseDto,
 } from './dto/movimentacao-response.dto';
-import { MovimentacaoIdParamDto, PreencherNfVendaDto } from './dto/preencher-nf-venda.dto';
+import { CorrigirNfVendaDto, MovimentacaoIdParamDto, PreencherNfVendaDto } from './dto/preencher-nf-venda.dto';
 import { RetornoCheiaDto } from './dto/retorno-cheia.dto';
 import { RetornoCompradoraDto } from './dto/retorno-compradora.dto';
 import { SaidaVaziaDto } from './dto/saida-vazia.dto';
@@ -272,6 +272,31 @@ export class MovimentacoesController {
     @CurrentUser() usuario: UsuarioAutenticado,
   ) {
     return this.service.preencherNfVenda(id, dto, usuario.id);
+  }
+
+  @Patch(':id/nf-venda/correcao')
+  @Perfis('ADMIN', 'CONTROLE')
+  @ApiOperation({
+    summary: 'Corrige o número da NF já informado em uma VENDA_COLETA',
+    description:
+      'Vale também depois que a caçamba voltou. Muda só o número, quem o informou e quando; o número anterior e a ' +
+      'justificativa ficam na auditoria. Os erros trazem o campo `codigo` (ex.: NF_VENDA_PENDENTE).',
+  })
+  @ApiOkResponse({ type: PreencherNfVendaResponseDto })
+  @ApiBadRequestResponse({ description: 'UUID, numeroNf ou justificativa inválidos, ou campo desconhecido' })
+  @ApiNotFoundResponse({ description: 'Movimentação não encontrada (MOVIMENTACAO_NAO_ENCONTRADA)' })
+  @ApiConflictResponse({
+    description:
+      'A movimentação não é uma venda/coleta (MOVIMENTACAO_NAO_E_VENDA), foi estornada ' +
+      '(MOVIMENTACAO_JA_ESTORNADA) ou ainda não tem NF (NF_VENDA_PENDENTE)',
+  })
+  @ApiUnprocessableEntityResponse({ description: 'O número é igual ao atual (CORRECAO_SEM_ALTERACAO)' })
+  corrigirNfVenda(
+    @Param() { id }: MovimentacaoIdParamDto,
+    @Body() dto: CorrigirNfVendaDto,
+    @CurrentUser() usuario: UsuarioAutenticado,
+  ) {
+    return this.service.corrigirNfVenda(id, dto, usuario.id);
   }
 
   @Post(':id/estorno')

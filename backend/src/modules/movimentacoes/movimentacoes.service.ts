@@ -45,7 +45,7 @@ import {
   ListarMovimentacoesQuery,
 } from './dto/listar-movimentacoes.query';
 import { MovimentacaoInternaDto } from './dto/movimentacao-interna.dto';
-import { PreencherNfVendaDto } from './dto/preencher-nf-venda.dto';
+import { CorrigirNfVendaDto, PreencherNfVendaDto } from './dto/preencher-nf-venda.dto';
 import { RetornoCheiaDto } from './dto/retorno-cheia.dto';
 import { RetornoCompradoraDto } from './dto/retorno-compradora.dto';
 import { SaidaVaziaDto } from './dto/saida-vazia.dto';
@@ -61,7 +61,7 @@ import {
   type FixaNaBaia,
 } from './regras/retorno-compradora.regras';
 import { validarSaidaVazia } from './regras/saida-vazia.regras';
-import { estado } from './regras/tipos';
+import { estado, regra } from './regras/tipos';
 import { avaliarVendaColeta } from './regras/venda-coleta.regras';
 
 interface Gravada {
@@ -718,7 +718,23 @@ export class MovimentacoesService {
     return { movimentacao, cacamba };
   }
 
-  async preencherNfVenda(movimentacaoId: string, dto: PreencherNfVendaDto, usuarioId: number, agora = new Date()) {
+  preencherNfVenda(movimentacaoId: string, dto: PreencherNfVendaDto, usuarioId: number, agora = new Date()) {
+    return this.gravarNfVenda(movimentacaoId, dto.numeroNf, null, usuarioId, agora);
+  }
+
+  corrigirNfVenda(movimentacaoId: string, dto: CorrigirNfVendaDto, usuarioId: number, agora = new Date()) {
+    return this.gravarNfVenda(movimentacaoId, dto.numeroNf, dto.justificativa, usuarioId, agora);
+  }
+
+  /** Com justificativa, corrige a NF já informada; sem ela, só preenche a que está pendente. */
+  private async gravarNfVenda(
+    movimentacaoId: string,
+    numeroNf: string,
+    justificativa: string | null,
+    usuarioId: number,
+    agora: Date,
+  ) {
+    const corrigindo = justificativa !== null;
     const movimentacao = await this.tenantDb.emTransacao(async (tx) => {
       const [mov] = await tx.select().from(movimentacoes).where(eq(movimentacoes.id, movimentacaoId)).for('update');
       if (!mov) {
@@ -734,16 +750,24 @@ export class MovimentacoesService {
           estado('MOVIMENTACAO_JA_ESTORNADA', `A movimentação ${movimentacaoId} foi estornada e não recebe NF.`),
         );
       }
-      if (mov.numeroNf !== null) {
+      if (!corrigindo && mov.numeroNf !== null) {
         throw excecaoDaViolacao(
           estado('NF_VENDA_JA_PREENCHIDA', `A movimentação ${movimentacaoId} já possui NF da venda preenchida.`),
         );
+      }
+      if (corrigindo && mov.numeroNf === null) {
+        throw excecaoDaViolacao(
+          estado('NF_VENDA_PENDENTE', 'Esta venda ainda não tem NF: preencha o número em vez de corrigir.'),
+        );
+      }
+      if (mov.numeroNf === numeroNf) {
+        throw excecaoDaViolacao(regra('CORRECAO_SEM_ALTERACAO', `A NF desta venda já é ${numeroNf}.`));
       }
 
       await tx
         .update(movimentacoes)
         .set({
-          numeroNf: dto.numeroNf,
+          numeroNf,
           nfPreenchidaPorId: usuarioId,
           nfPreenchidaEm: agora,
         })
@@ -754,16 +778,17 @@ export class MovimentacoesService {
           tenantId: mov.tenantId,
           autorUsuarioId: usuarioId,
           autorTipo: 'USUARIO',
-          acao: 'NF_VENDA_PREENCHIDA',
+          acao: corrigindo ? 'NF_VENDA_CORRIGIDA' : 'NF_VENDA_PREENCHIDA',
           alvoTipo: 'movimentacoes',
           alvoId: mov.id,
-          estadoAnterior: { numeroNf: null },
-          estadoNovo: { numeroNf: dto.numeroNf },
+          estadoAnterior: { numeroNf: mov.numeroNf },
+          estadoNovo: { numeroNf },
+          motivo: justificativa,
         },
         tx,
       );
-      const [preenchida] = await this.consulta(tx).where(eq(movimentacoes.id, mov.id));
-      return preenchida;
+      const [atualizada] = await this.consulta(tx).where(eq(movimentacoes.id, mov.id));
+      return atualizada;
     });
 
     this.sheetsMirror?.espelharAsync(movimentacao);

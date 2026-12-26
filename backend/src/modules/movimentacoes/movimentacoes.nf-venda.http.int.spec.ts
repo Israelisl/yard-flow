@@ -53,8 +53,8 @@ describe('API de movimentações — preenchimento da NF da venda (HTTP, banco d
     return ((await r.json()) as { movimentacao: { id: string } }).movimentacao.id;
   };
 
-  const patchNf = async (id: string, corpo: unknown, token?: string) => {
-    const resposta = await fetch(`${base}/api/movimentacoes/${id}/nf-venda`, {
+  const patchNf = async (id: string, corpo: unknown, token?: string, sufixo = '') => {
+    const resposta = await fetch(`${base}/api/movimentacoes/${id}/nf-venda${sufixo}`, {
       method: 'PATCH',
       headers: {
         'content-type': 'application/json',
@@ -105,6 +105,49 @@ describe('API de movimentações — preenchimento da NF da venda (HTTP, banco d
     const rRepetida = await patchNf(vendaId, { numeroNf: '99999' }, tokenAdmin);
     expect(rRepetida.status).toBe(409);
     expect(rRepetida.corpo.codigo).toBe('NF_VENDA_JA_PREENCHIDA');
+  });
+
+  it('correção: 401 sem token, 403 para LOGISTICA e AUDITOR, 200 para CONTROLE e ADMIN', async () => {
+    const senha = 'senha-perfil-teste-123';
+    const senhaHash = await hashSenha(senha);
+    const perfis = ['LOGISTICA', 'AUDITOR', 'CONTROLE'] as const;
+    await banco.db.insert(usuarios).values(
+      perfis.map((perfil) => ({
+        tenantId: c.empresa.id,
+        nome: perfil,
+        email: `${perfil.toLowerCase()}@teste.local`,
+        senhaHash,
+        perfil,
+      })),
+    );
+    const vendaId = await criarVendaSemNf();
+    await patchNf(vendaId, { numeroNf: '100' }, tokenAdmin);
+    const corrigir = (numeroNf: string, token?: string) =>
+      patchNf(vendaId, { numeroNf, justificativa: 'Número digitado errado' }, token, '/correcao');
+
+    expect((await corrigir('200')).status).toBe(401);
+    expect((await corrigir('200', await login('logistica@teste.local', senha))).status).toBe(403);
+    expect((await corrigir('200', await login('auditor@teste.local', senha))).status).toBe(403);
+    const r = await corrigir('200', await login('controle@teste.local', senha));
+    expect(r.status).toBe(200);
+    expect(r.corpo.movimentacao).toMatchObject({ numeroNf: '200', nfPreenchidaPor: { nome: 'CONTROLE' } });
+    expect((await corrigir('300', tokenAdmin)).status).toBe(200);
+  });
+
+  it('correção: 400 sem justificativa, com ela curta ou com campo extra; 404 para venda inexistente', async () => {
+    const vendaId = await criarVendaSemNf();
+    await patchNf(vendaId, { numeroNf: '100' }, tokenAdmin);
+    const valido = { numeroNf: '200', justificativa: 'Número digitado errado' };
+    for (const corpo of [
+      { numeroNf: '200' },
+      { ...valido, justificativa: '  abc  ' },
+      { ...valido, numeroNf: '<b>1</b>' },
+      { ...valido, pesoBrutoKg: 1 },
+    ]) {
+      expect((await patchNf(vendaId, corpo, tokenAdmin, '/correcao')).status).toBe(400);
+    }
+    const r404 = await patchNf('00000000-0000-4000-8000-000000000000', valido, tokenAdmin, '/correcao');
+    expect(r404.status).toBe(404);
   });
 
   it('recusa UUID inválido, numeroNf inválido ou campo extra (400)', async () => {
