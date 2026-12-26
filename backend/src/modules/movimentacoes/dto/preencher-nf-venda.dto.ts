@@ -21,3 +21,16 @@ export class PreencherNfVendaDto {
   @Matches(/^[\p{L}\p{N}./\-\s]+$/u, { message: 'numeroNf contém caracteres inválidos' })
   numeroNf: string;
 }
+
+export class CorrigirNfVendaDto extends PreencherNfVendaDto {
+  @ApiProperty({
+    example: 'Número digitado errado',
+    minLength: 5,
+    maxLength: 1000,
+    description: 'Motivo da correção (trilha de auditoria)',
+  })
+  @Transform(aparar)
+  @IsString({ message: 'justificativa deve ser um texto' })
+  @Length(5, 1000, { message: 'justificativa deve ter de 5 a 1000 caracteres' })
+  justificativa: string;
+}

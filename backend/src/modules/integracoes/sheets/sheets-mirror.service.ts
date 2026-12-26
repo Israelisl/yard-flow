@@ -7,7 +7,7 @@ export const SHEETS_MIRROR_OPCOES = Symbol('SHEETS_MIRROR_OPCOES');
 
 export interface EventoMovimentacaoSheets {
   id: string;
-  /** NF preenchida depois da venda: é outro aviso sobre a mesma movimentação, não uma repetição. */
+  /** NF preenchida ou corrigida depois da venda: é outro aviso sobre a mesma movimentação, não uma repetição. */
   nfPreenchidaEm?: Date | string | null;
   tipoOperacao: string;
   dataHora: Date | string;
@@ -73,7 +73,7 @@ export class SheetsMirrorService {
     // a planilha da env é de uma empresa só: evento de outra nunca pode ir para ela
     if (obterTenantAtual() !== this.config.get<string>('GOOGLE_ESPELHO_EMPRESA_ID')) return 'IGNORADO';
 
-    const chave = evento.nfPreenchidaEm ? `${evento.id}:nf` : evento.id;
+    const chave = evento.nfPreenchidaEm ? `${evento.id}:nf:${new Date(evento.nfPreenchidaEm).getTime()}` : evento.id;
     if (this.enviados.has(chave)) return 'DUPLICADO';
     if (agora < this.circuitoAbertoAte) return 'CIRCUITO_ABERTO';
 

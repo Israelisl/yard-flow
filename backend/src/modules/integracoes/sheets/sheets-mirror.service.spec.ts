@@ -68,7 +68,9 @@ describe('SheetsMirrorService', () => {
     const comNf = { ...ev, numeroNf: '123', nfPreenchidaEm: new Date() };
     expect(await naEmpresa(() => service.espelhar(comNf))).toBe('ENVIADO');
     expect(await naEmpresa(() => service.espelhar(comNf))).toBe('DUPLICADO');
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const nfCorrigida = { ...comNf, numeroNf: '321', nfPreenchidaEm: new Date(comNf.nfPreenchidaEm.getTime() + 1) };
+    expect(await naEmpresa(() => service.espelhar(nfCorrigida))).toBe('ENVIADO');
+    expect(fetchMock).toHaveBeenCalledTimes(3);
 
     const [urlChamada, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(urlChamada).toBe(URL_VALIDA);

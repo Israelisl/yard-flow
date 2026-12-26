@@ -46,6 +46,7 @@ Exceto `login` e `health`, todas exigem o cabeçalho `Authorization: Bearer <acc
 | `POST /api/movimentacoes/correcao-nf` | Corrige a NF da subcontratada de uma caçamba bloqueada; libera a caçamba se a divergência voltar para dentro da tolerância |
 | `POST /api/movimentacoes/venda-coleta` | Registra a venda e a coleta de uma caçamba pela compradora, com pesagem; a caçamba sai de operação e a NF da venda pode ficar pendente |
 | `PATCH /api/movimentacoes/:id/nf-venda` | Preenche o número da NF da venda em uma `VENDA_COLETA` criada com NF pendente (`ADMIN`, `CONTROLE` e `LOGISTICA`) |
+| `PATCH /api/movimentacoes/:id/nf-venda/correcao` | Corrige o número da NF da venda já informado, com justificativa, mesmo depois que a caçamba voltou (`ADMIN` e `CONTROLE`) |
 | `POST /api/movimentacoes/retorno-compradora` | Registra a volta vazia de uma caçamba coletada (para área de vazias ou troca de fixa em baia) |
 | `POST /api/movimentacoes/interna` | Transfere uma caçamba no pátio de um local para outro compatível com sua situação |
 | `POST /api/movimentacoes/:id/estorno` | Desfaz a última movimentação válida de uma caçamba (ou par de troca de fixas) sem apagar o histórico (`ADMIN` e `CONTROLE`) |

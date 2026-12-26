@@ -110,6 +110,57 @@ describe('corrigir lançamento', () => {
   });
 });
 
+describe('corrigir NF de venda', () => {
+  const venda = {
+    id: 'mov-1',
+    tipoOperacao: 'VENDA_COLETA',
+    dataHora: '2026-12-21T12:00:00.000Z',
+    cacamba: { id: 10, numero: 'R010' },
+    numeroNf: '100',
+    estornada: false,
+  };
+  const abrirCom = async (mudancas: object = {}, perfil = 'ADMIN') => {
+    const aberto = await abrir({
+      'GET /api/sessao/me': { usuario: { id: 1, nome: 'Pessoa Demo', perfil } },
+      'GET /movimentacoes': [{ ...venda, ...mudancas }],
+      'PATCH /movimentacoes/mov-1/nf-venda/correcao': { movimentacao: { ...venda, numeroNf: '200' } },
+    });
+    const menu = aberto.tela.elementos().find((el) => el.props.ariaLabel === 'Ações da movimentação R010');
+    const itens = (menu?.props.itens ?? []) as { label: string; onClick: () => void }[];
+    return { ...aberto, itens, rotulos: itens.map((i) => i.label) };
+  };
+
+  it('começa com o número atual e só envia com justificativa', async () => {
+    const { tela, envios, itens } = await abrirCom();
+    itens.find((i) => i.label === 'Corrigir NF')?.onClick();
+    await tela.assentar();
+    const campo = (rotulo: string) => tela.achar((el) => el.props['aria-label'] === rotulo);
+    const digitar = async (rotulo: string, value: string) => {
+      (campo(rotulo).props.onChange as (e: unknown) => void)({ target: { value } });
+      await tela.assentar();
+    };
+    expect(campo('Número da NF da venda').props.value).toBe('100');
+
+    await digitar('Número da NF da venda', ' 200 ');
+    await tela.clicar('Salvar NF');
+    expect(envios).toEqual([]);
+    expect(tela.html()).toContain('justificativa com pelo menos 5 caracteres');
+
+    await digitar('Justificativa para corrigir a NF', 'Número digitado errado');
+    await tela.clicar('Salvar NF');
+    expect(envios.at(-1)?.corpo).toEqual({ numeroNf: '200', justificativa: 'Número digitado errado' });
+    expect(tela.html()).toContain('NF corrigida para 200');
+  });
+
+  it('só aparece em venda com NF, não estornada, para quem pode', async () => {
+    expect((await abrirCom({}, 'CONTROLE')).rotulos).toContain('Corrigir NF');
+    expect((await abrirCom({}, 'LOGISTICA')).rotulos).not.toContain('Corrigir NF');
+    expect((await abrirCom({ numeroNf: null })).rotulos).not.toContain('Corrigir NF');
+    expect((await abrirCom({ estornada: true })).rotulos).not.toContain('Corrigir NF');
+    expect((await abrirCom({ tipoOperacao: 'RETORNO_CHEIA' })).rotulos).not.toContain('Corrigir NF');
+  });
+});
+
 describe('fixa substituída no retorno da compradora', () => {
   async function comFixaEscolhida() {
     const { tela, envios } = await abrir({

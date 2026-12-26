@@ -49,9 +49,11 @@ describe('proteção contra XSS e controle de permissões na UI', () => {
     expect(podeExecutar('LOGISTICA', 'MOVIMENTACAO_INTERNA')).toBe(true);
     expect(podeExecutar('LOGISTICA', 'PREENCHER_NF_VENDA')).toBe(true);
     expect(podeExecutar('LOGISTICA', 'CORRECAO_NF')).toBe(false);
+    expect(podeExecutar('LOGISTICA', 'CORRIGIR_NF_VENDA')).toBe(false);
     expect(podeExecutar('LOGISTICA', 'ESTORNO')).toBe(false);
 
     expect(podeExecutar('CONTROLE', 'CORRECAO_NF')).toBe(true);
+    expect(podeExecutar('CONTROLE', 'CORRIGIR_NF_VENDA')).toBe(true);
     expect(podeExecutar('CONTROLE', 'VENDA_COLETA')).toBe(true);
     expect(podeExecutar('CONTROLE', 'ESTORNO')).toBe(true);
 

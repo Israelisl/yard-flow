@@ -32,6 +32,7 @@ const ROTULOS_ACAO: Record<string, string> = {
   MFA_RESETADO: 'Autenticador resetado',
   MFA_VERIFICADO: 'Código do autenticador conferido',
   MOVIMENTACAO_INTERNA: 'Movimentação interna',
+  NF_VENDA_CORRIGIDA: 'NF de venda corrigida',
   NF_VENDA_PREENCHIDA: 'NF de venda preenchida',
   PROGRAMACAO_CANCELADA: 'Programação cancelada',
   PROGRAMACAO_CRIADA: 'Programação criada',

@@ -1,7 +1,7 @@
-import { ConflictException, HttpException, NotFoundException } from '@nestjs/common';
+import { ConflictException, HttpException, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { cacambas, usuarios } from '../../db/schema';
+import { auditoria, cacambas, movimentacoes, usuarios } from '../../db/schema';
 import { hashSenha } from '../auth/senha';
 import { abrirBancoDeTeste } from '../../test-utils/banco-teste';
 import { Cenario, criarCenario } from '../../test-utils/cenario';
@@ -164,5 +164,75 @@ describe('MovimentacoesService — preenchimento da NF da venda (banco de testes
     expect(falhas).toHaveLength(1);
     expect(falhas[0].reason).toBeInstanceOf(ConflictException);
     expect((falhas[0].reason as HttpException).getResponse()).toMatchObject({ codigo: 'NF_VENDA_JA_PREENCHIDA' });
+  });
+
+  describe('correção da NF já informada', () => {
+    const correcao = { numeroNf: 'NF-200', justificativa: 'Número digitado errado' };
+    const linha = async (id: string) =>
+      (await banco.db.select().from(movimentacoes).where(eq(movimentacoes.id, id)))[0];
+
+    it('depois que a caçamba voltou, muda só a NF e guarda o número antigo e o motivo na auditoria', async () => {
+      const venda = await criarVendaSemNf();
+      await service.preencherNfVenda(venda.id, { numeroNf: 'NF-100' }, c.usuario.id);
+      await service.registrarRetornoCompradora({ cacambaId: c.cacambas.cheia.id }, c.usuario.id);
+      const antes = await linha(venda.id);
+      const cacambasAntes = await banco.db.select().from(cacambas).orderBy(cacambas.id);
+      const momento = new Date('2026-11-06T10:00:00.000Z');
+
+      const { movimentacao } = await service.corrigirNfVenda(venda.id, correcao, c.usuario.id, momento);
+
+      expect(movimentacao.numeroNf).toBe('NF-200');
+      expect(await linha(venda.id)).toEqual({
+        ...antes,
+        numeroNf: 'NF-200',
+        nfPreenchidaPorId: c.usuario.id,
+        nfPreenchidaEm: momento,
+      });
+      expect(await banco.db.select().from(cacambas).orderBy(cacambas.id)).toEqual(cacambasAntes);
+      const trilha = await banco.db.select().from(auditoria).where(eq(auditoria.acao, 'NF_VENDA_CORRIGIDA'));
+      expect(trilha).toHaveLength(1);
+      expect(trilha[0]).toMatchObject({
+        alvoId: venda.id,
+        autorUsuarioId: c.usuario.id,
+        estadoAnterior: { numeroNf: 'NF-100' },
+        estadoNovo: { numeroNf: 'NF-200' },
+        motivo: 'Número digitado errado',
+      });
+    });
+
+    it('recusa NF ainda pendente, número igual ao atual e venda estornada, sem gravar nada', async () => {
+      const venda = await criarVendaSemNf();
+      const corrigir = (dto = correcao) => service.corrigirNfVenda(venda.id, dto, c.usuario.id);
+      await esperarErro(corrigir(), ConflictException, 'NF_VENDA_PENDENTE');
+
+      await service.preencherNfVenda(venda.id, { numeroNf: 'NF-100' }, c.usuario.id);
+      const igual = corrigir({ ...correcao, numeroNf: 'NF-100' });
+      await esperarErro(igual, UnprocessableEntityException, 'CORRECAO_SEM_ALTERACAO');
+
+      await service.estornarMovimentacao(venda.id, { justificativa: 'Lançada por engano' }, c.usuario.id);
+      await esperarErro(corrigir(), ConflictException, 'MOVIMENTACAO_JA_ESTORNADA');
+
+      expect((await linha(venda.id)).numeroNf).toBe('NF-100');
+      expect(await banco.db.select().from(auditoria).where(eq(auditoria.acao, 'NF_VENDA_CORRIGIDA'))).toEqual([]);
+    });
+
+    it('duas correções simultâneas entram em fila: a segunda registra como antigo o número da primeira', async () => {
+      const venda = await criarVendaSemNf();
+      await service.preencherNfVenda(venda.id, { numeroNf: 'NF-100' }, c.usuario.id);
+
+      await Promise.all(
+        ['NF-201', 'NF-202'].map((numeroNf) =>
+          service.corrigirNfVenda(venda.id, { ...correcao, numeroNf }, c.usuario.id),
+        ),
+      );
+
+      const trilha = await banco.db.select().from(auditoria).where(eq(auditoria.acao, 'NF_VENDA_CORRIGIDA'));
+      const final = (await linha(venda.id)).numeroNf;
+      const intermediario = final === 'NF-201' ? 'NF-202' : 'NF-201';
+      const passos = trilha.map((t) => [t.estadoAnterior, t.estadoNovo]);
+      expect(passos).toHaveLength(2);
+      expect(passos).toContainEqual([{ numeroNf: 'NF-100' }, { numeroNf: intermediario }]);
+      expect(passos).toContainEqual([{ numeroNf: intermediario }, { numeroNf: final }]);
+    });
   });
 });
