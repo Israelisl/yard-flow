@@ -92,10 +92,11 @@ function MovimentacoesConteudo() {
     null,
   );
 
-  // Ações inline no histórico (preencher NF pendente / corrigir ou desfazer lançamento)
+  // Ações inline no histórico (preencher ou corrigir NF da venda / corrigir ou desfazer lançamento)
   const formRef = useRef<HTMLElement>(null);
   const [nfAlvoId, setNfAlvoId] = useState<string | null>(null);
   const [nfValor, setNfValor] = useState('');
+  const [nfJustificativa, setNfJustificativa] = useState('');
   const [estornoAlvoId, setEstornoAlvoId] = useState<string | null>(null);
   const [estornoModo, setEstornoModo] = useState<'desfazer' | 'corrigir'>('desfazer');
   const [estornoJustificativa, setEstornoJustificativa] = useState('');
@@ -319,16 +320,27 @@ function MovimentacoesConteudo() {
     recarregarDados();
   }
 
-  async function confirmarNfVenda(id: string) {
+  async function confirmarNfVenda(m: Movimentacao) {
+    const corrigindo = Boolean(m.numeroNf);
     if (!nfValor.trim()) {
       setRetornoOp({ tipo: 'danger', mensagem: 'Informe o número da NF da venda.' });
       return;
     }
+    if (corrigindo && nfJustificativa.trim().length < 5) {
+      setRetornoOp({ tipo: 'danger', mensagem: 'Informe uma justificativa com pelo menos 5 caracteres.' });
+      return;
+    }
     setEnviando(true);
-    const res = await chamarProxyCliente<{ movimentacao: Movimentacao }>(`/movimentacoes/${id}/nf-venda`, {
-      metodo: 'PATCH',
-      corpo: { numeroNf: nfValor.trim() },
-    });
+    const res = await chamarProxyCliente<{ movimentacao: Movimentacao }>(
+      `/movimentacoes/${m.id}/nf-venda${corrigindo ? '/correcao' : ''}`,
+      {
+        metodo: 'PATCH',
+        corpo: {
+          numeroNf: nfValor.trim(),
+          ...(corrigindo ? { justificativa: nfJustificativa.trim() } : {}),
+        },
+      },
+    );
     setEnviando(false);
     if (!res.ok) {
       setRetornoOp({ tipo: 'danger', mensagem: res.mensagem });
@@ -336,7 +348,8 @@ function MovimentacoesConteudo() {
     }
     setNfAlvoId(null);
     setNfValor('');
-    setRetornoOp({ tipo: 'ok', mensagem: `NF ${res.dados.movimentacao.numeroNf} registrada na venda.` });
+    const nf = res.dados.movimentacao.numeroNf;
+    setRetornoOp({ tipo: 'ok', mensagem: corrigindo ? `NF corrigida para ${nf}.` : `NF ${nf} registrada na venda.` });
     recarregarDados();
   }
 
@@ -707,6 +720,12 @@ function MovimentacoesConteudo() {
                   const nfPendente = m.tipoOperacao === 'VENDA_COLETA' && !m.numeroNf && !m.estornada;
                   const podePreencherNf =
                     usuario && podeExecutar(usuario.perfil, 'PREENCHER_NF_VENDA') && nfPendente;
+                  const podeCorrigirNf =
+                    usuario &&
+                    podeExecutar(usuario.perfil, 'CORRIGIR_NF_VENDA') &&
+                    m.tipoOperacao === 'VENDA_COLETA' &&
+                    m.numeroNf &&
+                    !m.estornada;
                   const podeEstornar =
                     usuario && podeExecutar(usuario.perfil, 'ESTORNO') && m.tipoOperacao !== 'ESTORNO';
 
@@ -743,11 +762,21 @@ function MovimentacoesConteudo() {
                                   value={nfValor}
                                   onChange={(e) => setNfValor(e.target.value)}
                                 />
+                                {m.numeroNf ? (
+                                  <input
+                                    aria-label="Justificativa para corrigir a NF"
+                                    className="input-inline"
+                                    type="text"
+                                    placeholder="Justificativa obrigatória (mín. 5 caracteres)"
+                                    value={nfJustificativa}
+                                    onChange={(e) => setNfJustificativa(e.target.value)}
+                                  />
+                                ) : null}
                                 <button
                                   type="button"
                                   className="btn-primary"
                                   disabled={enviando}
-                                  onClick={() => void confirmarNfVenda(m.id)}
+                                  onClick={() => void confirmarNfVenda(m)}
                                 >
                                   Salvar NF
                                 </button>
@@ -802,6 +831,17 @@ function MovimentacoesConteudo() {
                                 setEstornoAlvoId(null);
                                 setNfAlvoId(m.id);
                                 setNfValor('');
+                              },
+                            });
+                          }
+                          if (podeCorrigirNf) {
+                            acoesLinha.push({
+                              label: 'Corrigir NF',
+                              onClick: () => {
+                                setEstornoAlvoId(null);
+                                setNfAlvoId(m.id);
+                                setNfValor(m.numeroNf ?? '');
+                                setNfJustificativa('');
                               },
                             });
                           }
