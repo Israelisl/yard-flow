@@ -60,4 +60,4 @@ npm run build         # build de produção
 
 ### Testes de navegador (`npm run test:e2e`)
 
-Seis fluxos com Playwright contra a API e o build de produção. Antes de rodar: `npm run build` no `backend/` e no `frontend/`, `npx playwright install --only-shell chromium` e `DATABASE_URL_TEST` definida no ambiente (o `backend/.env` não é lido pelo Playwright). Os testes usam o mesmo servidor, mas criam e **apagam** um banco próprio, `yard_flow_e2e_test`; a API sobe na porta 3100 e o site na 3101.
+Sete fluxos com Playwright contra a API e o build de produção. Antes de rodar: `npm run build` no `backend/` e no `frontend/`, `npx playwright install --only-shell chromium` e `DATABASE_URL_TEST` definida no ambiente (o `backend/.env` não é lido pelo Playwright). Os testes usam o mesmo servidor, mas criam e **apagam** um banco próprio, `yard_flow_e2e_test`; a API sobe na porta 3100 e o site na 3101.
