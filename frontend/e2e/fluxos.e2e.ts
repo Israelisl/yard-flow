@@ -186,6 +186,52 @@ test('corrigir lançamento: estorna, recarrega os dados e registra de novo', asy
   await expect(page.locator('#mov-cacamba option', { hasText: 'R007' })).not.toContainText('Bloqueada');
 });
 
+test('corrigir NF da venda: a LOGISTICA não vê a ação; o CONTROLE corrige com justificativa', async ({ page }) => {
+  const venda = linhaDoHistorico(page, 'Venda / coleta', 'R038');
+
+  await test.step('LOGISTICA registra a venda com NF e não tem ação para corrigir', async () => {
+    await entrarPelaPrimeiraVez(page, 'LOGISTICA');
+    await page.goto('/movimentacoes');
+    await page.getByRole('button', { name: 'Venda / coleta', exact: true }).click();
+    const opcao = page.locator('#mov-cacamba option', { hasText: 'R038' });
+    await page.locator('#mov-cacamba').selectOption(await opcao.getAttribute('value'));
+    await page.locator('#mov-material').selectOption({ label: 'Material 3' });
+    await page.locator('#mov-bruto').fill('11.000');
+    await page.locator('#mov-nf').fill('NF-E2E-ERRADA');
+    await page.getByRole('button', { name: 'Registrar movimentação' }).click();
+    await expect(page.locator('.alert-ok')).toContainText('registrada para a caçamba R038');
+    await expect(venda).toContainText('NF NF-E2E-ERRADA');
+    await expect(venda.getByRole('button')).toHaveCount(0);
+  });
+
+  await page.context().clearCookies();
+  await entrarPelaPrimeiraVez(page, 'CONTROLE');
+  await page.goto('/movimentacoes');
+  const acoes = venda.getByRole('button', { name: 'Ações da movimentação R038' });
+  // rolar fecha o menu: a rolagem precisa terminar antes do clique
+  await acoes.scrollIntoViewIfNeeded();
+  await acoes.click();
+  await page.getByRole('button', { name: 'Corrigir NF', exact: true }).click();
+  const numero = page.getByLabel('Número da NF da venda');
+  await expect(numero).toHaveValue('NF-E2E-ERRADA');
+  await numero.fill('NF-E2E-CERTA');
+
+  await test.step('justificativa curta é recusada', async () => {
+    await page.getByLabel('Justificativa para corrigir a NF').fill('erro');
+    await page.getByRole('button', { name: 'Salvar NF' }).click();
+    await expect(page.locator('.alert-danger')).toContainText('justificativa com pelo menos 5 caracteres');
+  });
+
+  await test.step('com justificativa, o número novo fica gravado', async () => {
+    await page.getByLabel('Justificativa para corrigir a NF').fill('Número digitado errado');
+    await page.getByRole('button', { name: 'Salvar NF' }).click();
+    await expect(page.locator('.alert-ok')).toContainText('NF corrigida para NF-E2E-CERTA.');
+    await page.reload();
+    await expect(venda).toContainText('NF NF-E2E-CERTA');
+    await expect(page.getByText('NF-E2E-ERRADA')).toHaveCount(0);
+  });
+});
+
 test('AUDITOR vê o histórico, mas não o formulário de lançamento', async ({ page }) => {
   await entrarPelaPrimeiraVez(page, 'AUDITOR');
   await page.goto('/movimentacoes');
