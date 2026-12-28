@@ -8,11 +8,7 @@ type MarcaProps = SVGProps<SVGSVGElement> & {
  * Logo horizontal inline (variante currentColor).
  * Herda a cor do tema via `currentColor`, mantendo as barras laranja (#E8590C) e azul-ardósia (#536B78).
  */
-export function YardFlowLogoHorizontal({
-  titulo = 'Yard Flow',
-  className,
-  ...props
-}: MarcaProps) {
+export function YardFlowLogoHorizontal({ titulo = 'Yard Flow', className, ...props }: MarcaProps) {
   const clipId = useId();
   const decorativo = props['aria-hidden'] === true || props['aria-hidden'] === 'true';
 
@@ -71,11 +67,7 @@ export function YardFlowLogoHorizontal({
  * Símbolo inline (variante currentColor).
  * Herda a cor do tema via `currentColor`, mantendo as barras laranja (#E8590C) e azul-ardósia (#536B78).
  */
-export function YardFlowSimbolo({
-  titulo = 'Yard Flow símbolo',
-  className,
-  ...props
-}: MarcaProps) {
+export function YardFlowSimbolo({ titulo = 'Yard Flow símbolo', className, ...props }: MarcaProps) {
   const decorativo = props['aria-hidden'] === true || props['aria-hidden'] === 'true';
 
   return (

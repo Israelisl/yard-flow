@@ -97,9 +97,7 @@ export function AppShell({
         <nav className="nav-links" aria-label="Navegação principal">
           {itensNav.map((item) => {
             const ativo =
-              item.href === '/'
-                ? pathname === '/'
-                : pathname === item.href || pathname.startsWith(`${item.href}/`);
+              item.href === '/' ? pathname === '/' : pathname === item.href || pathname.startsWith(`${item.href}/`);
             return (
               <Link
                 key={item.href}
@@ -123,14 +121,29 @@ export function AppShell({
             aria-controls="menu-conta-painel"
             onClick={() => setMenuAberto((atual) => !atual)}
           >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              aria-hidden="true"
+            >
               <line x1="4" y1="6" x2="20" y2="6" />
               <line x1="4" y1="12" x2="20" y2="12" />
               <line x1="4" y1="18" x2="20" y2="18" />
             </svg>
           </button>
 
-          <div id="menu-conta-painel" className="conta-menu" role="group" aria-label="Opções da conta" hidden={!menuAberto}>
+          <div
+            id="menu-conta-painel"
+            className="conta-menu"
+            role="group"
+            aria-label="Opções da conta"
+            hidden={!menuAberto}
+          >
             <div className="conta-menu-usuario">{usuario.nome}</div>
             {itensMenu.map((item) => {
               const ativo = pathname === item.href || pathname.startsWith(`${item.href}/`);
@@ -147,12 +160,7 @@ export function AppShell({
               );
             })}
             <div className="conta-menu-sep" role="separator" />
-            <button
-              type="button"
-              className="conta-menu-item conta-menu-sair"
-              onClick={sair}
-              disabled={saindo}
-            >
+            <button type="button" className="conta-menu-item conta-menu-sair" onClick={sair} disabled={saindo}>
               {saindo ? 'Saindo...' : 'Sair'}
             </button>
           </div>

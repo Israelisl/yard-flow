@@ -168,7 +168,8 @@ export async function chamarProxyCliente<T>(
       return { ok: false, status: 401, mensagem: 'Sessão expirada. Redirecionando para o login.' };
     }
 
-    const payload = (await resposta.json().catch(() => null)) as { codigo?: string; message?: string | string[] } | T | null;
+    const payload = (await resposta.json().catch(() => null)) as
+      { codigo?: string; message?: string | string[] } | T | null;
     if (resposta.ok) {
       return { ok: true, status: resposta.status, dados: payload as T };
     }

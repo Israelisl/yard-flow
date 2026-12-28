@@ -11,13 +11,7 @@ export interface ItemMenuAcao {
   desabilitado?: boolean;
 }
 
-export function MenuAcoesLinha({
-  ariaLabel,
-  itens,
-}: {
-  ariaLabel: string;
-  itens: ItemMenuAcao[];
-}) {
+export function MenuAcoesLinha({ ariaLabel, itens }: { ariaLabel: string; itens: ItemMenuAcao[] }) {
   const menuId = useId();
   const [aberto, setAberto] = useState(false);
   const [posicao, setPosicao] = useState<{ top?: string; bottom?: string; right: string } | null>(null);
@@ -109,12 +103,7 @@ export function MenuAcoesLinha({
           const classe = item.perigo ? 'linha-menu-item linha-menu-item-perigo' : 'linha-menu-item';
           if (item.href) {
             return (
-              <Link
-                key={item.label}
-                href={item.href}
-                className={classe}
-                onClick={() => setAberto(false)}
-              >
+              <Link key={item.label} href={item.href} className={classe} onClick={() => setAberto(false)}>
                 {item.label}
               </Link>
             );

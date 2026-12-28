@@ -473,7 +473,12 @@ function MovimentacoesConteudo() {
               {aba === 'SAIDA_VAZIA' ? (
                 <div className="field">
                   <label htmlFor="mov-sub">{VOCABULARIO.unidadeExterna}</label>
-                  <select id="mov-sub" required value={subcontratadaId} onChange={(e) => setSubcontratadaId(e.target.value)}>
+                  <select
+                    id="mov-sub"
+                    required
+                    value={subcontratadaId}
+                    onChange={(e) => setSubcontratadaId(e.target.value)}
+                  >
                     <option value="">Selecione...</option>
                     {subcontratadas.map((s) => (
                       <option key={s.id} value={s.id}>
@@ -662,7 +667,8 @@ function MovimentacoesConteudo() {
 
       <section aria-labelledby="titulo-historico">
         <h2 id="titulo-historico" style={{ fontSize: '1.25rem', marginBottom: '12px' }}>
-          {soNfPendente ? 'Vendas sem NF' : 'Histórico recente'} {filtroCacambaId ? `(caçamba ${cacambas.find((c) => String(c.id) === filtroCacambaId)?.numero ?? ''})` : ''}
+          {soNfPendente ? 'Vendas sem NF' : 'Histórico recente'}{' '}
+          {filtroCacambaId ? `(caçamba ${cacambas.find((c) => String(c.id) === filtroCacambaId)?.numero ?? ''})` : ''}
         </h2>
         {soNfPendente ? (
           <p style={{ margin: '0 0 12px' }}>
@@ -718,8 +724,7 @@ function MovimentacoesConteudo() {
               <tbody>
                 {historico.map((m) => {
                   const nfPendente = m.tipoOperacao === 'VENDA_COLETA' && !m.numeroNf && !m.estornada;
-                  const podePreencherNf =
-                    usuario && podeExecutar(usuario.perfil, 'PREENCHER_NF_VENDA') && nfPendente;
+                  const podePreencherNf = usuario && podeExecutar(usuario.perfil, 'PREENCHER_NF_VENDA') && nfPendente;
                   const podeCorrigirNf =
                     usuario &&
                     podeExecutar(usuario.perfil, 'CORRIGIR_NF_VENDA') &&

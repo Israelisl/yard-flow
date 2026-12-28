@@ -52,10 +52,10 @@ export default function TermosPage() {
         <section>
           <h2>2. Escopo de pesagem e notas fiscais</h2>
           <p>
-            O sistema apenas registra os dados de pesagem e de nota fiscal informados pela equipe da empresa
-            contratante para fins de conferência interna e bloqueio operacional. O Yard Flow não emite documentos
-            fiscais eletrônicos, não substitui sistemas contábeis ou fiscais e não valida obrigações tributárias junto a
-            órgãos públicos.
+            O sistema apenas registra os dados de pesagem e de nota fiscal informados pela equipe da empresa contratante
+            para fins de conferência interna e bloqueio operacional. O Yard Flow não emite documentos fiscais
+            eletrônicos, não substitui sistemas contábeis ou fiscais e não valida obrigações tributárias junto a órgãos
+            públicos.
           </p>
         </section>
 
@@ -86,9 +86,9 @@ export default function TermosPage() {
         <section>
           <h2>5. Lei aplicável e foro</h2>
           <p>
-            Estes termos são regidos pelas leis da República Federativa do Brasil (<strong>[LEI APLICÁVEL: REVISAR]</strong>
-            ), ficando eleito o foro da comarca de <strong>{foro}</strong> para dirimir eventuais
-            controvérsias.
+            Estes termos são regidos pelas leis da República Federativa do Brasil (
+            <strong>[LEI APLICÁVEL: REVISAR]</strong>
+            ), ficando eleito o foro da comarca de <strong>{foro}</strong> para dirimir eventuais controvérsias.
           </p>
         </section>
 

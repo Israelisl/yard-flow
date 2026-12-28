@@ -104,6 +104,9 @@ export function detalhesDaMudanca(
     const temDepois = novo !== null && campo in novo;
     const antes = texto(anterior?.[campo]);
     const depois = texto(novo?.[campo]);
-    return { campo, valor: temAntes && temDepois && antes !== depois ? `${antes} → ${depois}` : temDepois ? depois : antes };
+    return {
+      campo,
+      valor: temAntes && temDepois && antes !== depois ? `${antes} → ${depois}` : temDepois ? depois : antes,
+    };
   });
 }

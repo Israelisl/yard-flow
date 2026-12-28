@@ -141,7 +141,12 @@ export function PrimeiroAcessoFluxo({ usuarioInicial }: { usuarioInicial: Usuari
               <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--text-muted)' }}>
                 Contas de administrador exigem um autenticador TOTP (Google Authenticator, 1Password, Authy ou similar).
               </p>
-              <button type="button" className="btn-primary" disabled={enviando} onClick={() => void iniciarCadastroMfa()}>
+              <button
+                type="button"
+                className="btn-primary"
+                disabled={enviando}
+                onClick={() => void iniciarCadastroMfa()}
+              >
                 {enviando ? 'Gerando...' : 'Gerar chave do autenticador'}
               </button>
             </div>

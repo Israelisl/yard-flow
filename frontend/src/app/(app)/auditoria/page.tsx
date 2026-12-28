@@ -112,7 +112,9 @@ export default function AuditoriaPage() {
       ) : dados.itens.length === 0 ? (
         <EstadoVazio
           titulo="Nenhum registro encontrado"
-          descricao={temFiltro ? 'Ajuste a ação ou o período para ver outros registros.' : 'As ações da empresa aparecerão aqui.'}
+          descricao={
+            temFiltro ? 'Ajuste a ação ou o período para ver outros registros.' : 'As ações da empresa aparecerão aqui.'
+          }
           acao={
             temFiltro ? (
               <button type="button" className="btn-secondary" onClick={() => filtrar(SEM_FILTRO)}>

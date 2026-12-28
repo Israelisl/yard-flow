@@ -125,10 +125,13 @@ export default function ConfiguracoesPage() {
       return;
     }
 
-    const res = await chamarProxyCliente<Pick<ConfiguracoesEmpresaDados, 'comparacaoPesoAtiva'>>('/configuracoes/comparacao-peso', {
-      metodo: 'PATCH',
-      corpo: { ativa: !cfg.comparacaoPesoAtiva, motivo: motivoPeso.trim() },
-    });
+    const res = await chamarProxyCliente<Pick<ConfiguracoesEmpresaDados, 'comparacaoPesoAtiva'>>(
+      '/configuracoes/comparacao-peso',
+      {
+        metodo: 'PATCH',
+        corpo: { ativa: !cfg.comparacaoPesoAtiva, motivo: motivoPeso.trim() },
+      },
+    );
     setSalvando(false);
     if (!res.ok) {
       setErro(res.mensagem);
@@ -161,8 +164,8 @@ export default function ConfiguracoesPage() {
       <div>
         <h1 className="page-title">Configurações da empresa</h1>
         <p style={{ margin: '4px 0 0', color: 'var(--text-muted)' }}>
-          Ajuste rótulos cosméticos dos perfis, tolerância de peso, dias de alerta de parada e visibilidade do
-          motorista para o auditor.
+          Ajuste rótulos cosméticos dos perfis, tolerância de peso, dias de alerta de parada e visibilidade do motorista
+          para o auditor.
         </p>
       </div>
 
@@ -235,7 +238,10 @@ export default function ConfiguracoesPage() {
                 checked={cfg.auditorVerMotoristaReal}
                 onChange={(e) => setCfg({ ...cfg, auditorVerMotoristaReal: e.target.checked })}
               />
-              <span>Permitir que o perfil AUDITOR veja o nome real do motorista e os textos livres: observação, justificativa e motivo (por padrão ficam ocultos)</span>
+              <span>
+                Permitir que o perfil AUDITOR veja o nome real do motorista e os textos livres: observação,
+                justificativa e motivo (por padrão ficam ocultos)
+              </span>
             </label>
 
             <label style={{ display: 'inline-flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}>
@@ -262,7 +268,15 @@ export default function ConfiguracoesPage() {
             className="card"
             style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: '8px',
+              }}
+            >
               <h2 style={{ margin: 0, fontSize: '1.2rem' }}>Comparação de peso e bloqueio por NF</h2>
               <span className={cfg.comparacaoPesoAtiva ? 'badge badge-ok mono' : 'badge badge-warn mono'}>
                 {cfg.comparacaoPesoAtiva ? 'ATIVA' : 'DESATIVADA'}
@@ -303,7 +317,11 @@ export default function ConfiguracoesPage() {
               </div>
             </div>
             <div>
-              <button type="submit" className={cfg.comparacaoPesoAtiva ? 'btn-danger' : 'btn-primary'} disabled={salvando}>
+              <button
+                type="submit"
+                className={cfg.comparacaoPesoAtiva ? 'btn-danger' : 'btn-primary'}
+                disabled={salvando}
+              >
                 {cfg.comparacaoPesoAtiva ? 'Desativar comparação de peso' : 'Ativar comparação de peso'}
               </button>
             </div>

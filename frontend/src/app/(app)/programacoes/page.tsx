@@ -187,7 +187,16 @@ export default function ProgramacoesPage() {
       ) : null}
 
       <section aria-label="Lista de programações">
-        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '12px', marginBottom: '12px' }}>
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: '12px',
+            marginBottom: '12px',
+          }}
+        >
           <h2 style={{ margin: 0, fontSize: '1.25rem' }}>Coletas programadas</h2>
           <div className="field" style={{ minWidth: '180px' }}>
             <label htmlFor="prog-filtro-status">Status</label>

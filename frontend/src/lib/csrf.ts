@@ -70,9 +70,7 @@ export function validarCsrfMutacao(
     }
     try {
       const normalizada = new URL(origin).origin.toLowerCase();
-      return normalizada === esperada
-        ? { ok: true }
-        : { ok: false, motivo: 'Origin divergente da aplicação.' };
+      return normalizada === esperada ? { ok: true } : { ok: false, motivo: 'Origin divergente da aplicação.' };
     } catch {
       return { ok: false, motivo: 'Origin malformado.' };
     }
@@ -82,9 +80,7 @@ export function validarCsrfMutacao(
   if (referer) {
     try {
       const normalizada = new URL(referer).origin.toLowerCase();
-      return normalizada === esperada
-        ? { ok: true }
-        : { ok: false, motivo: 'Referer divergente da aplicação.' };
+      return normalizada === esperada ? { ok: true } : { ok: false, motivo: 'Referer divergente da aplicação.' };
     } catch {
       return { ok: false, motivo: 'Referer malformado.' };
     }

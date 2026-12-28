@@ -88,7 +88,10 @@ describe('API fora do ar ou com erro', () => {
 
   const semConexao = () => vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('fetch failed')));
   const apiResponde = (status: number) =>
-    vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => Response.json({ statusCode: status, message: 'x' }, { status })));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(async () => Response.json({ statusCode: status, message: 'x' }, { status })),
+    );
   const requisicao = (caminho: string, init?: ConstructorParameters<typeof NextRequest>[1]) =>
     new NextRequest(`http://localhost:3001${caminho}`, init);
 
@@ -104,7 +107,10 @@ describe('API fora do ar ou com erro', () => {
   it('cookie de sessão corrompido vale como sessão inválida, sem chamar a API', async () => {
     const chamada = vi.fn();
     vi.stubGlobal('fetch', chamada);
-    expect(await chamarApiServidor('/auth/me', { token: 'a\r\nX-Injetado: 1' })).toMatchObject({ ok: false, status: 401 });
+    expect(await chamarApiServidor('/auth/me', { token: 'a\r\nX-Injetado: 1' })).toMatchObject({
+      ok: false,
+      status: 401,
+    });
     expect(chamada).not.toHaveBeenCalled();
   });
 
@@ -182,7 +188,12 @@ describe('API fora do ar ou com erro', () => {
       },
     });
     for (const body of [grande, emPartes]) {
-      const req = requisicao('/api/sessao/login', { method: 'POST', headers: cabecalhos, body, duplex: 'half' } as never);
+      const req = requisicao('/api/sessao/login', {
+        method: 'POST',
+        headers: cabecalhos,
+        body,
+        duplex: 'half',
+      } as never);
       expect((await entrar(req)).status).toBe(413);
     }
     const ctx = { params: Promise.resolve({ caminho: ['movimentacoes', 'saida-vazia'] }) };

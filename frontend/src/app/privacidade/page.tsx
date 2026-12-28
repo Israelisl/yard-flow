@@ -74,8 +74,7 @@ export default function PrivacidadePage() {
           <h2>3. Retenção e descarte</h2>
           <ul>
             <li>
-              <strong>Logs operacionais:</strong> usados só para diagnóstico e
-              rastreabilidade técnica.
+              <strong>Logs operacionais:</strong> usados só para diagnóstico e rastreabilidade técnica.
             </li>
             <li>
               <strong>Cópias de segurança (backups):</strong> cifradas e usadas só para recuperar o sistema em caso de

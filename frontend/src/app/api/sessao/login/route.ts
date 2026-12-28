@@ -17,7 +17,10 @@ import type { Usuario } from '@/lib/tipos';
 export async function POST(req: NextRequest) {
   const csrf = validarCsrfMutacao(req);
   if (!csrf.ok) {
-    return NextResponse.json({ message: 'Origem da requisição não permitida.' }, { status: 403, headers: CABECALHOS_PRIVADOS });
+    return NextResponse.json(
+      { message: 'Origem da requisição não permitida.' },
+      { status: 403, headers: CABECALHOS_PRIVADOS },
+    );
   }
 
   const lido = await lerCorpoJson(req);
@@ -40,7 +43,12 @@ export async function POST(req: NextRequest) {
 
   const res = await chamarApiServidor<{ accessToken: string; usuario: Usuario; dispositivo?: string }>('/auth/login', {
     metodo: 'POST',
-    corpo: { codigoEmpresa: corpo.codigoEmpresa, email: corpo.email, senha: corpo.senha, dispositivo: dispositivoValido },
+    corpo: {
+      codigoEmpresa: corpo.codigoEmpresa,
+      email: corpo.email,
+      senha: corpo.senha,
+      dispositivo: dispositivoValido,
+    },
     ipCliente: extrairIpCliente(req.headers),
   });
 

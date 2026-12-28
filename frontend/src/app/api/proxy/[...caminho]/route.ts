@@ -17,14 +17,13 @@ import { validarCaminhoProxy } from '@/lib/proxy-allowlist';
 
 type MetodoProxy = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
 
-async function encaminhar(
-  req: NextRequest,
-  contexto: { params: Promise<{ caminho: string[] }> },
-  metodo: MetodoProxy,
-) {
+async function encaminhar(req: NextRequest, contexto: { params: Promise<{ caminho: string[] }> }, metodo: MetodoProxy) {
   const csrf = validarCsrfMutacao(req);
   if (!csrf.ok) {
-    return NextResponse.json({ message: 'Origem da requisição não permitida.' }, { status: 403, headers: CABECALHOS_PRIVADOS });
+    return NextResponse.json(
+      { message: 'Origem da requisição não permitida.' },
+      { status: 403, headers: CABECALHOS_PRIVADOS },
+    );
   }
 
   const nomeCookie = nomeCookieSessao();

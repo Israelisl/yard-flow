@@ -204,7 +204,6 @@ h2 {
 }
 
 @media (prefers-reduced-motion: reduce) {
-
   *,
   *::before,
   *::after {
@@ -591,7 +590,9 @@ h2 {
   font-size: 0.9375rem;
   font-weight: 500;
   border-bottom: 2px solid transparent;
-  transition: border-color 180ms ease, color 180ms ease;
+  transition:
+    border-color 180ms ease,
+    color 180ms ease;
 }
 
 .hero-nav-link:hover {
@@ -639,7 +640,9 @@ h2 {
   font-size: 0.9375rem;
   font-weight: 600;
   text-decoration: none;
-  transition: background-color 180ms ease, border-color 180ms ease;
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease;
 }
 
 .hero-btn-ghost:hover {
@@ -1264,7 +1267,9 @@ h2 {
   opacity: 0;
   transform: translateX(6px);
   pointer-events: none;
-  transition: opacity 160ms ease, transform 160ms ease;
+  transition:
+    opacity 160ms ease,
+    transform 160ms ease;
 }
 
 .fab-tooltip-direita {
@@ -1291,7 +1296,10 @@ h2 {
   color: var(--text);
   cursor: pointer;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.14);
-  transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    transform 160ms ease;
 }
 
 .fab-btn:hover {
@@ -1456,7 +1464,10 @@ h2 {
   background: var(--surface-subtle);
   color: var(--text);
   cursor: pointer;
-  transition: border-color 150ms ease, color 150ms ease, background-color 150ms ease;
+  transition:
+    border-color 150ms ease,
+    color 150ms ease,
+    background-color 150ms ease;
 }
 
 .chat-chip:hover:not(:disabled) {
@@ -1538,7 +1549,6 @@ h2 {
 }
 
 @media (prefers-reduced-motion: reduce) {
-
   .fab-topo-wrap,
   .fab-consulta-snap,
   .fab-tooltip,
@@ -1551,7 +1561,6 @@ h2 {
     animation: none;
   }
 }
-
 
 /* Fase 1: Fluxo em 4 seções alternadas (inversão visual só no CSS) e Seção do Chat de Consulta */
 .home-secao-divisoria {
@@ -1582,7 +1591,10 @@ h2 {
   background: var(--surface);
   color: var(--text-muted);
   cursor: pointer;
-  transition: border-color 180ms ease, color 180ms ease, background-color 180ms ease;
+  transition:
+    border-color 180ms ease,
+    color 180ms ease,
+    background-color 180ms ease;
 }
 
 .fluxo-pill:hover {
@@ -1720,7 +1732,9 @@ h2 {
 .fluxo-foto-anim-03 {
   transform: scale(1.12);
   opacity: 0.35;
-  transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1), opacity 360ms ease;
+  transition:
+    transform 520ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 360ms ease;
 }
 
 .fluxo-foto-anim-03.fluxo-foto-visivel {
@@ -1731,7 +1745,9 @@ h2 {
 .fluxo-foto-anim-04 {
   clip-path: inset(100% 0 0 0);
   transform: translateY(20px);
-  transition: clip-path 480ms cubic-bezier(0.22, 1, 0.36, 1), transform 480ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition:
+    clip-path 480ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 480ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .fluxo-foto-anim-04.fluxo-foto-visivel {
@@ -1799,7 +1815,9 @@ h2 {
 .chat-demo-linhas li {
   opacity: 0;
   transform: translateY(6px);
-  transition: opacity 280ms ease, transform 280ms ease;
+  transition:
+    opacity 280ms ease,
+    transform 280ms ease;
   transition-delay: calc(var(--linha-idx, 0) * 140ms + 120ms);
 }
 
@@ -1832,7 +1850,6 @@ h2 {
 }
 
 @media (max-width: 960px) {
-
   .fluxo-secao,
   .fluxo-secao-invertida,
   .chat-demo-grid {
@@ -1856,7 +1873,6 @@ h2 {
 }
 
 @media (prefers-reduced-motion: reduce) {
-
   .fluxo-foto-anim-01,
   .fluxo-foto-anim-02,
   .fluxo-foto-anim-03,
@@ -1873,7 +1889,6 @@ h2 {
     transition: none;
   }
 }
-
 
 /* Fase 2: O que o sistema impede, 4 perfis, rastreabilidade vertical, painel por dentro e convite final */
 .impede-lista {
@@ -1921,7 +1936,10 @@ h2 {
   letter-spacing: 0.06em;
   color: var(--warn);
   background: var(--warn-bg);
-  transition: color 180ms ease, background-color 180ms ease, border-color 180ms ease;
+  transition:
+    color 180ms ease,
+    background-color 180ms ease,
+    border-color 180ms ease;
 }
 
 .impede-selo-aberto {
@@ -1934,7 +1952,9 @@ h2 {
   display: grid;
   grid-template-rows: 0fr;
   opacity: 0;
-  transition: grid-template-rows 240ms ease, opacity 200ms ease;
+  transition:
+    grid-template-rows 240ms ease,
+    opacity 200ms ease;
 }
 
 .impede-painel-aberto {
@@ -2054,7 +2074,9 @@ h2 {
   object-fit: cover;
   display: block;
   opacity: 0;
-  transition: transform 460ms cubic-bezier(0.22, 1, 0.36, 1), opacity 360ms ease;
+  transition:
+    transform 460ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 360ms ease;
 }
 
 .perfil-foto-direita {
@@ -2192,7 +2214,6 @@ h2 {
 }
 
 @media (max-width: 960px) {
-
   .perfil-linha,
   .perfil-linha-invertida {
     grid-template-columns: 1fr;
@@ -2212,7 +2233,6 @@ h2 {
 }
 
 @media (prefers-reduced-motion: reduce) {
-
   .impede-painel,
   .perfil-sublinhado,
   .perfil-foto,

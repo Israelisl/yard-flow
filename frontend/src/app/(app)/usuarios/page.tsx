@@ -174,7 +174,10 @@ export default function UsuariosPage() {
     setErroAcao(null);
     setSenhaEmitida(null);
     setEnviando(true);
-    const res = await chamarProxyCliente<{ senhaTemporaria?: string; senhaTemporariaExpiraEm?: string }>(caminho, opcoes);
+    const res = await chamarProxyCliente<{ senhaTemporaria?: string; senhaTemporariaExpiraEm?: string }>(
+      caminho,
+      opcoes,
+    );
     setEnviando(false);
     if (!res.ok) {
       if (res.codigo === 'REAUTENTICACAO_OBRIGATORIA') {
@@ -247,7 +250,9 @@ export default function UsuariosPage() {
         </p>
       </div>
 
-      {erro ? <EstadoErro mensagem={erro} aoTentarNovamente={lista.length === 0 ? () => void carregar() : undefined} /> : null}
+      {erro ? (
+        <EstadoErro mensagem={erro} aoTentarNovamente={lista.length === 0 ? () => void carregar() : undefined} />
+      ) : null}
 
       {aviso ? (
         <div className="alert alert-ok" role="status">
@@ -258,15 +263,20 @@ export default function UsuariosPage() {
       {pedidosDeSenha.length > 0 ? (
         <section className="alert" role="status">
           <strong>
-            {pedidosDeSenha.length === 1 ? '1 pessoa pediu' : `${pedidosDeSenha.length} pessoas pediram`} uma senha nova:
+            {pedidosDeSenha.length === 1 ? '1 pessoa pediu' : `${pedidosDeSenha.length} pessoas pediram`} uma senha
+            nova:
           </strong>{' '}
-          {pedidosDeSenha.map((u) => u.nome).join(', ')}. O pedido vem da tela de login, sem identificação. Confirme com a
-          pessoa antes de usar Resetar senha no menu dela.
+          {pedidosDeSenha.map((u) => u.nome).join(', ')}. O pedido vem da tela de login, sem identificação. Confirme com
+          a pessoa antes de usar Resetar senha no menu dela.
         </section>
       ) : null}
 
       {senhaEmitida ? (
-        <section className="alert alert-ok" role="status" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+        <section
+          className="alert alert-ok"
+          role="status"
+          style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}
+        >
           <strong>Senha temporária gerada para {senhaEmitida.email} (exibida uma única vez):</strong>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
             <code className="mono" style={{ fontSize: '1rem', fontWeight: 700 }}>
@@ -294,7 +304,14 @@ export default function UsuariosPage() {
         <form onSubmit={criarUsuario} className="form-grid" style={{ alignItems: 'end' }}>
           <div className="field">
             <label htmlFor="uNome">Nome</label>
-            <input id="uNome" required minLength={2} maxLength={100} value={nome} onChange={(e) => setNome(e.target.value)} />
+            <input
+              id="uNome"
+              required
+              minLength={2}
+              maxLength={100}
+              value={nome}
+              onChange={(e) => setNome(e.target.value)}
+            />
           </div>
           <div className="field">
             <label htmlFor="uEmail">E-mail</label>
@@ -309,11 +326,7 @@ export default function UsuariosPage() {
           </div>
           <div className="field">
             <label htmlFor="uPerfil">Perfil</label>
-            <select
-              id="uPerfil"
-              value={perfil}
-              onChange={(e) => setPerfil(e.target.value as PerfilEditavel)}
-            >
+            <select id="uPerfil" value={perfil} onChange={(e) => setPerfil(e.target.value as PerfilEditavel)}>
               <option value="LOGISTICA">{nomePerfil('LOGISTICA')}</option>
               <option value="CONTROLE">{nomePerfil('CONTROLE')}</option>
               <option value="AUDITOR">{nomePerfil('AUDITOR')}</option>
@@ -487,12 +500,7 @@ export default function UsuariosPage() {
               </div>
             ) : null}
             <div className="modal-acoes">
-              <button
-                type="button"
-                className="btn-secondary"
-                disabled={enviando}
-                onClick={fecharAcao}
-              >
+              <button type="button" className="btn-secondary" disabled={enviando} onClick={fecharAcao}>
                 Cancelar
               </button>
               <button

@@ -23,7 +23,8 @@ const PERFIS_OPERACIONAIS: readonly PerfilResumo[] = [
   {
     codigo: 'CONTROLE',
     nome: 'Controle e balança',
-    descricao: 'Acompanha pesagens, corrige divergências de NF, libera bloqueios, realiza estornos e exporta relatórios.',
+    descricao:
+      'Acompanha pesagens, corrige divergências de NF, libera bloqueios, realiza estornos e exporta relatórios.',
     escopo: 'Conferência, estorno e exportação',
     imagem: '/images/perfil-controle.webp',
     alt: 'Posto de conferência de balança rodoviária com indicador digital de peso e prancheta de conferência de NF',
@@ -39,7 +40,8 @@ const PERFIS_OPERACIONAIS: readonly PerfilResumo[] = [
   {
     codigo: 'AUDITOR',
     nome: 'Auditor',
-    descricao: 'Consulta painel, histórico, relatórios e chat operacional em modo somente leitura, sem alterar registros.',
+    descricao:
+      'Consulta painel, histórico, relatórios e chat operacional em modo somente leitura, sem alterar registros.',
     escopo: 'Leitura e acompanhamento',
     imagem: '/images/perfil-auditor.webp',
     alt: 'Mesa de acompanhamento com notebook exibindo a lista de caçambas do Yard Flow e relatórios impressos, voltada para o pátio industrial',
