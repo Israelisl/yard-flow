@@ -1,5 +1,6 @@
-import { ConflictException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { and, asc, desc, eq } from 'drizzle-orm';
+import { erroNegocio } from '../../common/cadastro/erro-negocio';
 import { cacambas, compradoras, locais, materiais, programacoesColeta, usuarios } from '../../db/schema';
 import { TenantDbService, type Transacao } from '../../db/tenant-db.service';
 import { AuditoriaService } from '../auditoria/auditoria.service';
@@ -85,67 +86,40 @@ export class ProgramacoesService {
   async criar(dto: CriarProgramacaoDto, usuarioId: number, agora = new Date()) {
     const hoje = agora.toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
     if (dto.dataPrevista < hoje) {
-      throw new UnprocessableEntityException({
-        statusCode: 422,
-        error: 'Unprocessable Entity',
-        codigo: 'DATA_PREVISTA_NO_PASSADO',
-        message: 'A data prevista da coleta não pode ser anterior a hoje.',
-      });
+      throw erroNegocio(422, 'DATA_PREVISTA_NO_PASSADO', 'A data prevista da coleta não pode ser anterior a hoje.');
     }
     try {
       return await this.tenantDb.emTransacao(async (tx) => {
         const [cacamba] = await tx.select().from(cacambas).where(eq(cacambas.id, dto.cacambaId)).for('update');
         if (!cacamba) {
-          throw new NotFoundException({
-            statusCode: 404,
-            error: 'Not Found',
-            codigo: 'CACAMBA_NAO_ENCONTRADA',
-            message: `Caçamba ${dto.cacambaId} não encontrada.`,
-          });
+          throw erroNegocio(404, 'CACAMBA_NAO_ENCONTRADA', `Caçamba ${dto.cacambaId} não encontrada.`);
         }
         if (cacamba.statusCarga !== 'CHEIA_P_VENDA') {
-          throw new ConflictException({
-            statusCode: 409,
-            error: 'Conflict',
-            codigo: 'CACAMBA_NAO_ESTA_CHEIA',
-            message: `A caçamba ${cacamba.numero} não está cheia para venda.`,
-          });
+          throw erroNegocio(409, 'CACAMBA_NAO_ESTA_CHEIA', `A caçamba ${cacamba.numero} não está cheia para venda.`);
         }
         if (cacamba.bloqueada) {
-          throw new ConflictException({
-            statusCode: 409,
-            error: 'Conflict',
-            codigo: 'CACAMBA_BLOQUEADA_PARA_PROGRAMACAO',
-            message: `A caçamba ${cacamba.numero} está bloqueada por divergência de NF e não pode entrar na programação.`,
-          });
+          throw erroNegocio(
+            409,
+            'CACAMBA_BLOQUEADA_PARA_PROGRAMACAO',
+            `A caçamba ${cacamba.numero} está bloqueada por divergência de NF e não pode entrar na programação.`,
+          );
         }
 
         const [compradora] = await tx.select().from(compradoras).where(eq(compradoras.id, dto.compradoraId));
         if (!compradora) {
-          throw new UnprocessableEntityException({
-            statusCode: 422,
-            error: 'Unprocessable Entity',
-            codigo: 'COMPRADORA_NAO_ENCONTRADA',
-            message: `Compradora ${dto.compradoraId} não encontrada.`,
-          });
+          throw erroNegocio(422, 'COMPRADORA_NAO_ENCONTRADA', `Compradora ${dto.compradoraId} não encontrada.`);
         }
         if (!compradora.ativo) {
-          throw new UnprocessableEntityException({
-            statusCode: 422,
-            error: 'Unprocessable Entity',
-            codigo: 'COMPRADORA_INATIVA',
-            message: `A compradora ${compradora.nome} está inativa.`,
-          });
+          throw erroNegocio(422, 'COMPRADORA_INATIVA', `A compradora ${compradora.nome} está inativa.`);
         }
         if (cacamba.materialAtualId !== null) {
           const [material] = await tx.select().from(materiais).where(eq(materiais.id, cacamba.materialAtualId));
           if (material && material.compradoraId !== compradora.id) {
-            throw new UnprocessableEntityException({
-              statusCode: 422,
-              error: 'Unprocessable Entity',
-              codigo: 'COMPRADORA_DE_OUTRO_MATERIAL',
-              message: `A compradora ${compradora.nome} não compra ${material.nome}, o material da caçamba ${cacamba.numero}.`,
-            });
+            throw erroNegocio(
+              422,
+              'COMPRADORA_DE_OUTRO_MATERIAL',
+              `A compradora ${compradora.nome} não compra ${material.nome}, o material da caçamba ${cacamba.numero}.`,
+            );
           }
         }
 
@@ -155,12 +129,11 @@ export class ProgramacoesService {
           .where(and(eq(programacoesColeta.cacambaId, cacamba.id), eq(programacoesColeta.status, 'AGENDADA')))
           .limit(1);
         if (ativa) {
-          throw new ConflictException({
-            statusCode: 409,
-            error: 'Conflict',
-            codigo: 'CACAMBA_JA_PROGRAMADA',
-            message: `A caçamba ${cacamba.numero} já possui uma coleta agendada ativa.`,
-          });
+          throw erroNegocio(
+            409,
+            'CACAMBA_JA_PROGRAMADA',
+            `A caçamba ${cacamba.numero} já possui uma coleta agendada ativa.`,
+          );
         }
 
         const [criada] = await tx
@@ -192,12 +165,7 @@ export class ProgramacoesService {
       });
     } catch (erro) {
       if (erroPgUnico(erro)) {
-        throw new ConflictException({
-          statusCode: 409,
-          error: 'Conflict',
-          codigo: 'CACAMBA_JA_PROGRAMADA',
-          message: 'Esta caçamba já possui uma coleta agendada ativa.',
-        });
+        throw erroNegocio(409, 'CACAMBA_JA_PROGRAMADA', 'Esta caçamba já possui uma coleta agendada ativa.');
       }
       throw erro;
     }
@@ -207,20 +175,10 @@ export class ProgramacoesService {
     return this.tenantDb.emTransacao(async (tx) => {
       const [prog] = await tx.select().from(programacoesColeta).where(eq(programacoesColeta.id, id)).for('update');
       if (!prog) {
-        throw new NotFoundException({
-          statusCode: 404,
-          error: 'Not Found',
-          codigo: 'PROGRAMACAO_NAO_ENCONTRADA',
-          message: `Programação ${id} não encontrada.`,
-        });
+        throw erroNegocio(404, 'PROGRAMACAO_NAO_ENCONTRADA', `Programação ${id} não encontrada.`);
       }
       if (prog.status !== 'AGENDADA') {
-        throw new ConflictException({
-          statusCode: 409,
-          error: 'Conflict',
-          codigo: 'PROGRAMACAO_NAO_ESTA_AGENDADA',
-          message: 'Apenas programações agendadas podem ser canceladas.',
-        });
+        throw erroNegocio(409, 'PROGRAMACAO_NAO_ESTA_AGENDADA', 'Apenas programações agendadas podem ser canceladas.');
       }
 
       await tx
