@@ -7,7 +7,7 @@ import { CadastroAutenticador } from '@/components/CadastroAutenticador';
 import { FormularioTrocaSenha } from '@/components/FormularioTrocaSenha';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { YardFlowLogoHorizontal } from '@/components/YardFlowMarca';
-import { chamarProxyCliente, encerrarSessao } from '@/lib/erros-api';
+import { chamarProxyCliente, encerrarSessao } from '@/lib/api-navegador';
 import type { Usuario } from '@/lib/tipos';
 
 export function PrimeiroAcessoFluxo({ usuarioInicial }: { usuarioInicial: Usuario }) {

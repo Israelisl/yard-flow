@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { CadastroAutenticador } from '@/components/CadastroAutenticador';
 import { CampoSenha } from '@/components/CampoSenha';
 import { FormularioTrocaSenha } from '@/components/FormularioTrocaSenha';
-import { chamarProxyCliente } from '@/lib/erros-api';
+import { chamarProxyCliente } from '@/lib/api-navegador';
 import type { Usuario } from '@/lib/tipos';
 
 const ESTILO_SECAO = { display: 'flex', flexDirection: 'column', gap: '14px' } as const;

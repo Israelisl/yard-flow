@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { AlertaOperacao, EstadoErro, EstadoVazio, SkeletonTabela } from '@/components/Estados';
-import { buscarUsuarioLogado, chamarProxyCliente, formatarDataSomentePtBr, hojeEmSaoPaulo } from '@/lib/erros-api';
+import { buscarUsuarioLogado, chamarProxyCliente } from '@/lib/api-navegador';
+import { formatarDataSomentePtBr, hojeEmSaoPaulo } from '@/lib/formatos';
 import type { Cacamba, ItemResumo, Usuario } from '@/lib/tipos';
 
 interface ProgramacaoItem {

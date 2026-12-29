@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { hojeEmSaoPaulo } from '@/lib/erros-api';
+import { hojeEmSaoPaulo } from '@/lib/formatos';
 import { montar, simularApi } from '@/test-utils/montar';
 import ProgramacoesPage from './page';
 

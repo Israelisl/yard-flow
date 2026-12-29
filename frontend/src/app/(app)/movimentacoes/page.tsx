@@ -6,23 +6,15 @@ import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { BotaoExportar } from '@/components/BotaoExportar';
 import { AlertaOperacao, EstadoErro, EstadoVazio, SkeletonTabela } from '@/components/Estados';
 import { MenuAcoesLinha, type ItemMenuAcao } from '@/components/MenuAcoesLinha';
-import {
-  buscarUsuarioLogado,
-  chamarProxyCliente,
-  formatarDataPtBr,
-  formatarKgPtBr,
-  hojeEmSaoPaulo,
-  lerNumeroPtBr,
-  rotuloStatusCarga,
-  rotuloTipoOperacao,
-} from '@/lib/erros-api';
+import { buscarUsuarioLogado, chamarProxyCliente } from '@/lib/api-navegador';
+import { formatarDataPtBr, formatarKgPtBr, hojeEmSaoPaulo, lerNumeroPtBr } from '@/lib/formatos';
 import {
   cacambaServeParaAba,
   dataHoraDoCampo,
   prepararFormularioParaCorrecao,
   type AbaMovimentacao,
 } from '@/lib/movimentacoes-correcao';
-import { VOCABULARIO } from '@/lib/vocabulario';
+import { VOCABULARIO, rotuloStatusCarga, rotuloTipoOperacao } from '@/lib/vocabulario';
 import {
   podeExecutar,
   podeExportar,

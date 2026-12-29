@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { CanalSuporteFeedback } from '@/components/CanalSuporteFeedback';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { YardFlowLogoHorizontal } from '@/components/YardFlowMarca';
-import { encerrarSessao } from '@/lib/erros-api';
+import { encerrarSessao } from '@/lib/api-navegador';
 import type { Usuario } from '@/lib/tipos';
 
 const ITENS_NAV = [

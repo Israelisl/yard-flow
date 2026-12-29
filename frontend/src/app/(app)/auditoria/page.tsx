@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { EstadoErro, EstadoVazio, SkeletonTabela } from '@/components/Estados';
 import { ACOES_AUDITORIA, detalhesDaMudanca, rotuloAcao, rotuloAlvo } from '@/lib/auditoria';
-import { chamarProxyCliente, formatarDataPtBr } from '@/lib/erros-api';
+import { chamarProxyCliente } from '@/lib/api-navegador';
+import { formatarDataPtBr } from '@/lib/formatos';
 
 interface RegistroAuditoria {
   id: number | string;

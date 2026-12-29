@@ -7,7 +7,8 @@ import { EstadoErro, EstadoVazio, SkeletonTabela } from '@/components/Estados';
 import { BotaoCopiar } from '@/components/BotaoCopiar';
 import { Janela } from '@/components/Janela';
 import { MenuAcoesLinha } from '@/components/MenuAcoesLinha';
-import { buscarUsuarioLogado, chamarProxyCliente, formatarDataPtBr } from '@/lib/erros-api';
+import { buscarUsuarioLogado, chamarProxyCliente } from '@/lib/api-navegador';
+import { formatarDataPtBr } from '@/lib/formatos';
 import type { PerfilUsuario, RotulosPerfis } from '@/lib/tipos';
 
 interface UsuarioLista {

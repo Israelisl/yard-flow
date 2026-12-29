@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { buscarUsuarioLogado, chamarProxyCliente } from '@/lib/erros-api';
+import { buscarUsuarioLogado, chamarProxyCliente } from '@/lib/api-navegador';
 import { ROTULOS_FERRAMENTA, VOCABULARIO } from '@/lib/vocabulario';
 
 type Canto = 'bottom-right' | 'bottom-left' | 'top-right' | 'top-left';

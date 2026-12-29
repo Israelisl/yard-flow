@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { CampoSenha } from '@/components/CampoSenha';
 import { EstadoErro, SkeletonCards } from '@/components/Estados';
 import { Janela } from '@/components/Janela';
-import { buscarUsuarioLogado, chamarProxyCliente } from '@/lib/erros-api';
+import { buscarUsuarioLogado, chamarProxyCliente } from '@/lib/api-navegador';
 import type { Usuario } from '@/lib/tipos';
 
 interface ConfiguracoesEmpresaDados {

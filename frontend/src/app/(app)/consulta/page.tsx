@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { AlertaOperacao } from '@/components/Estados';
-import { chamarProxyCliente } from '@/lib/erros-api';
+import { chamarProxyCliente } from '@/lib/api-navegador';
 import { ROTULOS_FERRAMENTA, VOCABULARIO } from '@/lib/vocabulario';
 
 interface RespostaConsulta {
