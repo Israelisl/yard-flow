@@ -115,8 +115,6 @@ export interface ResumoDashboard {
   emPatioInternoFixas?: number;
   painelPatioInternoAtivo?: boolean;
   subcontratadas?: { total: number; itens: Array<{ id: number; nome: string; quantidade: number }> };
-  porLocal: Array<{ local: ItemResumo; total: number }>;
-  porSubcontratada: Array<{ subcontratada: ItemResumo; total: number }>;
 }
 
 export interface EstoqueSubcontratadas {
