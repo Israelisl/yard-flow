@@ -348,6 +348,8 @@ describe('Consultas prontas (9) e dashboards (4): isolamento, autorização, tet
     const chat = new ConsultaIaService(tenantDb, dashboard);
     const admin = { perfil: 'ADMIN' as const, tenantId: c.empresa.id };
     expect((await chat.responder('Quais caçambas estão vazias?', admin)).resposta).toMatch(/^Há 124 .* e mais 114\.$/);
-    expect((await chat.responder('Quais caçambas estão há mais tempo fora?', admin)).resposta).toContain('1 de 1');
+    expect((await chat.responder('Quais caçambas estão há mais tempo fora?', admin)).resposta).toContain(
+      'Há 1 caçamba(s) fora do pátio, da mais antiga para a mais recente:',
+    );
   });
 });
