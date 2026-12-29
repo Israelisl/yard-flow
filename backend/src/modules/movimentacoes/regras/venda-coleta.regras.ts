@@ -5,9 +5,9 @@ import {
   type LocalDoRetorno,
   type MaterialDoRetorno,
 } from './retorno-cheia.regras';
+import { violacaoDoMaterial } from './material.regras';
 import { TOLERANCIA_RELOGIO_MS } from './saida-vazia.regras';
 import {
-  ehPoli,
   estado,
   formatarDataHora,
   regra,
@@ -88,33 +88,8 @@ export function avaliarVendaColeta(e: EntradaVendaColeta): AvaliacaoVendaColeta 
 
   const materialMudou = material.id !== cacamba.materialAtual?.id;
   if (materialMudou) {
-    if (!material.ativo) {
-      return recusar(regra('MATERIAL_INATIVO', `O material ${material.nome} está inativo.`));
-    }
-    if (!material.compradora.ativo) {
-      return recusar(
-        regra(
-          'COMPRADORA_INATIVA',
-          `A compradora ${material.compradora.nome}, do material ${material.nome}, está inativa.`,
-        ),
-      );
-    }
-    if (material.compradora.transportadoraId !== cacamba.proprietarioId) {
-      return recusar(
-        regra(
-          'MATERIAL_DE_OUTRO_PROPRIETARIO',
-          `O material ${material.nome} não pode ser vendido na caçamba ${cacamba.numero}: a compradora ${material.compradora.nome} não atende o proprietário dela.`,
-        ),
-      );
-    }
-    if (!material.permitePoli && ehPoli(cacamba.tipoRecipiente)) {
-      return recusar(
-        regra(
-          'MATERIAL_SO_ROLL_ON',
-          `O material ${material.nome} só pode ir em caçamba roll-on, e a ${cacamba.numero} é poli.`,
-        ),
-      );
-    }
+    const violacaoMaterial = violacaoDoMaterial(material, cacamba, 'vendido');
+    if (violacaoMaterial) return recusar(violacaoMaterial);
   }
 
   const liquido = centesimos(pesagem.pesoBrutoKg) - centesimos(pesagem.taraKg);
