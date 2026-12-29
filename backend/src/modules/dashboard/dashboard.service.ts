@@ -65,67 +65,71 @@ export class DashboardService {
     const doProprietario = proprietarioId ? eq(cacambas.proprietarioId, proprietarioId) : undefined;
 
     const [status, [{ bloqueadas }], [{ emExternas }], [{ emFixas }], locaisQtd, subsQtd, cheias, donos, [cfg]] =
-      await this.tenantDb.emTransacao((tx) =>
-        Promise.all([
-          tx
-            .select({ status: cacambas.statusCarga, quantidade: count() })
-            .from(cacambas)
-            .where(doProprietario)
-            .groupBy(cacambas.statusCarga),
+      await this.tenantDb.emTransacao(
+        // uma por vez: a transação usa uma conexão só, e o pg 9 deixa de enfileirar consultas
+        async (tx) =>
+          [
+            await tx
+              .select({ status: cacambas.statusCarga, quantidade: count() })
+              .from(cacambas)
+              .where(doProprietario)
+              .groupBy(cacambas.statusCarga),
 
-          tx
-            .select({ bloqueadas: count() })
-            .from(cacambas)
-            .where(and(eq(cacambas.bloqueada, true), doProprietario)),
+            await tx
+              .select({ bloqueadas: count() })
+              .from(cacambas)
+              .where(and(eq(cacambas.bloqueada, true), doProprietario)),
 
-          tx
-            .select({ emExternas: count() })
-            .from(cacambas)
-            .where(and(eq(cacambas.statusCarga, 'EM_ENCHIMENTO'), isNotNull(cacambas.subcontratadaId), doProprietario)),
+            await tx
+              .select({ emExternas: count() })
+              .from(cacambas)
+              .where(
+                and(eq(cacambas.statusCarga, 'EM_ENCHIMENTO'), isNotNull(cacambas.subcontratadaId), doProprietario),
+              ),
 
-          tx
-            .select({ emFixas: count() })
-            .from(cacambas)
-            .where(and(eq(cacambas.statusCarga, 'EM_ENCHIMENTO'), isNotNull(cacambas.localId), doProprietario)),
+            await tx
+              .select({ emFixas: count() })
+              .from(cacambas)
+              .where(and(eq(cacambas.statusCarga, 'EM_ENCHIMENTO'), isNotNull(cacambas.localId), doProprietario)),
 
-          tx
-            .select({ id: locais.id, nome: locais.nome, funcao: locais.funcao, quantidade: count(cacambas.id) })
-            .from(locais)
-            .leftJoin(cacambas, and(eq(cacambas.localId, locais.id), doProprietario))
-            .groupBy(locais.id)
-            .orderBy(asc(locais.funcao), asc(locais.nome)),
+            await tx
+              .select({ id: locais.id, nome: locais.nome, funcao: locais.funcao, quantidade: count(cacambas.id) })
+              .from(locais)
+              .leftJoin(cacambas, and(eq(cacambas.localId, locais.id), doProprietario))
+              .groupBy(locais.id)
+              .orderBy(asc(locais.funcao), asc(locais.nome)),
 
-          tx
-            .select({ id: subcontratadas.id, nome: subcontratadas.nome, quantidade: count(cacambas.id) })
-            .from(subcontratadas)
-            .leftJoin(cacambas, and(eq(cacambas.subcontratadaId, subcontratadas.id), doProprietario))
-            .groupBy(subcontratadas.id)
-            .orderBy(desc(count(cacambas.id)), asc(subcontratadas.nome)),
+            await tx
+              .select({ id: subcontratadas.id, nome: subcontratadas.nome, quantidade: count(cacambas.id) })
+              .from(subcontratadas)
+              .leftJoin(cacambas, and(eq(cacambas.subcontratadaId, subcontratadas.id), doProprietario))
+              .groupBy(subcontratadas.id)
+              .orderBy(desc(count(cacambas.id)), asc(subcontratadas.nome)),
 
-          tx
-            .select({ materialId: materiais.id, material: materiais.nome, quantidade: count(cacambas.id) })
-            .from(cacambas)
-            .leftJoin(materiais, eq(cacambas.materialAtualId, materiais.id))
-            .where(and(eq(cacambas.statusCarga, 'CHEIA_P_VENDA'), doProprietario))
-            .groupBy(materiais.id)
-            .orderBy(desc(count(cacambas.id)), asc(materiais.nome)),
+            await tx
+              .select({ materialId: materiais.id, material: materiais.nome, quantidade: count(cacambas.id) })
+              .from(cacambas)
+              .leftJoin(materiais, eq(cacambas.materialAtualId, materiais.id))
+              .where(and(eq(cacambas.statusCarga, 'CHEIA_P_VENDA'), doProprietario))
+              .groupBy(materiais.id)
+              .orderBy(desc(count(cacambas.id)), asc(materiais.nome)),
 
-          tx
-            .select({ id: transportadoras.id, nome: transportadoras.nome, quantidade: count(cacambas.id) })
-            .from(transportadoras)
-            .leftJoin(cacambas, eq(cacambas.proprietarioId, transportadoras.id))
-            .where(proprietarioId ? eq(transportadoras.id, proprietarioId) : undefined)
-            .groupBy(transportadoras.id)
-            .orderBy(asc(transportadoras.nome)),
+            await tx
+              .select({ id: transportadoras.id, nome: transportadoras.nome, quantidade: count(cacambas.id) })
+              .from(transportadoras)
+              .leftJoin(cacambas, eq(cacambas.proprietarioId, transportadoras.id))
+              .where(proprietarioId ? eq(transportadoras.id, proprietarioId) : undefined)
+              .groupBy(transportadoras.id)
+              .orderBy(asc(transportadoras.nome)),
 
-          tx
-            .select({
-              comparacaoPesoAtiva: configuracoesEmpresa.comparacaoPesoAtiva,
-              painelPatioInternoAtivo: configuracoesEmpresa.painelPatioInternoAtivo,
-            })
-            .from(configuracoesEmpresa)
-            .limit(1),
-        ]),
+            await tx
+              .select({
+                comparacaoPesoAtiva: configuracoesEmpresa.comparacaoPesoAtiva,
+                painelPatioInternoAtivo: configuracoesEmpresa.painelPatioInternoAtivo,
+              })
+              .from(configuracoesEmpresa)
+              .limit(1),
+          ] as const,
       );
 
     const comparacaoPesoAtiva = cfg?.comparacaoPesoAtiva ?? true;
