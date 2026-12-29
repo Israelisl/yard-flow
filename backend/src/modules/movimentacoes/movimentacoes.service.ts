@@ -18,6 +18,7 @@ import {
   type SQL,
 } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
+import { noPeriodo } from '../../common/fuso';
 import { chaveReutilizada, travarChave } from '../../common/idempotencia';
 import {
   cacambas,
@@ -151,12 +152,7 @@ export class MovimentacoesService {
             f.subcontratadaId ? eq(movimentacoes.subcontratadaId, f.subcontratadaId) : undefined,
             f.tipoOperacao ? eq(movimentacoes.tipoOperacao, f.tipoOperacao) : undefined,
             f.nfPendente === undefined ? undefined : f.nfPendente ? this.vendaSemNf(tx) : not(this.vendaSemNf(tx)),
-            f.de
-              ? sql`${movimentacoes.dataHora} >= ${f.de}::date::timestamp at time zone 'America/Sao_Paulo'`
-              : undefined,
-            f.ate
-              ? sql`${movimentacoes.dataHora} < (${f.ate}::date + 1)::timestamp at time zone 'America/Sao_Paulo'`
-              : undefined,
+            noPeriodo(movimentacoes.dataHora, f),
           ),
         )
         .orderBy(desc(movimentacoes.dataHora), desc(movimentacoes.criadoEm), desc(movimentacoes.id))

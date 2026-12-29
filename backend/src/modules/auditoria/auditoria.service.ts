@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { and, count, desc, eq, gte, lt, sql } from 'drizzle-orm';
+import { and, count, desc, eq } from 'drizzle-orm';
+import { noPeriodo } from '../../common/fuso';
 import { obterRequestIdAtual } from '../../common/logging/request-context';
 import { sanitizarObjetoLog, sanitizarTextoLog } from '../../common/logging/sanitizador-log';
 import { auditoria, usuarios } from '../../db/schema';
@@ -67,8 +68,7 @@ export class AuditoriaService {
       f.acao ? eq(auditoria.acao, f.acao) : undefined,
       f.alvoTipo ? eq(auditoria.alvoTipo, f.alvoTipo) : undefined,
       f.alvoId ? eq(auditoria.alvoId, f.alvoId) : undefined,
-      f.de ? gte(auditoria.criadoEm, sql`${f.de}::date::timestamp at time zone 'America/Sao_Paulo'`) : undefined,
-      f.ate ? lt(auditoria.criadoEm, sql`(${f.ate}::date + 1)::timestamp at time zone 'America/Sao_Paulo'`) : undefined,
+      noPeriodo(auditoria.criadoEm, f),
     );
     return this.db.emTransacao(async (tx) => {
       const itens = await tx

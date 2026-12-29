@@ -1,5 +1,6 @@
 import { deflateRawSync } from 'node:zlib';
 import { BadRequestException } from '@nestjs/common';
+import { FUSO_OPERACAO } from '../../common/fuso';
 import { removerUnicodeInvisivel } from '../../common/pipes/sanitizar-unicode.pipe';
 
 export const TETO_LINHAS_EXPORTACAO = 5_000;
@@ -20,7 +21,7 @@ export function neutralizarFormula(valor: Exclude<ValorCelula, Date>): string {
 
 /** Data como o Excel guarda: dias desde 1899-12-30, na hora de São Paulo. */
 function dataParaSerial(data: Date): number {
-  const local = data.toLocaleString('sv-SE', { timeZone: 'America/Sao_Paulo' }).replace(' ', 'T');
+  const local = data.toLocaleString('sv-SE', { timeZone: FUSO_OPERACAO }).replace(' ', 'T');
   return Date.parse(`${local}Z`) / 86_400_000 + 25_569;
 }
 

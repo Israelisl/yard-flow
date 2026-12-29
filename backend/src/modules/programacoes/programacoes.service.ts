@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { and, asc, desc, eq } from 'drizzle-orm';
 import { erroNegocio } from '../../common/cadastro/erro-negocio';
+import { FUSO_OPERACAO } from '../../common/fuso';
 import { cacambas, compradoras, locais, materiais, programacoesColeta, usuarios } from '../../db/schema';
 import { TenantDbService, type Transacao } from '../../db/tenant-db.service';
 import { AuditoriaService } from '../auditoria/auditoria.service';
@@ -84,7 +85,7 @@ export class ProgramacoesService {
   }
 
   async criar(dto: CriarProgramacaoDto, usuarioId: number, agora = new Date()) {
-    const hoje = agora.toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+    const hoje = agora.toLocaleDateString('sv-SE', { timeZone: FUSO_OPERACAO });
     if (dto.dataPrevista < hoje) {
       throw erroNegocio(422, 'DATA_PREVISTA_NO_PASSADO', 'A data prevista da coleta não pode ser anterior a hoje.');
     }
