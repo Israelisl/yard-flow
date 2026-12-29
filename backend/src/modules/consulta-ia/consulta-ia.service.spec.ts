@@ -3,7 +3,7 @@ import type { TenantDbService } from '../../db/tenant-db.service';
 import type { DashboardService } from '../dashboard/dashboard.service';
 import { ConsultaIaService } from './consulta-ia.service';
 
-const admin = { perfil: 'ADMIN' as const, tenantId: 1 };
+const admin = { perfil: 'ADMIN' as const, tenantId: 'empresa-a' };
 const numeros = (n: number) => Array.from({ length: n }, (_, i) => `C${i + 1}`);
 
 /** Serviço sem banco: `total` é o que existe, `lidas` é quantas linhas a consulta trouxe. */
@@ -11,10 +11,10 @@ function chat(total: number, lidas: number) {
   const itens = numeros(lidas).map((cacamba) => ({ cacamba, dataPrevista: '2026-12-26' }));
   const fora = numeros(lidas).map((numero) => ({ totalSemCorte: total, numero, unidadeExterna: 'Unidade A' }));
   return new ConsultaIaService(
-    { emTransacao: async () => fora } as unknown as TenantDbService,
+    { emTransacao: () => Promise.resolve(fora) } as unknown as TenantDbService,
     {
-      coletasProgramadas: async () => ({ total, itens }),
-      coletadasSemNfVenda: async () => ({ total, itens }),
+      coletasProgramadas: () => Promise.resolve({ total, itens }),
+      coletadasSemNfVenda: () => Promise.resolve({ total, itens }),
     } as unknown as DashboardService,
   );
 }
