@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { BotaoCopiar } from '@/components/BotaoCopiar';
-import { chamarProxyCliente } from '@/lib/erros-api';
+import { chamarProxyCliente } from '@/lib/api-navegador';
 
 /** Confirma a chave já gerada com um código do aplicativo e mostra os códigos de recuperação. */
 export function CadastroAutenticador({

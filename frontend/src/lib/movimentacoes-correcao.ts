@@ -1,4 +1,4 @@
-import { FUSO_OPERACAO } from './erros-api';
+import { FUSO_OPERACAO } from './formatos';
 import type { Cacamba, Movimentacao } from './tipos';
 
 export type AbaMovimentacao =

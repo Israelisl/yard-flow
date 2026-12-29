@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 import { Janela } from '@/components/Janela';
-import { chamarProxyCliente } from '@/lib/erros-api';
+import { chamarProxyCliente } from '@/lib/api-navegador';
 import type { PerfilUsuario } from '@/lib/tipos';
 
 export function CanalSuporteFeedback({ perfil }: { perfil: PerfilUsuario }) {

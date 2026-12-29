@@ -5,13 +5,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { AlertaOperacao, EstadoErro, EstadoVazio, SkeletonPainelQuadro, SkeletonTabela } from '@/components/Estados';
 import { Janela } from '@/components/Janela';
 import { calcularIndicadoresPainel, montarCelulasSituacaoPainel } from '@/lib/dashboard-indicadores';
-import {
-  buscarUsuarioLogado,
-  chamarProxyCliente,
-  formatarDataPtBr,
-  rotuloStatusCarga,
-  rotuloTipoParceiro,
-} from '@/lib/erros-api';
+import { buscarUsuarioLogado, chamarProxyCliente } from '@/lib/api-navegador';
+import { formatarDataPtBr } from '@/lib/formatos';
 import {
   podeExecutar,
   type EstoqueSubcontratadas,
@@ -20,7 +15,7 @@ import {
   type UnidadeExternaCadastro,
   type Usuario,
 } from '@/lib/tipos';
-import { TIPOS_PARCEIRO, VOCABULARIO } from '@/lib/vocabulario';
+import { TIPOS_PARCEIRO, VOCABULARIO, rotuloStatusCarga, rotuloTipoParceiro } from '@/lib/vocabulario';
 
 const UNIDADES_VISIVEIS = 3;
 const PARADAS_VISIVEIS = 5;

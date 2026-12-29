@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, it } from 'vitest';
 
-const css = readFileSync(resolve(import.meta.dirname, 'tokens.css'), 'utf8');
+const css = ['tokens', 'base'].map((n) => readFileSync(resolve(import.meta.dirname, `${n}.css`), 'utf8')).join('\n');
 
 const luminancia = (hex: string) => {
   const [r, g, b] = [1, 3, 5].map((i) => {

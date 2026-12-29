@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AlertaOperacao, EstadoErro, EstadoVazio, SkeletonTabela } from '@/components/Estados';
 import { Janela } from '@/components/Janela';
 import { MenuAcoesLinha } from '@/components/MenuAcoesLinha';
-import { buscarUsuarioLogado, chamarProxyCliente, rotuloFuncaoLocal, rotuloTipoParceiro } from '@/lib/erros-api';
+import { buscarUsuarioLogado, chamarProxyCliente } from '@/lib/api-navegador';
 import type {
   CompradoraCadastro,
   FuncaoLocal,
@@ -15,7 +15,7 @@ import type {
   UnidadeExternaCadastro,
   Usuario,
 } from '@/lib/tipos';
-import { TIPOS_PARCEIRO } from '@/lib/vocabulario';
+import { TIPOS_PARCEIRO, rotuloFuncaoLocal, rotuloTipoParceiro } from '@/lib/vocabulario';
 
 type AbaCadastro = 'unidades' | 'locais' | 'materiais' | 'compradoras' | 'transportadoras';
 

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { extrairMensagemErro } from '@/lib/erros-api';
+import { extrairMensagemErro } from '@/lib/api-navegador';
 
 /** Baixa a planilha sem sair da tela: com um link comum, o erro da API abriria como JSON no navegador. */
 export function BotaoExportar({ arquivo, query }: { arquivo: string; query: string }) {

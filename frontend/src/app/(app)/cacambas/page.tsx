@@ -7,17 +7,11 @@ import { AlertaOperacao, EstadoErro, EstadoVazio, SkeletonTabela } from '@/compo
 import { BotaoExportar } from '@/components/BotaoExportar';
 import { Janela } from '@/components/Janela';
 import { MenuAcoesLinha } from '@/components/MenuAcoesLinha';
-import {
-  buscarUsuarioLogado,
-  chamarProxyCliente,
-  formatarKgPtBr,
-  lerNumeroPtBr,
-  rotuloPerfilUso,
-  rotuloTipoRecipiente,
-} from '@/lib/erros-api';
+import { buscarUsuarioLogado, chamarProxyCliente } from '@/lib/api-navegador';
+import { formatarKgPtBr, lerNumeroPtBr } from '@/lib/formatos';
 import { idDaUrl, montarQueryCacambas, situacaoInicial } from '@/lib/filtro-cacambas';
 import { podeExportar, type Cacamba, type ItemResumo, type Usuario } from '@/lib/tipos';
-import { VOCABULARIO } from '@/lib/vocabulario';
+import { VOCABULARIO, rotuloPerfilUso, rotuloTipoRecipiente } from '@/lib/vocabulario';
 
 const ROTULO_STATUS: Record<Cacamba['statusCarga'], { texto: string; classe: string }> = {
   VAZIA: { texto: 'Vazia', classe: 'badge badge-ok' },

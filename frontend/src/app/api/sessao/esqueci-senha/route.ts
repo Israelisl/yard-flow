@@ -7,7 +7,7 @@ import {
   respostaCorpoGrande,
 } from '@/lib/api-client';
 import { validarCsrfMutacao } from '@/lib/csrf';
-import { extrairMensagemErro } from '@/lib/erros-api';
+import { extrairMensagemErro } from '@/lib/api-navegador';
 
 export async function POST(req: NextRequest) {
   const csrf = validarCsrfMutacao(req);
