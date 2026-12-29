@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { buscarUsuarioLogado, chamarProxyCliente } from '@/lib/erros-api';
-import { VOCABULARIO } from '@/lib/vocabulario';
+import { ROTULOS_FERRAMENTA, VOCABULARIO } from '@/lib/vocabulario';
 
 type Canto = 'bottom-right' | 'bottom-left' | 'top-right' | 'top-left';
 
@@ -28,18 +28,6 @@ interface MensagemChat {
   bloqueada?: boolean;
   erro?: boolean;
 }
-
-const ROTULOS_FERRAMENTA: Record<string, string> = {
-  RESUMO_GERAL: 'Resumo geral',
-  CACAMBAS_BLOQUEADAS: 'Bloqueadas por NF',
-  MAIS_TEMPO_FORA: 'Há mais tempo fora',
-  ESTOQUE_EXTERNO: `Estoque em ${VOCABULARIO.unidadesExternasMin}`,
-  CACAMBAS_VAZIAS: 'Caçambas vazias',
-  CACAMBAS_CHEIAS: 'Cheias para venda',
-  COLETAS_PROGRAMADAS: 'Coletas programadas',
-  PARADAS_HA_MAIS_DE_N_DIAS: 'Paradas há mais dias',
-  COLETADAS_SEM_NF_VENDA: 'Coletadas sem NF de venda',
-};
 
 const SUGESTOES_RAPIDAS = [
   'Resumo geral das caçambas',

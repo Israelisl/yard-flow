@@ -15,6 +15,7 @@ import type {
   UnidadeExternaCadastro,
   Usuario,
 } from '@/lib/tipos';
+import { TIPOS_PARCEIRO } from '@/lib/vocabulario';
 
 type AbaCadastro = 'unidades' | 'locais' | 'materiais' | 'compradoras' | 'transportadoras';
 
@@ -27,7 +28,6 @@ const ABAS: Array<{ id: AbaCadastro; label: string; novoLabel: string; rota: str
 ];
 
 const FUNCOES_LOCAL: FuncaoLocal[] = ['VAZIAS_GIRO', 'FIXAS', 'CHEIAS_VENDA', 'MISTO', 'FORA_OPERACAO'];
-const TIPOS_PARCEIRO: TipoParceiro[] = ['UNIDADE_EXTERNA', 'SUBCONTRATADA', 'CLIENTE', 'OPERACAO_EXTERNA'];
 
 interface AlvoExclusao {
   id: number;

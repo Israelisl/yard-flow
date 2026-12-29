@@ -1,12 +1,14 @@
 import type { Usuario } from './tipos';
 
+export const FUSO_OPERACAO = 'America/Sao_Paulo';
+
 export function formatarDataPtBr(iso: string): string {
   const data = new Date(iso);
   if (Number.isNaN(data.getTime())) return iso;
   return new Intl.DateTimeFormat('pt-BR', {
     dateStyle: 'short',
     timeStyle: 'short',
-    timeZone: 'America/Sao_Paulo',
+    timeZone: FUSO_OPERACAO,
   }).format(data);
 }
 
@@ -17,7 +19,7 @@ export function formatarDataSomentePtBr(iso: string): string {
   }
   const data = new Date(iso);
   if (Number.isNaN(data.getTime())) return iso;
-  return new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeZone: 'America/Sao_Paulo' }).format(data);
+  return new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeZone: FUSO_OPERACAO }).format(data);
 }
 
 const ROTULOS_STATUS_CARGA: Record<string, string> = {
@@ -120,7 +122,7 @@ export function extrairMensagemErro(payload: unknown, fallback = 'Não foi poss�
 
 /** Data de hoje (AAAA-MM-DD) em São Paulo: `toISOString` já vira o dia seguinte às 21h. */
 export function hojeEmSaoPaulo(agora = new Date()): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(agora);
+  return new Intl.DateTimeFormat('en-CA', { timeZone: FUSO_OPERACAO }).format(agora);
 }
 
 /**

@@ -20,11 +20,10 @@ import {
   type UnidadeExternaCadastro,
   type Usuario,
 } from '@/lib/tipos';
-import { VOCABULARIO } from '@/lib/vocabulario';
+import { TIPOS_PARCEIRO, VOCABULARIO } from '@/lib/vocabulario';
 
 const UNIDADES_VISIVEIS = 3;
 const PARADAS_VISIVEIS = 5;
-const TIPOS_PARCEIRO: TipoParceiro[] = ['UNIDADE_EXTERNA', 'SUBCONTRATADA', 'CLIENTE', 'OPERACAO_EXTERNA'];
 
 const contar = (n: number, singular: string, plural: string) => `${n} ${n === 1 ? singular : plural}`;
 

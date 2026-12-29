@@ -1,3 +1,4 @@
+import { FUSO_OPERACAO } from './erros-api';
 import type { Cacamba, Movimentacao } from './tipos';
 
 export type AbaMovimentacao =
@@ -52,7 +53,7 @@ export interface DadosFormularioCorrecao {
 
 /** ISO para o valor de `datetime-local`, no horário de São Paulo (o da operação, não o do aparelho). */
 export function dataHoraParaCampo(iso: string): string {
-  return new Date(iso).toLocaleString('sv-SE', { timeZone: 'America/Sao_Paulo' }).replace(' ', 'T');
+  return new Date(iso).toLocaleString('sv-SE', { timeZone: FUSO_OPERACAO }).replace(' ', 'T');
 }
 
 /** Valor do campo para a API; sem alteração, devolve o instante original (o campo perde os milissegundos). */
