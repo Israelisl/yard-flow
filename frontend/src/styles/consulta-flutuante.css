@@ -1,0 +1,348 @@
+/* Ações flutuantes (voltar ao topo + widget de consulta arrastável em balão) */
+.fab-topo-wrap {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 58;
+  transition: bottom 180ms ease;
+}
+
+.fab-topo-wrap-acima {
+  bottom: 84px;
+}
+
+.fab-consulta-float {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 62;
+  will-change: transform;
+}
+
+.fab-consulta-snap {
+  transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.fab-consulta-fallback {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 62;
+}
+
+.fab-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  pointer-events: auto;
+}
+
+.fab-tooltip {
+  position: absolute;
+  right: calc(100% + 10px);
+  white-space: nowrap;
+  padding: 6px 12px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  background: var(--text);
+  color: var(--bg);
+  border: 1px solid var(--border-strong);
+  border-radius: 9999px;
+  opacity: 0;
+  transform: translateX(6px);
+  pointer-events: none;
+  transition:
+    opacity 160ms ease,
+    transform 160ms ease;
+}
+
+.fab-tooltip-direita {
+  right: auto;
+  left: calc(100% + 10px);
+  transform: translateX(-6px);
+}
+
+.fab-item:hover .fab-tooltip,
+.fab-item:focus-within .fab-tooltip {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+.fab-btn {
+  width: 48px;
+  height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.14);
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    transform 160ms ease;
+}
+
+.fab-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  transform: translateY(-1px);
+}
+
+.fab-btn-round {
+  width: 52px;
+  height: 52px;
+  border-radius: 9999px;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+
+.fab-btn-round:active {
+  cursor: grabbing;
+}
+
+.fab-btn-accent {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.fab-btn-accent:hover {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+  color: var(--accent-contrast);
+}
+
+@keyframes chatBalaoEntrar {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.chat-consulta {
+  position: fixed;
+  z-index: 61;
+  pointer-events: auto;
+  width: min(390px, calc(100vw - 32px));
+  max-height: min(520px, calc(100vh - 120px));
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-top: 3px solid var(--accent);
+  border-radius: 20px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.2);
+  overflow: hidden;
+  animation: chatBalaoEntrar 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.chat-anchor-bottom-right {
+  right: 20px;
+  bottom: 84px;
+  transform-origin: bottom right;
+}
+
+.chat-anchor-bottom-left {
+  left: 20px;
+  bottom: 84px;
+  transform-origin: bottom left;
+}
+
+.chat-anchor-top-right {
+  right: 20px;
+  top: 84px;
+  transform-origin: top right;
+}
+
+.chat-anchor-top-left {
+  left: 20px;
+  top: 84px;
+  transform-origin: top left;
+}
+
+.chat-balao-bottom-right {
+  border-bottom-right-radius: 6px;
+}
+
+.chat-balao-bottom-left {
+  border-bottom-left-radius: 6px;
+}
+
+.chat-balao-top-right {
+  border-top-right-radius: 6px;
+}
+
+.chat-balao-top-left {
+  border-top-left-radius: 6px;
+}
+
+.chat-consulta-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  background: var(--surface-subtle);
+  border-bottom: 1px solid var(--border);
+}
+
+.chat-consulta-title {
+  font-family: var(--font-display), Impact, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.chat-consulta-close {
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.chat-consulta-close:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.chat-consulta-body {
+  flex: 1;
+  min-height: 200px;
+  max-height: 360px;
+  overflow-y: auto;
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+}
+
+.chat-consulta-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chat-chip {
+  text-align: left;
+  padding: 7px 14px;
+  font-size: 0.8125rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 9999px;
+  background: var(--surface-subtle);
+  color: var(--text);
+  cursor: pointer;
+  transition:
+    border-color 150ms ease,
+    color 150ms ease,
+    background-color 150ms ease;
+}
+
+.chat-chip:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--surface);
+}
+
+.chat-consulta-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.chat-msg {
+  padding: 10px 14px;
+  border-radius: 16px;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  max-width: 90%;
+  word-break: break-word;
+}
+
+.chat-msg-user {
+  align-self: flex-end;
+  background: var(--accent);
+  color: var(--accent-contrast);
+  border-bottom-right-radius: 4px;
+}
+
+.chat-msg-bot {
+  align-self: flex-start;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-bottom-left-radius: 4px;
+}
+
+.chat-msg-danger {
+  align-self: flex-start;
+  background: var(--danger-bg);
+  border: 1px solid var(--danger);
+  color: var(--danger);
+  border-bottom-left-radius: 4px;
+}
+
+.chat-msg-tag {
+  display: inline-block;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: var(--accent);
+  margin-bottom: 4px;
+}
+
+.chat-consulta-form {
+  display: flex;
+  gap: 8px;
+  padding: var(--space-3);
+  border-top: 1px solid var(--border);
+  background: var(--surface-subtle);
+}
+
+.chat-consulta-form input {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  padding: 6px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 9999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.875rem;
+}
+
+.chat-enviar-btn {
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 9999px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fab-topo-wrap,
+  .fab-consulta-snap,
+  .fab-tooltip,
+  .fab-btn,
+  .chat-chip {
+    transition: none;
+  }
+
+  .chat-consulta {
+    animation: none;
+  }
+}

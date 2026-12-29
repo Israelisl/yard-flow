@@ -2,7 +2,16 @@ import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
 import { connection } from 'next/server';
 import { AcoesFlutuantes } from '@/components/AcoesFlutuantes';
+// a ordem é a da cascata: trocar muda o visual
 import '../styles/tokens.css';
+import '../styles/base.css';
+import '../styles/inicio-topo.css';
+import '../styles/formularios-e-tabelas.css';
+import '../styles/telas-pequenas.css';
+import '../styles/consulta-flutuante.css';
+import '../styles/inicio-secoes.css';
+import '../styles/menus-e-janelas.css';
+import '../styles/painel.css';
 
 const bigShoulders = localFont({
   src: './fonts/big-shoulders-variable.woff2',
