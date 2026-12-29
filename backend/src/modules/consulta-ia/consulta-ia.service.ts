@@ -198,7 +198,7 @@ export class ConsultaIaService {
 
     const resumo = await this.dashboardService.resumo();
     const resposta =
-      `Resumo atual: ${resumo.total} caçamba(s) cadastrada(s) — ` +
+      `Resumo atual: ${resumo.total} caçamba(s) cadastrada(s): ` +
       `${resumo.porStatus.VAZIA} vazia(s), ${resumo.porStatus.EM_ENCHIMENTO} em enchimento, ` +
       `${resumo.porStatus.CHEIA_P_VENDA} cheia(s) para venda` +
       (resumo.comparacaoPesoAtiva || resumo.bloqueadas > 0 ? ` (${resumo.bloqueadas} bloqueada(s))` : '') +
