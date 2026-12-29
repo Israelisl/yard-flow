@@ -5,7 +5,7 @@ Sistema operacional para controle de caçambas **roll-on/roll-off** e **poliguin
 O PostgreSQL é a fonte única da verdade. Para integração com planilhas:
 - **Google Sheets, uma única empresa (opcional):** cada movimentação é enviada direto para a planilha da empresa configurada nas variáveis `GOOGLE_*`. Sem elas, nada é enviado.
 - **Google Sheets por empresa (não está pronta):** a fila existe só no banco. Nenhum fluxo do sistema a preenche nem a consome.
-- **Excel (planejado):** exportação pontual em `.xlsx` já disponível; sincronização contínua com Excel está no roadmap futuro.
+- **Excel:** exportação em `.xlsx` sob demanda. Não há sincronização contínua.
 
 ## Ciclo operacional
 
@@ -14,7 +14,32 @@ O PostgreSQL é a fonte única da verdade. Para integração com planilhas:
 3. **Retorno e conferência de NF:** pesagem rodoviária comparada ao peso da NF; divergência acima da tolerância bloqueia a venda automaticamente até correção auditada.
 4. **Venda, coleta e retorno:** agendamento diário de coleta, registro de venda/NF e retorno vazio para o pátio ou troca de caçamba fixa.
 
-## Arquitetura do repositório
+## Arquitetura
+
+Serviços do `docker-compose.prod.yml`:
+
+```mermaid
+flowchart LR
+  navegador["Navegador ou PWA"]
+  borda["HTTPS na borda<br/>Tailscale ou proxy reverso"]
+  subgraph servidor["Servidor (Docker Compose)"]
+    web["web: Next.js<br/>páginas e BFF"]
+    api["api: NestJS<br/>regras e permissões"]
+    banco[("PostgreSQL 16<br/>RLS por empresa")]
+  end
+  copia["Backup e WAL cifrados<br/>em outro disco"]
+  sheets["Google Sheets<br/>(opcional)"]
+
+  navegador -->|cookie HttpOnly| borda --> web
+  web -->|token de sessão| api
+  api -->|role sem BYPASSRLS| banco
+  banco -.-> copia
+  api -.->|cada movimentação| sheets
+```
+
+O navegador só fala com o `web`. O token fica num cookie que o JavaScript da página não lê, e o BFF só repassa rotas da allowlist. O `web` não alcança o banco: só a `api` está nas duas redes do Docker. Os controles estão em [SECURITY.md](SECURITY.md).
+
+## Pastas do repositório
 
 ```text
 yard-flow/

@@ -19,7 +19,8 @@ src/
 │       ├── programacoes/         Programação diária de coletas
 │       └── consulta/             Consulta em linguagem natural (somente leitura)
 ├── components/                   AppShell, Estados, FluxoEditorial, ThemeToggle
-└── lib/                          Cliente BFF, allowlist do proxy, erros, tipos e vocabulário
+├── lib/                          Chamadas à API (navegador e servidor), allowlist do proxy, formatos, vocabulário e tipos
+└── styles/                       CSS por área; a ordem dos imports em app/layout.tsx é a da cascata
 ```
 
 ## Variáveis de ambiente
@@ -55,9 +56,10 @@ npm run dev           # sobe em http://localhost:3001
 npm run lint          # ESLint (flat config do Next.js 16)
 npm run typecheck     # checagem TypeScript (tsc --noEmit)
 npm test              # testes unitários (Vitest)
+npm run test:cov      # testes com cobertura mínima, como no CI
 npm run build         # build de produção
 ```
 
 ### Testes de navegador (`npm run test:e2e`)
 
-Sete fluxos com Playwright contra a API e o build de produção. Antes de rodar: `npm run build` no `backend/` e no `frontend/`, `npx playwright install --only-shell chromium` e `DATABASE_URL_TEST` definida no ambiente (o `backend/.env` não é lido pelo Playwright). Os testes usam o mesmo servidor, mas criam e **apagam** um banco próprio, `yard_flow_e2e_test`; a API sobe na porta 3100 e o site na 3101.
+Treze fluxos com Playwright contra a API e o build de produção. Antes de rodar: `npm run build` no `backend/` e no `frontend/`, `npx playwright install --only-shell chromium` e `DATABASE_URL_TEST` definida no ambiente (o `backend/.env` não é lido pelo Playwright). Os testes usam o mesmo servidor, mas criam e **apagam** um banco próprio, `yard_flow_e2e_test`; a API sobe na porta 3100 e o site na 3101.
