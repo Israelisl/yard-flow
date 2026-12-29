@@ -1,3 +1,5 @@
+import type { Usuario } from './tipos';
+
 export function formatarDataPtBr(iso: string): string {
   const data = new Date(iso);
   if (Number.isNaN(data.getTime())) return iso;
@@ -129,6 +131,17 @@ export async function encerrarSessao(): Promise<void> {
   const res = await fetch('/api/sessao/logout', { method: 'POST' }).catch(() => null);
   const corpo = res?.ok ? ((await res.json().catch(() => null)) as { revogada?: boolean } | null) : null;
   window.location.assign(corpo?.revogada ? '/login' : '/login?motivo=saida-incompleta');
+}
+
+/** Quem está logado; `null` sem sessão ou sem rede. */
+export async function buscarUsuarioLogado(): Promise<Usuario | null> {
+  try {
+    const res = await fetch('/api/sessao/me', { cache: 'no-store' });
+    if (!res.ok) return null;
+    return ((await res.json()) as { usuario?: Usuario }).usuario ?? null;
+  } catch {
+    return null;
+  }
 }
 
 /** Chaves de envios sem resposta confirmada: repetir o mesmo envio usa a mesma chave e não grava em dobro. */

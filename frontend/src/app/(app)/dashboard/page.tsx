@@ -5,7 +5,13 @@ import { useCallback, useEffect, useState } from 'react';
 import { AlertaOperacao, EstadoErro, EstadoVazio, SkeletonPainelQuadro, SkeletonTabela } from '@/components/Estados';
 import { Janela } from '@/components/Janela';
 import { calcularIndicadoresPainel, montarCelulasSituacaoPainel } from '@/lib/dashboard-indicadores';
-import { chamarProxyCliente, formatarDataPtBr, rotuloStatusCarga, rotuloTipoParceiro } from '@/lib/erros-api';
+import {
+  buscarUsuarioLogado,
+  chamarProxyCliente,
+  formatarDataPtBr,
+  rotuloStatusCarga,
+  rotuloTipoParceiro,
+} from '@/lib/erros-api';
 import {
   podeExecutar,
   type EstoqueSubcontratadas,
@@ -70,14 +76,14 @@ export default function DashboardPage() {
   useEffect(() => {
     let ativo = true;
     void Promise.all([
-      fetch('/api/sessao/me', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)),
+      buscarUsuarioLogado(),
       chamarProxyCliente<ResumoDashboard>('/dashboard/resumo'),
       chamarProxyCliente<EstoqueSubcontratadas>('/dashboard/subcontratadas'),
       chamarProxyCliente<ParadasDashboard>('/dashboard/paradas'),
       chamarProxyCliente<PendenciasDashboard>('/dashboard/pendencias-operacionais'),
-    ]).then(([rMe, rResumo, rEstoque, rParadas, rPendencias]) => {
+    ]).then(([rUsuario, rResumo, rEstoque, rParadas, rPendencias]) => {
       if (!ativo) return;
-      if (rMe?.usuario) setUsuario(rMe.usuario as Usuario);
+      if (rUsuario) setUsuario(rUsuario);
       if (!rResumo.ok) {
         setErro(rResumo.mensagem);
         setCarregando(false);

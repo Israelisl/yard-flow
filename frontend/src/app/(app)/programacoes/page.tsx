@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { AlertaOperacao, EstadoErro, EstadoVazio, SkeletonTabela } from '@/components/Estados';
-import { chamarProxyCliente, formatarDataSomentePtBr, hojeEmSaoPaulo } from '@/lib/erros-api';
+import { buscarUsuarioLogado, chamarProxyCliente, formatarDataSomentePtBr, hojeEmSaoPaulo } from '@/lib/erros-api';
 import type { Cacamba, ItemResumo, Usuario } from '@/lib/tipos';
 
 interface ProgramacaoItem {
@@ -45,13 +45,13 @@ export default function ProgramacoesPage() {
     let ativo = true;
     const qs = filtroStatus ? `?status=${encodeURIComponent(filtroStatus)}` : '';
     void Promise.all([
-      fetch('/api/sessao/me', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)),
+      buscarUsuarioLogado(),
       chamarProxyCliente<ProgramacaoItem[]>(`/programacoes${qs}`),
       chamarProxyCliente<Cacamba[]>('/cacambas?statusCarga=CHEIA_P_VENDA'),
       chamarProxyCliente<ItemResumo[]>('/compradoras?ativo=true'),
-    ]).then(([rMe, rProg, rCac, rComp]) => {
+    ]).then(([rUsuario, rProg, rCac, rComp]) => {
       if (!ativo) return;
-      if (rMe?.usuario) setUsuario(rMe.usuario as Usuario);
+      if (rUsuario) setUsuario(rUsuario);
       const falha = [rProg, rCac, rComp].find((r) => !r.ok);
       if (falha && !falha.ok) {
         setErro(falha.mensagem);

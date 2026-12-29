@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { CampoSenha } from '@/components/CampoSenha';
 import { EstadoErro, SkeletonCards } from '@/components/Estados';
 import { Janela } from '@/components/Janela';
-import { chamarProxyCliente } from '@/lib/erros-api';
+import { buscarUsuarioLogado, chamarProxyCliente } from '@/lib/erros-api';
 import type { Usuario } from '@/lib/tipos';
 
 interface ConfiguracoesEmpresaDados {
@@ -34,13 +34,11 @@ export default function ConfiguracoesPage() {
   const carregar = useCallback(async () => {
     setCarregando(true);
     setErro(null);
-    const [rMe, res] = await Promise.all([
-      fetch('/api/sessao/me', { cache: 'no-store' })
-        .then((r) => (r.ok ? r.json() : null))
-        .catch(() => null),
+    const [rUsuario, res] = await Promise.all([
+      buscarUsuarioLogado(),
       chamarProxyCliente<ConfiguracoesEmpresaDados>('/configuracoes'),
     ]);
-    if (rMe?.usuario) setUsuario(rMe.usuario as Usuario);
+    if (rUsuario) setUsuario(rUsuario);
     if (!res.ok) {
       setErro(res.mensagem);
       setCarregando(false);

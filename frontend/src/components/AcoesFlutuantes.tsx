@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { chamarProxyCliente } from '@/lib/erros-api';
+import { buscarUsuarioLogado, chamarProxyCliente } from '@/lib/erros-api';
 import { VOCABULARIO } from '@/lib/vocabulario';
 
 type Canto = 'bottom-right' | 'bottom-left' | 'top-right' | 'top-left';
@@ -136,13 +136,9 @@ export function AcoesFlutuantes() {
     window.addEventListener('keydown', aoTeclar);
 
     let ativo = true;
-    void fetch('/api/sessao/me', { cache: 'no-store' })
-      .then((r) => {
-        if (ativo) setAutenticado(r.ok);
-      })
-      .catch(() => {
-        if (ativo) setAutenticado(false);
-      });
+    void buscarUsuarioLogado().then((u) => {
+      if (ativo) setAutenticado(u !== null);
+    });
 
     return () => {
       ativo = false;

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AlertaOperacao, EstadoErro, EstadoVazio, SkeletonTabela } from '@/components/Estados';
 import { Janela } from '@/components/Janela';
 import { MenuAcoesLinha } from '@/components/MenuAcoesLinha';
-import { chamarProxyCliente, rotuloFuncaoLocal, rotuloTipoParceiro } from '@/lib/erros-api';
+import { buscarUsuarioLogado, chamarProxyCliente, rotuloFuncaoLocal, rotuloTipoParceiro } from '@/lib/erros-api';
 import type {
   CompradoraCadastro,
   FuncaoLocal,
@@ -75,15 +75,15 @@ export default function CadastrosPage() {
   useEffect(() => {
     let ativoReq = true;
     void Promise.all([
-      fetch('/api/sessao/me', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)),
+      buscarUsuarioLogado(),
       chamarProxyCliente<UnidadeExternaCadastro[]>('/subcontratadas'),
       chamarProxyCliente<LocalCadastro[]>('/locais'),
       chamarProxyCliente<MaterialCadastro[]>('/materiais'),
       chamarProxyCliente<CompradoraCadastro[]>('/compradoras'),
       chamarProxyCliente<TransportadoraCadastro[]>('/transportadoras'),
-    ]).then(([rMe, rUni, rLoc, rMat, rComp, rTransp]) => {
+    ]).then(([rUsuario, rUni, rLoc, rMat, rComp, rTransp]) => {
       if (!ativoReq) return;
-      if (rMe?.usuario) setUsuario(rMe.usuario as Usuario);
+      if (rUsuario) setUsuario(rUsuario);
       const falha = [rUni, rLoc, rMat, rComp, rTransp].find((r) => !r.ok);
       if (falha && !falha.ok) {
         setErro(falha.mensagem);

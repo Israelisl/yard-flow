@@ -7,8 +7,8 @@ import { EstadoErro, EstadoVazio, SkeletonTabela } from '@/components/Estados';
 import { BotaoCopiar } from '@/components/BotaoCopiar';
 import { Janela } from '@/components/Janela';
 import { MenuAcoesLinha } from '@/components/MenuAcoesLinha';
-import { chamarProxyCliente, formatarDataPtBr } from '@/lib/erros-api';
-import type { PerfilUsuario, RotulosPerfis, Usuario } from '@/lib/tipos';
+import { buscarUsuarioLogado, chamarProxyCliente, formatarDataPtBr } from '@/lib/erros-api';
+import type { PerfilUsuario, RotulosPerfis } from '@/lib/tipos';
 
 interface UsuarioLista {
   id: number;
@@ -112,10 +112,7 @@ export default function UsuariosPage() {
 
   useEffect(() => {
     // sem o id, a própria linha só fica sem o atalho para Meu perfil
-    void fetch('/api/sessao/me', { cache: 'no-store' })
-      .then((r) => (r.ok ? (r.json() as Promise<{ usuario: Usuario }>) : null))
-      .then((d) => setMeuId(d?.usuario.id ?? null))
-      .catch(() => undefined);
+    void buscarUsuarioLogado().then((u) => setMeuId(u?.id ?? null));
     void chamarProxyCliente<{ rotulosPerfis?: RotulosPerfis }>('/configuracoes').then((res) => {
       if (res.ok) setRotulos(res.dados.rotulosPerfis ?? {});
     });
