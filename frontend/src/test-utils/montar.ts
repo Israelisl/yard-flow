@@ -7,6 +7,13 @@ type Efeito = { deps?: unknown[]; limpar?: unknown; pendente?: () => unknown };
 
 const mudou = (a?: unknown[], b?: unknown[]) => !a || !b || a.some((v, i) => !Object.is(v, b[i]));
 
+/** Texto visível de um nó, lido da árvore (sem passar por HTML). */
+function textoDe(no: unknown): string {
+  if (Array.isArray(no)) return no.map(textoDe).join('');
+  if (React.isValidElement(no)) return textoDe((no as Elemento).props.children);
+  return typeof no === 'string' || typeof no === 'number' ? String(no) : '';
+}
+
 /**
  * Monta uma tela sem DOM para testar estado e envio: executa os hooks só do componente dado
  * (os filhos aparecem na árvore, sem estado próprio). Atalho: trocar por Playwright quando ele entrar no CI.
@@ -117,13 +124,7 @@ export function montar<P>(componente: (props: P) => unknown, props = {} as P) {
     marcar: (el: Elemento, checked: boolean) => acionar(el, 'onChange', { target: { checked } }),
     clicar: (texto: string) =>
       acionar(
-        achar(
-          (el) =>
-            typeof el.props.onClick === 'function' &&
-            html(el)
-              .replace(/<[^>]+>/g, '')
-              .trim() === texto,
-        ),
+        achar((el) => typeof el.props.onClick === 'function' && textoDe(el).trim() === texto),
         'onClick',
       ),
     /** Envia o formulário que contém o campo com este id. */
