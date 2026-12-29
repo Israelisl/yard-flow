@@ -5,7 +5,13 @@ import { useCallback, useEffect, useState } from 'react';
 import { AlertaOperacao, EstadoErro, EstadoVazio, SkeletonPainelQuadro, SkeletonTabela } from '@/components/Estados';
 import { Janela } from '@/components/Janela';
 import { calcularIndicadoresPainel, montarCelulasSituacaoPainel } from '@/lib/dashboard-indicadores';
-import { chamarProxyCliente, formatarDataPtBr, rotuloStatusCarga, rotuloTipoParceiro } from '@/lib/erros-api';
+import {
+  buscarUsuarioLogado,
+  chamarProxyCliente,
+  formatarDataPtBr,
+  rotuloStatusCarga,
+  rotuloTipoParceiro,
+} from '@/lib/erros-api';
 import {
   podeExecutar,
   type EstoqueSubcontratadas,
@@ -14,11 +20,10 @@ import {
   type UnidadeExternaCadastro,
   type Usuario,
 } from '@/lib/tipos';
-import { VOCABULARIO } from '@/lib/vocabulario';
+import { TIPOS_PARCEIRO, VOCABULARIO } from '@/lib/vocabulario';
 
 const UNIDADES_VISIVEIS = 3;
 const PARADAS_VISIVEIS = 5;
-const TIPOS_PARCEIRO: TipoParceiro[] = ['UNIDADE_EXTERNA', 'SUBCONTRATADA', 'CLIENTE', 'OPERACAO_EXTERNA'];
 
 const contar = (n: number, singular: string, plural: string) => `${n} ${n === 1 ? singular : plural}`;
 
@@ -70,14 +75,14 @@ export default function DashboardPage() {
   useEffect(() => {
     let ativo = true;
     void Promise.all([
-      fetch('/api/sessao/me', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)),
+      buscarUsuarioLogado(),
       chamarProxyCliente<ResumoDashboard>('/dashboard/resumo'),
       chamarProxyCliente<EstoqueSubcontratadas>('/dashboard/subcontratadas'),
       chamarProxyCliente<ParadasDashboard>('/dashboard/paradas'),
       chamarProxyCliente<PendenciasDashboard>('/dashboard/pendencias-operacionais'),
-    ]).then(([rMe, rResumo, rEstoque, rParadas, rPendencias]) => {
+    ]).then(([rUsuario, rResumo, rEstoque, rParadas, rPendencias]) => {
       if (!ativo) return;
-      if (rMe?.usuario) setUsuario(rMe.usuario as Usuario);
+      if (rUsuario) setUsuario(rUsuario);
       if (!rResumo.ok) {
         setErro(rResumo.mensagem);
         setCarregando(false);

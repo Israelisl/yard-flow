@@ -1,7 +1,12 @@
-import { HttpException } from '@nestjs/common';
+import { ConflictException, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 
-const ROTULO = { 404: 'Not Found', 409: 'Conflict', 422: 'Unprocessable Entity' } as const;
+const ERROS = {
+  404: { classe: NotFoundException, rotulo: 'Not Found' },
+  409: { classe: ConflictException, rotulo: 'Conflict' },
+  422: { classe: UnprocessableEntityException, rotulo: 'Unprocessable Entity' },
+} as const;
 
-export function erroNegocio(statusCode: keyof typeof ROTULO, codigo: string, message: string) {
-  return new HttpException({ statusCode, error: ROTULO[statusCode], message, codigo }, statusCode);
+export function erroNegocio(statusCode: keyof typeof ERROS, codigo: string, message: string) {
+  const { classe, rotulo } = ERROS[statusCode];
+  return new classe({ statusCode, error: rotulo, message, codigo });
 }

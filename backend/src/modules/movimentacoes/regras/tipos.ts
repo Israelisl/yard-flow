@@ -1,3 +1,4 @@
+import { FUSO_OPERACAO } from '../../../common/fuso';
 import type { funcaoLocalEnum, perfilUsoEnum, statusCargaEnum, tipoRecipienteEnum } from '../../../db/schema';
 
 export type StatusCarga = (typeof statusCargaEnum.enumValues)[number];
@@ -33,7 +34,7 @@ export const regra = (codigo: string, mensagem: string): Violacao => ({ codigo, 
 
 export const formatarDataHora = (data: Date) =>
   new Intl.DateTimeFormat('pt-BR', {
-    timeZone: 'America/Sao_Paulo',
+    timeZone: FUSO_OPERACAO,
     dateStyle: 'short',
     timeStyle: 'short',
   }).format(data);

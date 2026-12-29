@@ -7,6 +7,7 @@ import { BotaoExportar } from '@/components/BotaoExportar';
 import { AlertaOperacao, EstadoErro, EstadoVazio, SkeletonTabela } from '@/components/Estados';
 import { MenuAcoesLinha, type ItemMenuAcao } from '@/components/MenuAcoesLinha';
 import {
+  buscarUsuarioLogado,
   chamarProxyCliente,
   formatarDataPtBr,
   formatarKgPtBr,
@@ -124,15 +125,15 @@ function MovimentacoesConteudo() {
   useEffect(() => {
     let ativo = true;
     void Promise.all([
-      fetch('/api/sessao/me', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)),
+      buscarUsuarioLogado(),
       chamarProxyCliente<Cacamba[]>('/cacambas'),
       chamarProxyCliente<LocalCadastro[]>('/locais?ativo=true'),
       chamarProxyCliente<ItemResumo[]>('/materiais?ativo=true'),
       chamarProxyCliente<ItemResumo[]>('/subcontratadas?ativo=true'),
       chamarProxyCliente<Movimentacao[]>(caminhoHistorico),
-    ]).then(([rMe, rCac, rLoc, rMat, rSub, rHist]) => {
+    ]).then(([rUsuario, rCac, rLoc, rMat, rSub, rHist]) => {
       if (!ativo) return;
-      if (rMe?.usuario) setUsuario(rMe.usuario as Usuario);
+      if (rUsuario) setUsuario(rUsuario);
       const falha = [rCac, rLoc, rMat, rSub, rHist].find((r) => !r.ok);
       if (falha && !falha.ok) {
         setErroCarga(falha.mensagem);

@@ -1,10 +1,14 @@
+import type { Usuario } from './tipos';
+
+export const FUSO_OPERACAO = 'America/Sao_Paulo';
+
 export function formatarDataPtBr(iso: string): string {
   const data = new Date(iso);
   if (Number.isNaN(data.getTime())) return iso;
   return new Intl.DateTimeFormat('pt-BR', {
     dateStyle: 'short',
     timeStyle: 'short',
-    timeZone: 'America/Sao_Paulo',
+    timeZone: FUSO_OPERACAO,
   }).format(data);
 }
 
@@ -15,7 +19,7 @@ export function formatarDataSomentePtBr(iso: string): string {
   }
   const data = new Date(iso);
   if (Number.isNaN(data.getTime())) return iso;
-  return new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeZone: 'America/Sao_Paulo' }).format(data);
+  return new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeZone: FUSO_OPERACAO }).format(data);
 }
 
 const ROTULOS_STATUS_CARGA: Record<string, string> = {
@@ -118,7 +122,7 @@ export function extrairMensagemErro(payload: unknown, fallback = 'Não foi poss�
 
 /** Data de hoje (AAAA-MM-DD) em São Paulo: `toISOString` já vira o dia seguinte às 21h. */
 export function hojeEmSaoPaulo(agora = new Date()): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(agora);
+  return new Intl.DateTimeFormat('en-CA', { timeZone: FUSO_OPERACAO }).format(agora);
 }
 
 /**
@@ -129,6 +133,17 @@ export async function encerrarSessao(): Promise<void> {
   const res = await fetch('/api/sessao/logout', { method: 'POST' }).catch(() => null);
   const corpo = res?.ok ? ((await res.json().catch(() => null)) as { revogada?: boolean } | null) : null;
   window.location.assign(corpo?.revogada ? '/login' : '/login?motivo=saida-incompleta');
+}
+
+/** Quem está logado; `null` sem sessão ou sem rede. */
+export async function buscarUsuarioLogado(): Promise<Usuario | null> {
+  try {
+    const res = await fetch('/api/sessao/me', { cache: 'no-store' });
+    if (!res.ok) return null;
+    return ((await res.json()) as { usuario?: Usuario }).usuario ?? null;
+  } catch {
+    return null;
+  }
 }
 
 /** Chaves de envios sem resposta confirmada: repetir o mesmo envio usa a mesma chave e não grava em dobro. */

@@ -8,6 +8,7 @@ import { BotaoExportar } from '@/components/BotaoExportar';
 import { Janela } from '@/components/Janela';
 import { MenuAcoesLinha } from '@/components/MenuAcoesLinha';
 import {
+  buscarUsuarioLogado,
   chamarProxyCliente,
   formatarKgPtBr,
   lerNumeroPtBr,
@@ -107,22 +108,20 @@ function CacambasConteudo() {
   useEffect(() => {
     let ativo = true;
 
-    void Promise.all([
-      fetch('/api/sessao/me', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)),
-      chamarProxyCliente<Cacamba[]>(`/cacambas${queryFiltros}`),
-    ]).then(([rMe, res]) => {
-      if (!ativo) return;
-      const u = (rMe?.usuario as Usuario | undefined) ?? null;
-      if (u) setUsuario(u);
-      if (!res.ok) {
-        setErro(res.mensagem);
+    void Promise.all([buscarUsuarioLogado(), chamarProxyCliente<Cacamba[]>(`/cacambas${queryFiltros}`)]).then(
+      ([rUsuario, res]) => {
+        if (!ativo) return;
+        if (rUsuario) setUsuario(rUsuario);
+        if (!res.ok) {
+          setErro(res.mensagem);
+          setCarregando(false);
+          return;
+        }
+        setLista(res.dados);
+        setErro(null);
         setCarregando(false);
-        return;
-      }
-      setLista(res.dados);
-      setErro(null);
-      setCarregando(false);
-    });
+      },
+    );
     return () => {
       ativo = false;
     };
