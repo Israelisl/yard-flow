@@ -4,6 +4,7 @@ export function formatarDataPtBr(iso: string): string {
   return new Intl.DateTimeFormat('pt-BR', {
     dateStyle: 'short',
     timeStyle: 'short',
+    timeZone: 'America/Sao_Paulo',
   }).format(data);
 }
 
@@ -14,7 +15,7 @@ export function formatarDataSomentePtBr(iso: string): string {
   }
   const data = new Date(iso);
   if (Number.isNaN(data.getTime())) return iso;
-  return new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short' }).format(data);
+  return new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeZone: 'America/Sao_Paulo' }).format(data);
 }
 
 const ROTULOS_STATUS_CARGA: Record<string, string> = {

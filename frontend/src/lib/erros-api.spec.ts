@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   chamarProxyCliente,
   encerrarSessao,
+  formatarDataPtBr,
   formatarDataSomentePtBr,
   formatarKgPtBr,
   hojeEmSaoPaulo,
@@ -50,6 +51,17 @@ describe('erros-api helpers de formatação', () => {
   it('formata datas ISO YYYY-MM-DD para pt-BR sem deslocamento de fuso', () => {
     expect(formatarDataSomentePtBr('2026-12-21')).toBe('21/12/2026');
     expect(formatarDataSomentePtBr('2026-01-05T00:00:00Z')).toBe('05/01/2026');
+  });
+
+  it('mostra data e hora de São Paulo mesmo com o aparelho em outro fuso', () => {
+    vi.stubEnv('TZ', 'America/Manaus');
+    try {
+      expect(new Date('2026-12-26T12:00:00Z').getHours()).toBe(8);
+      expect(formatarDataPtBr('2026-12-26T12:00:00Z')).toBe('26/12/2026, 09:00');
+      expect(formatarDataSomentePtBr('Sat, 26 Dec 2026 03:30:00 GMT')).toBe('26/12/2026');
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('traduz enums de situação de carga e tipo de operação para rótulos legíveis', () => {

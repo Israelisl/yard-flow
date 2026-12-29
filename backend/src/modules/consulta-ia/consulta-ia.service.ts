@@ -13,11 +13,11 @@ export interface RespostaConsultaIa {
   dados: unknown;
 }
 
-const NUMEROS_NA_RESPOSTA = 10;
+const ITENS_NA_RESPOSTA = 10;
 
-function listarNumeros(itens: Array<{ numero: string }>, total: number) {
-  const numeros = itens.slice(0, NUMEROS_NA_RESPOSTA).map((c) => c.numero);
-  return numeros.join(', ') + (total > numeros.length ? ` e mais ${total - numeros.length}` : '');
+function listarItens(textos: string[], total: number) {
+  const mostrados = textos.slice(0, ITENS_NA_RESPOSTA);
+  return mostrados.join(', ') + (total > mostrados.length ? ` e mais ${total - mostrados.length}` : '');
 }
 
 @Injectable()
@@ -81,7 +81,10 @@ export class ConsultaIaService {
       const resposta =
         total === 0
           ? 'Não há nenhuma caçamba bloqueada por divergência de NF no momento.'
-          : `Há ${total} caçamba(s) bloqueada(s) por divergência de NF: ${listarNumeros(itens, total)}.`;
+          : `Há ${total} caçamba(s) bloqueada(s) por divergência de NF: ${listarItens(
+              itens.map((c) => c.numero),
+              total,
+            )}.`;
       return { ferramenta: intencao, bloqueada: false, resposta, dados: itens };
     }
 
@@ -90,10 +93,10 @@ export class ConsultaIaService {
       const resposta =
         prog.total === 0
           ? 'Não há coletas programadas em aberto no momento.'
-          : `Há ${prog.total} coleta(s) programada(s): ${prog.itens
-              .slice(0, 10)
-              .map((p) => `${p.cacamba} (${p.dataPrevista})`)
-              .join(', ')}.`;
+          : `Há ${prog.total} coleta(s) programada(s): ${listarItens(
+              prog.itens.map((p) => `${p.cacamba} (${p.dataPrevista})`),
+              prog.total,
+            )}.`;
       return { ferramenta: intencao, bloqueada: false, resposta, dados: prog };
     }
 
@@ -102,7 +105,10 @@ export class ConsultaIaService {
       const resposta =
         paradas.total === 0
           ? `Não há caçambas paradas há mais de ${paradas.dias} dia(s).`
-          : `Há ${paradas.total} caçamba(s) parada(s) há mais de ${paradas.dias} dia(s): ${listarNumeros(paradas.itens, paradas.total)}.`;
+          : `Há ${paradas.total} caçamba(s) parada(s) há mais de ${paradas.dias} dia(s): ${listarItens(
+              paradas.itens.map((c) => c.numero),
+              paradas.total,
+            )}.`;
       return { ferramenta: intencao, bloqueada: false, resposta, dados: paradas };
     }
 
@@ -111,10 +117,10 @@ export class ConsultaIaService {
       const resposta =
         semNf.total === 0
           ? 'Não há caçambas coletadas com NF de venda pendente.'
-          : `Há ${semNf.total} caçamba(s) coletada(s) sem NF de venda: ${semNf.itens
-              .slice(0, 10)
-              .map((i) => i.cacamba)
-              .join(', ')}.`;
+          : `Há ${semNf.total} caçamba(s) coletada(s) sem NF de venda: ${listarItens(
+              semNf.itens.map((i) => i.cacamba),
+              semNf.total,
+            )}.`;
       return { ferramenta: intencao, bloqueada: false, resposta, dados: semNf };
     }
 
@@ -141,10 +147,10 @@ export class ConsultaIaService {
       const resposta =
         lista.length === 0
           ? 'Nenhuma caçamba está em unidade externa no momento.'
-          : `Caçambas há mais tempo fora do pátio (${lista.length} de ${total}): ${lista
-              .slice(0, 5)
-              .map((c) => `${c.numero} (${c.unidadeExterna})`)
-              .join(', ')}.`;
+          : `Há ${total} caçamba(s) fora do pátio, da mais antiga para a mais recente: ${listarItens(
+              lista.map((c) => `${c.numero} (${c.unidadeExterna})`),
+              total,
+            )}.`;
       return { ferramenta: intencao, bloqueada: false, resposta, dados: lista };
     }
 
@@ -183,13 +189,16 @@ export class ConsultaIaService {
       const resposta =
         total === 0
           ? `Não há caçambas ${rotulo} no momento.`
-          : `Há ${total} caçamba(s) ${rotulo}: ${listarNumeros(lista, total)}.`;
+          : `Há ${total} caçamba(s) ${rotulo}: ${listarItens(
+              lista.map((c) => c.numero),
+              total,
+            )}.`;
       return { ferramenta: intencao, bloqueada: false, resposta, dados: lista };
     }
 
     const resumo = await this.dashboardService.resumo();
     const resposta =
-      `Resumo atual: ${resumo.total} caçamba(s) cadastrada(s) — ` +
+      `Resumo atual: ${resumo.total} caçamba(s) cadastrada(s): ` +
       `${resumo.porStatus.VAZIA} vazia(s), ${resumo.porStatus.EM_ENCHIMENTO} em enchimento, ` +
       `${resumo.porStatus.CHEIA_P_VENDA} cheia(s) para venda` +
       (resumo.comparacaoPesoAtiva || resumo.bloqueadas > 0 ? ` (${resumo.bloqueadas} bloqueada(s))` : '') +

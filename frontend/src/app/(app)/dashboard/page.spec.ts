@@ -7,7 +7,7 @@ afterEach(() => vi.unstubAllGlobals());
 it('os atalhos do painel abrem a lista já filtrada', async () => {
   const api = simularApi({
     'GET /api/sessao/me': { usuario: { id: 1, nome: 'Admin Demo', perfil: 'ADMIN' } },
-    'GET /dashboard/resumo': { total: 0, porStatus: {}, bloqueadas: 0, porLocal: [], porSubcontratada: [] },
+    'GET /dashboard/resumo': { total: 0, porStatus: {}, bloqueadas: 0 },
     'GET /dashboard/subcontratadas': { subcontratadas: [{ id: 3, nome: 'Unidade A', total: 1, materiais: [] }] },
     'GET /dashboard/paradas': { dias: 15, total: 0, itens: [] },
     'GET /dashboard/pendencias-operacionais': { coletasProgramadas: { total: 0 }, coletadasSemNfVenda: { total: 10 } },
@@ -28,7 +28,7 @@ it('mostra 3 unidades externas e abre as demais em "Ver todas"', async () => {
   }));
   const api = simularApi({
     'GET /api/sessao/me': { usuario: { id: 2, nome: 'Auditor', perfil: 'AUDITOR' } },
-    'GET /dashboard/resumo': { total: 0, porStatus: {}, bloqueadas: 0, porLocal: [], porSubcontratada: [] },
+    'GET /dashboard/resumo': { total: 0, porStatus: {}, bloqueadas: 0 },
     'GET /dashboard/subcontratadas': { subcontratadas: unidades },
     'GET /dashboard/paradas': { dias: 15, total: 0, itens: [] },
     'GET /dashboard/pendencias-operacionais': { coletasProgramadas: { total: 0 }, coletadasSemNfVenda: { total: 0 } },
@@ -56,7 +56,7 @@ it('caçambas paradas ficam recolhidas, com as 5 mais antigas e o resto em "Ver 
   }));
   const api = simularApi({
     'GET /api/sessao/me': { usuario: { id: 2, nome: 'Auditor', perfil: 'AUDITOR' } },
-    'GET /dashboard/resumo': { total: 0, porStatus: {}, bloqueadas: 0, porLocal: [], porSubcontratada: [] },
+    'GET /dashboard/resumo': { total: 0, porStatus: {}, bloqueadas: 0 },
     'GET /dashboard/subcontratadas': { subcontratadas: [] },
     'GET /dashboard/paradas': { dias: 15, total: 130, itens },
     'GET /dashboard/pendencias-operacionais': { coletasProgramadas: { total: 0 }, coletadasSemNfVenda: { total: 0 } },
