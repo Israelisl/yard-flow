@@ -984,15 +984,7 @@ export class MovimentacoesService {
 
   /** Nem estorno nem estornada: o que foi desfeito não limita a data do relançamento. */
   private valida(tx: Transacao) {
-    return and(
-      ne(movimentacoes.tipoOperacao, 'ESTORNO'),
-      notExists(
-        tx
-          .select({ id: estornoRelacionado.id })
-          .from(estornoRelacionado)
-          .where(eq(estornoRelacionado.estornaMovimentacaoId, movimentacoes.id)),
-      ),
-    );
+    return and(ne(movimentacoes.tipoOperacao, 'ESTORNO'), notExists(this.estornoDaLinha(tx)));
   }
 
   private async foiEstornada(tx: Transacao, movimentacaoId: string) {
@@ -1150,12 +1142,7 @@ export class MovimentacoesService {
           and(
             eq(movimentacoes.cacambaId, cacambaId),
             inArray(movimentacoes.tipoOperacao, tipos),
-            notExists(
-              tx
-                .select({ id: estornoRelacionado.id })
-                .from(estornoRelacionado)
-                .where(eq(estornoRelacionado.estornaMovimentacaoId, movimentacoes.id)),
-            ),
+            notExists(this.estornoDaLinha(tx)),
           ),
         )
         .orderBy(desc(movimentacoes.dataHora), desc(movimentacoes.criadoEm), desc(movimentacoes.id))
